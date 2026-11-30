@@ -1004,6 +1004,7 @@ export const zh: Dict = {
   'ai.saveAsCommentTip': '高亮所选文字，并把回答写入其批注',
   'ai.saveAsNoteTip': '把回答写入截图旁的便签',
   'ai.commentSaved': '已保存',
+  'ai.chatSent': '已发送',
   'ai.summaryBtn': '结构化摘要',
   'ai.summaryTip': '带来源引用的结构化文章摘要',
   'ai.annotsBtn': '总结我的批注',

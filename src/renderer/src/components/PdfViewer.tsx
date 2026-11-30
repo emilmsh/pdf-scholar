@@ -8694,8 +8694,8 @@ export default function PdfViewer({
         <AiQuickPopover
           state={aiQuick}
           onSendToChat={(seed) => {
+            // The bubble stays: the same answer can still be kept as a comment
             setAiSeed(seed)
-            setAiQuick(null)
             setAiPinned(true)
           }}
           onSaveComment={aiQuickTargetRef.current ? saveAiComment : undefined}

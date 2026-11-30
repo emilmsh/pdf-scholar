@@ -122,6 +122,9 @@ export function AiQuickPopover({
   useLang()
   /** One answer is one comment: the button says «Lagret» and stays down */
   const [commentSaved, setCommentSaved] = useState(false)
+  /** Sending to the chat keeps the bubble open (the answer can still be kept
+   *  as a comment), so the button says «Sendt» and stays down like that one */
+  const [chatSent, setChatSent] = useState(false)
   const [text, setText] = useState('')
   /** Seconds waited for the first word — see WAIT_HINT_S */
   const [waited, setWaited] = useState(0)
@@ -540,8 +543,8 @@ export function AiQuickPopover({
         )}
         <button
           className="btn-secondary"
-          disabled={!done || !!error}
-          onClick={() =>
+          disabled={!done || !!error || chatSent}
+          onClick={() => {
             onSendToChat({
               question: t('ai.quickQuestion', {
                 title: isAsk && asked ? asked : quickTitle(state.mode),
@@ -550,9 +553,10 @@ export function AiQuickPopover({
               }),
               answer: finalRef.current
             })
-          }
+            setChatSent(true)
+          }}
         >
-          {t('ai.sendToChat')}
+          {t(chatSent ? 'ai.chatSent' : 'ai.sendToChat')}
         </button>
         <button className="btn-primary" onClick={onClose}>
           {t('app.close')}
