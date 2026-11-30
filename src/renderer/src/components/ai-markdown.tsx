@@ -44,12 +44,12 @@ function mathNode(tex: string, display: boolean, key: string): React.ReactNode {
   )
 }
 
-const CODE_OR_TEX = /`[^`\n]+`|\\\(.+?\\\)/g
+const CODE_OR_TEX = /`[^`\n]+`|\\\(.+?\\\)|\$\$[^$\n]+\$\$/g
 const EMPHASIS = /(\*{1,3})[^*\n]+\1/
-const INLINE_TOKEN = new RegExp(
-  [EMPHASIS.source, CODE_OR_TEX.source, /\uE000\d+\uE001|\$\$[^$\n]+\$\$/.source].join('|'),
-  'g'
-)
+// What emphasized text may hold: code, math and a citation chip \u2014 the model
+// cites a sentence it set in italics as readily as any other.
+const IN_EMPHASIS = new RegExp([CODE_OR_TEX.source, /\uE000\d+\uE001/.source].join('|'), 'g')
+const INLINE_TOKEN = new RegExp([EMPHASIS.source, IN_EMPHASIS.source].join('|'), 'g')
 
 function renderInline(
   text: string,
@@ -134,7 +134,7 @@ ${t('ai.conversationChipTip')}`}
     } else {
       const width = match[1].length
       const key = `${keyBase}-${i++}`
-      const body = renderInline(token.slice(width, -width), key, ctx, CODE_OR_TEX)
+      const body = renderInline(token.slice(width, -width), key, ctx, IN_EMPHASIS)
       if (width === 1) out.push(<em key={key}>{body}</em>)
       else out.push(<strong key={key}>{width === 3 ? <em>{body}</em> : body}</strong>)
     }
