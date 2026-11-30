@@ -168,6 +168,17 @@ Gratis og åpen kildekode (MIT). Ingen konto, ingen sporing, ingen reklame. Inge
 - **host access `<all_urls>` (http://*/*, https://*/*)** — "The PDF-open redirect must be able to fire on a PDF hosted at any address. The extension never reads, injects into, or alters the content of non-PDF web pages; it only acts on navigations that end in a PDF."
 - **`file:///*`** — "Lets users open local PDF files (e.g. double-clicking a PDF in File Explorer) in the viewer. It only takes effect if the user additionally turns on 'Allow access to file URLs' on the extension's details page — a toggle only the user can grant."
 - **storage** — "Saves the user's own settings (theme, language) and recent-file list locally on the device. Nothing is transmitted."
+- **nativeMessaging** (optional — requested only when the user chooses to use their ChatGPT plan through the PDF Scholar desktop app, never at install) — "Lets the extension hand an AI question to the locally installed PDF Scholar desktop app, which answers it with the ChatGPT sign-in the user made there. The extension connects only to the app's own registered native host; no sign-in token ever reaches the extension, and nothing is sent to any other program or site."
+
+> **A permission added to the manifest needs its justification in the Chrome
+> dashboard BEFORE the next submission.** Until the Privacy practices tab is
+> complete, Chrome's publish API refuses the draft with `INVALID_ITEM_METADATA`
+> («does not meet the requirements to be published»), and the uploaded package
+> waits in the dashboard to be submitted by hand — v0.84.0 (2026-11-09, the
+> first submission after `nativeMessaging` came in with v0.82.0) and again
+> v0.90.1 (2026-11-28, with no manifest change since the accepted v0.89.1).
+> `nativeMessaging` was missing from this list until then; `docs/STORE.md` had
+> it.
 
 > **Do not declare `tabs`.** We only call `chrome.tabs.create` (toolbar click →
 > viewer tab), which needs no permission; `tabs` only gates the sensitive tab
