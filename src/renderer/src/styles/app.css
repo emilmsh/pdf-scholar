@@ -6542,6 +6542,8 @@ button.bookmark-fold:hover {
   display: inline-block;
   font-size: calc(10px * var(--ai-scale, 1));
   font-weight: 600;
+  /* A chip inside an italic sentence is still a chip */
+  font-style: normal;
   line-height: 1;
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 11%, transparent);
