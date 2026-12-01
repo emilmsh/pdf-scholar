@@ -536,6 +536,36 @@ try {
   const closedOutside = await evaluate(send, `await sleep(300); return !bubble()`, PRELUDE)
   ok(closedOutside, 'and a click outside closes the unpinned bubble, as before')
 
+  // The history keeps them out of the way: the three quick questions fold
+  // under «Fra markert tekst», folded until opened; each row names its page
+  const history = await evaluate(
+    send,
+    `
+    const panel = document.querySelector('.right-panel.open')
+    const btn = [...panel.querySelectorAll('.tb-btn')].find((b) => b.title === 'Samtalehistorikk og henvisninger fra KI-verktøy')
+    btn?.click()
+    for (let i = 0; i < 40 && !panel.querySelector('.ai-history'); i++) await sleep(100)
+    for (let i = 0; i < 40 && !panel.querySelector('.ai-history-group'); i++) await sleep(100)
+    const group = panel.querySelector('.ai-history-group')
+    const folded = { label: group?.textContent ?? null, expanded: group?.getAttribute('aria-expanded'), rows: panel.querySelectorAll('.ai-history-item').length }
+    group?.click()
+    await sleep(200)
+    const rows = [...panel.querySelectorAll('.ai-history-asks .ai-history-item')]
+    const open = { expanded: group?.getAttribute('aria-expanded'), rows: rows.length, metas: rows.map((r) => r.querySelector('.ai-history-meta')?.textContent ?? '') }
+    group?.click()
+    return { folded, open }
+  `,
+    PRELUDE
+  )
+  ok(
+    history.folded.label !== null && /Fra markert tekst/.test(history.folded.label) && /3/.test(history.folded.label) && history.folded.expanded === 'false' && history.folded.rows === 0,
+    `the history folds the three quick questions under «Fra markert tekst» (${history.folded.label}, ${history.folded.rows} rows shown)`
+  )
+  ok(
+    history.open.expanded === 'true' && history.open.rows === 3 && history.open.metas.every((m) => /^s\. \d+ ·/.test(m)),
+    `unfolded, each names the page it was asked on (${history.open.metas.join(' | ')})`
+  )
+
   console.log(failures === 0 ? '\ntest-quick-ai: all checks passed' : `\ntest-quick-ai: ${failures} check(s) FAILED`)
   process.exitCode = failures === 0 ? 0 : 1
 } catch (err) {

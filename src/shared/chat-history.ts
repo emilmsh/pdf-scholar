@@ -142,6 +142,9 @@ export interface ConversationSummary {
    *  library's «Fjern bilder» would free, counted without reading them */
   images: number
   imageBytes: number
+  /** The page a selection-bubble conversation was asked on (its origin) —
+   *  what the lists show it by, and with `fromSelection` group it by */
+  askedPage?: number | undefined
 }
 
 /** A summary as it crosses to a window: everything the list shows, without
@@ -294,8 +297,27 @@ export function summarizeConversations(doc: ConversationDoc): ConversationSummar
     updatedAt: c.updatedAt,
     messageCount: c.messages.length,
     text: conversationText(c),
-    ...conversationImages(c)
+    ...conversationImages(c),
+    ...(c.origin ? { askedPage: c.origin.page } : {})
   }))
+}
+
+/** A question asked from a selection and left at its one answer (issue
+ *  #184): the lists fold these under «Fra markert tekst», so a dozen quick
+ *  questions do not bury the conversations the reader had in the panel. One
+ *  that went on in the chat is a conversation like the others. */
+export const fromSelection = (c: { askedPage?: number | undefined; messageCount: number }): boolean =>
+  c.askedPage !== undefined && c.messageCount <= 2
+
+/** A list split as the history shows it: the reader's conversations, and
+ *  the quick questions folded apart — each in the order given */
+export function splitSelectionAsks<T extends { askedPage?: number | undefined; messageCount: number }>(
+  list: T[]
+): { conversations: T[]; asks: T[] } {
+  const conversations: T[] = []
+  const asks: T[] = []
+  for (const c of list) (fromSelection(c) ? asks : conversations).push(c)
+  return { conversations, asks }
 }
 
 /** Newest first across documents — the order the cross-document list shows */

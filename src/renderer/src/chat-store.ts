@@ -134,6 +134,26 @@ export async function searchAllConversations(query: string): Promise<Conversatio
   return bridge.searchConversations(query)
 }
 
+/** Whether the lists show «Fra markert tekst» unfolded (issue #184) — one
+ *  choice for the panel's history and the library's «Samtaler», folded until
+ *  the reader opens it. A per-viewer convenience: lost storage folds it. */
+const ASKS_OPEN_KEY = 'pdfx-selection-asks-open'
+export function loadAsksOpen(): boolean {
+  try {
+    return localStorage.getItem(ASKS_OPEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+export function saveAsksOpen(open: boolean): void {
+  try {
+    if (open) localStorage.setItem(ASKS_OPEN_KEY, '1')
+    else localStorage.removeItem(ASKS_OPEN_KEY)
+  } catch {
+    /* folded next time */
+  }
+}
+
 /** Fired on this window's own `window` by notifyChangedHere */
 const CHANGED_HERE_EVENT = 'pdfx:chats-changed-here'
 

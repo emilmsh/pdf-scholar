@@ -362,7 +362,8 @@ export function AiQuickPopover({
         const now = Date.now()
         onSaveConversation({
           id: conversationId,
-          title: conversationTitle(title, state.selection),
+          // A typed question is its own title; a chip's names the passage
+          title: conversationTitle(title, isAsk && asked ? '' : state.selection),
           createdAt: now,
           updatedAt: now,
           messages: [

@@ -1005,6 +1005,8 @@ export const zh: Dict = {
   'ai.unpinTip': '取消固定：移除原文旁的标记，对话仍保留在历史记录中',
   'ai.askMarkTip': '已固定的提问：{title}',
   'ai.originTip': '跳转到提问的位置',
+  'ai.fromSelection': '来自选中文本',
+  'ai.fromSelectionTip': '针对文档中选中文本提出的问题，每个只有一个回答。在对话中继续后，它会移到其他对话之中。',
   'ai.saveAsComment': '保存为批注',
   'ai.saveAsCommentTip': '高亮所选文字，并把回答写入其批注',
   'ai.saveAsNoteTip': '把回答写入截图旁的便签',

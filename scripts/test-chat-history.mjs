@@ -106,6 +106,25 @@ console.log('\n1b. where a selection-bubble conversation was asked (issue #184)'
   check('a locked document’s list keeps the origin', JSON.stringify(locked[0].origin) === JSON.stringify(origin))
   const merged = H.mergeConversations([conv('o', 5)], [conv('o', 9, undefined, { origin })])
   check('a merge keeps the newer record’s origin', merged[0].origin?.page === 4)
+
+  // The lists fold the quick questions apart: asked from a selection AND left
+  // at one answer. One that went on in the chat is a conversation like any.
+  const sums = H.summarizeConversations({
+    path: '/a.pdf',
+    name: 'a.pdf',
+    conversations: [
+      conv('q1', 50, undefined, { origin }),
+      conv('chat', 40),
+      conv('went-on', 30, [user('q'), answer('a'), user('mer?'), answer('mer.')], { origin }),
+      conv('q2', 20, undefined, { origin: { ...origin, page: 9 } }),
+      conv('errored', 10, [user('q')], { origin })
+    ]
+  })
+  check('a summary names the page it was asked on, and only then', sums[0].askedPage === 4 && sums[3].askedPage === 9 && !('askedPage' in sums[1]))
+  const { conversations: mine, asks } = H.splitSelectionAsks(sums)
+  check('the quick questions fold apart, in the order given', asks.map((c) => c.id).join(',') === 'q1,q2,errored', asks.map((c) => c.id).join(','))
+  check('one continued in the chat stays among the conversations', mine.map((c) => c.id).join(',') === 'chat,went-on', mine.map((c) => c.id).join(','))
+  check('a list kept from before the origin existed is all conversations', H.splitSelectionAsks([{ messageCount: 2 }]).asks.length === 0)
 }
 
 console.log('\n2. the document name a store entry gets')

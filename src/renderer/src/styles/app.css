@@ -7224,6 +7224,64 @@ button.bookmark-fold:hover {
   color: var(--text-secondary);
 }
 
+/* «Fra markert tekst» (issue #184): the quick questions asked from a
+   selection, folded apart from the reader's own conversations — in the
+   panel's history and under each document in the library's «Samtaler» */
+.ai-history-group,
+.convs-asks-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ai-history-group {
+  padding: 4px 2px;
+  margin-bottom: 6px;
+}
+
+.convs-asks-toggle {
+  padding: 5px 14px 5px 40px;
+}
+
+.ai-history-group:hover,
+.convs-asks-toggle:hover {
+  color: var(--text);
+}
+
+.ai-history-group svg,
+.convs-asks-toggle svg {
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+
+.ai-history-group svg.is-folded,
+.convs-asks-toggle svg.is-folded {
+  transform: rotate(-90deg);
+}
+
+.ai-history-group-count,
+.convs-asks-count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unfolded, the questions sit indented under their heading */
+.ai-history-asks {
+  margin: 0 0 6px 12px;
+}
+
+.convs-asks .convs-row {
+  padding-left: 58px;
+}
+
 .ai-history-delete {
   position: absolute;
   top: 6px;

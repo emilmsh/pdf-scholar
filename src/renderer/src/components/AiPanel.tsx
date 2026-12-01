@@ -60,10 +60,12 @@ import {
   newConversationId,
   onConversationsChanged,
   requestConversationOpen,
+  loadAsksOpen,
+  saveAsksOpen,
   takeConversationFor,
   upsertConversation
 } from '../chat-store'
-import { searchConversations, summarizeConversations } from '../../../shared/chat-history'
+import { searchConversations, splitSelectionAsks, summarizeConversations } from '../../../shared/chat-history'
 import type { AttachedConversation } from '../../../shared/conversation-context'
 import { MAX_CHARS_EACH, attachedBlock, capTranscript, splitConversationTags, transcript } from '../../../shared/conversation-context'
 import { MAX_FILES, attachedFilesBlock, fileTokens } from '../../../shared/file-context'
@@ -307,6 +309,8 @@ export default function AiPanel({
   /** The history view's search, and whether it spans every document */
   const [historyQuery, setHistoryQuery] = useState('')
   const [historyAll, setHistoryAll] = useState(false)
+  /** «Fra markert tekst» unfolded in the history (issue #184) */
+  const [asksOpen, setAsksOpen] = useState(loadAsksOpen)
   /** Every document's conversations, loaded when the view spans them (null =
    *  not loaded yet) */
   const [allConversations, setAllConversations] = useState<ConversationMeta[] | null>(null)
@@ -1826,40 +1830,70 @@ export default function AiPanel({
               {t(historyQuery.trim() ? 'ai.historyNoHits' : historyAll ? 'ai.historyEmptyAll' : 'ai.historyEmpty')}
             </p>
           ) : (
-            historyHits.map((c) => {
-              const own = c.docPath === docPath
+            (() => {
+              // The quick questions asked from a selection fold apart (issue
+              // #184), so they do not bury the reader's own conversations; a
+              // search shows its hits among them unfolded
+              const { conversations: mine, asks } = splitSelectionAsks(historyHits)
+              const asksShown = asksOpen || historyQuery.trim() !== ''
+              const row = (c: ConversationHit): React.JSX.Element => {
+                  const own = c.docPath === docPath
+                  return (
+                    <div
+                      key={`${c.docPath}\u0000${c.id}`}
+                      className={`ai-history-item${own && c.id === activeChatId ? ' is-active' : ''}`}
+                      onClick={() => openHit(c)}
+                      title={own ? undefined : t('ai.historyOpenElsewhereTip')}
+                    >
+                      <span className="ai-history-title">{c.title}</span>
+                      {historyAll && (
+                        <span className="ai-history-doc">
+                          {c.docName}
+                          {goneDocs.has(c.docPath) && <span className="conv-gone-tag">{t('lib.fileMissing')}</span>}
+                        </span>
+                      )}
+                      <span className="ai-history-meta">
+                        {c.askedPage !== undefined && `${t('app.pageAbbrev')} ${c.askedPage} · `}
+                        {new Date(c.updatedAt).toLocaleDateString(locale())} ·{' '}
+                        {t('ai.historyMessages', { count: String(c.messageCount) })}
+                      </span>
+                      {c.snippet && <span className="ai-history-snippet">{c.snippet}</span>}
+                      <button
+                        className="ai-history-delete"
+                        title={t('ai.historyDeleteTip')}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          removeHit(c)
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  )
+              }
               return (
-                <div
-                  key={`${c.docPath}\u0000${c.id}`}
-                  className={`ai-history-item${own && c.id === activeChatId ? ' is-active' : ''}`}
-                  onClick={() => openHit(c)}
-                  title={own ? undefined : t('ai.historyOpenElsewhereTip')}
-                >
-                  <span className="ai-history-title">{c.title}</span>
-                  {historyAll && (
-                    <span className="ai-history-doc">
-                      {c.docName}
-                      {goneDocs.has(c.docPath) && <span className="conv-gone-tag">{t('lib.fileMissing')}</span>}
-                    </span>
+                <>
+                  {asks.length > 0 && (
+                    <button
+                      className="ai-history-group"
+                      aria-expanded={asksShown}
+                      title={t('ai.fromSelectionTip')}
+                      onClick={() => {
+                        const next = !asksOpen
+                        setAsksOpen(next)
+                        saveAsksOpen(next)
+                      }}
+                    >
+                      <IconChevronDown size={13} className={asksShown ? '' : 'is-folded'} />
+                      <span>{t('ai.fromSelection')}</span>
+                      <span className="ai-history-group-count">{asks.length}</span>
+                    </button>
                   )}
-                  <span className="ai-history-meta">
-                    {new Date(c.updatedAt).toLocaleDateString(locale())} ·{' '}
-                    {t('ai.historyMessages', { count: String(c.messageCount) })}
-                  </span>
-                  {c.snippet && <span className="ai-history-snippet">{c.snippet}</span>}
-                  <button
-                    className="ai-history-delete"
-                    title={t('ai.historyDeleteTip')}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      removeHit(c)
-                    }}
-                  >
-                    ✕
-                  </button>
-                </div>
+                  {asksShown && asks.length > 0 && <div className="ai-history-asks">{asks.map(row)}</div>}
+                  {mine.map(row)}
+                </>
               )
-            })
+            })()
           )}
         </div>
       ) : messages.length === 0 && !busy ? (
