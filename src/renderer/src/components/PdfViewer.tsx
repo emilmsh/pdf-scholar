@@ -33,7 +33,17 @@ import {
   registerToolViewer,
   takePendingPassage
 } from '../tool-bridge'
-import { CONVERSATION_HANDOFF_EVENT, pendingConversationFor } from '../chat-store'
+import {
+  CONVERSATION_HANDOFF_EVENT,
+  loadConversations,
+  notifyChangedHere,
+  onConversationsChanged,
+  pendingConversationFor,
+  requestConversationOpen,
+  upsertConversation
+} from '../chat-store'
+import type { ConversationOrigin, StoredConversation } from '../../../shared/chat-history'
+import { MAX_ORIGIN_QUOTE, MAX_ORIGIN_RECTS } from '../../../shared/chat-history'
 import { isSharedWith, markSharedWith } from '../ai-sharing'
 import { useDropTarget } from './useDropTarget'
 import { useDocumentDrag } from './useDocumentDrag'
@@ -114,7 +124,7 @@ import type { RowLayout } from '../rotation'
 import { createPagedWheel, holdSnap, PageSlots, releaseSnap } from '../paged-view'
 import { isZoomWheel } from '../platform'
 import AiPanel, { AiQuickPopover } from './AiPanel'
-import type { AiQuickState, AiSeed, EnsuredDocument } from './AiPanel'
+import type { AiQuickState, EnsuredDocument } from './AiPanel'
 import {
   browserCurrentBytes,
   getEngineWithRaw,
@@ -180,7 +190,7 @@ import {
   stampRectAt
 } from '../signatures'
 import type { SavedSignature } from '../signatures'
-import { IconPanelLeft, IconPanelRight, IconPause, IconPlay, IconStop } from './icons'
+import { IconPanelLeft, IconPanelRight, IconPause, IconPlay, IconSparkle, IconStop } from './icons'
 import { OverlayScrollbars } from './OverlayScrollbars'
 import FreeTextEditor from './FreeTextEditor'
 import PdfPage from './PdfPage'
@@ -283,6 +293,18 @@ function paneOfEl(el: Element | null | undefined): PaneId {
  *  URLs). Drives the one place the distinction matters — Ctrl+S on an unchanged
  *  document, which has nothing to do for a local file and means "download this
  *  one" for a web PDF. */
+/** Where a selection-bubble question is asked (issue #184): the page the
+ *  selection begins on and its rects there, in page space */
+function originOfMarks(perPage: { pageNumber: number; rects: PageRect[] }[], quote: string): ConversationOrigin | null {
+  const first = perPage[0]
+  if (!first || first.rects.length === 0) return null
+  return {
+    page: first.pageNumber,
+    quote: quote.slice(0, MAX_ORIGIN_QUOTE),
+    rects: first.rects.slice(0, MAX_ORIGIN_RECTS).map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h }))
+  }
+}
+
 function isRemoteSource(path: string): boolean {
   return /^https?:\/\//i.test(path)
 }
@@ -1647,8 +1669,9 @@ export default function PdfViewer({
     window.addEventListener('pdfx:ai-config', refresh)
     return () => window.removeEventListener('pdfx:ai-config', refresh)
   }, [])
-  const [aiSeed, setAiSeed] = useState<AiSeed | null>(null)
   const [aiQuick, setAiQuick] = useState<AiQuickState | null>(null)
+  /** Every bubble opened gets the next number — its popover's key */
+  const aiQuickSeqRef = useRef(0)
   /** Where the open bubble's answer goes if it is kept as a comment (issue
    *  #137): the selection it was asked about, captured before the selection was
    *  cleared, or a note's place beside a snipped figure. Set with every
@@ -4821,7 +4844,17 @@ export default function PdfViewer({
               /* context is best-effort */
             }
             aiQuickTargetRef.current = perPage.length ? { kind: 'marks', perPage } : null
-            setAiQuick({ x, y, mode, selection: selText, pageNumber, pageContext, docPath: payload.path })
+            setAiQuick({
+              seq: ++aiQuickSeqRef.current,
+              x,
+              y,
+              mode,
+              selection: selText,
+              pageNumber,
+              pageContext,
+              docPath: payload.path,
+              origin: originOfMarks(perPage, selText)
+            })
           })()
           break
         }
@@ -4869,6 +4902,7 @@ export default function PdfViewer({
             }
             aiQuickTargetRef.current = perPage.length ? { kind: 'marks', perPage } : null
             setAiQuick({
+              seq: ++aiQuickSeqRef.current,
               x,
               y,
               mode,
@@ -4876,7 +4910,8 @@ export default function PdfViewer({
               pageNumber,
               pageContext,
               document,
-              docPath: payload.path
+              docPath: payload.path,
+              origin: originOfMarks(perPage, selText)
             })
           })()
           break
@@ -4965,16 +5000,14 @@ export default function PdfViewer({
           ]
           const noteRot = rotationOfPageElRef.current(pageEl)
           const noteView = { x: Math.max(0, (cx + cw) / cur - 20), y: cy / cur, w: 20, h: 20 }
-          aiQuickTargetRef.current = {
-            kind: 'note',
-            pageNumber,
-            doc: noteDoc,
-            anchor:
-              noteSize && noteRot !== 0
-                ? viewRectToPage(noteView, noteSize.w, noteSize.h, noteRot)
-                : noteView
-          }
+          const noteAnchor =
+            noteSize && noteRot !== 0 ? viewRectToPage(noteView, noteSize.w, noteSize.h, noteRot) : noteView
+          aiQuickTargetRef.current = { kind: 'note', pageNumber, doc: noteDoc, anchor: noteAnchor }
           setAiQuick({
+            seq: ++aiQuickSeqRef.current,
+            // A figure's place is the note's, beside it — in the column that
+            // shows THIS document (another file's column asks nothing)
+            origin: noteDoc === 'main' || !sessionBRef.current ? { page: pageNumber, quote: '', rects: [noteAnchor] } : null,
             x: snipRect.x,
             y: snipRect.y + snipRect.h,
             mode: 'figure',
@@ -5011,6 +5044,101 @@ export default function PdfViewer({
       })
     },
     [persistAnnotation]
+  )
+
+  // ---------- The selection bubble's conversations (issue #184) ----------
+
+  /** Pinned bubble conversations: a mark each beside its passage, from the
+   *  store — so a pin set in another window, or taken off in the bubble, shows
+   *  here as soon as it is written */
+  const [pinnedAsks, setPinnedAsks] = useState<{ id: string; title: string; origin: ConversationOrigin }[]>([])
+  useEffect(() => {
+    let live = true
+    const refresh = (): void => {
+      void loadConversations(payload.path).then((list) => {
+        if (!live) return
+        setPinnedAsks(
+          list.flatMap((c) => (c.origin?.pinned ? [{ id: c.id, title: c.title, origin: c.origin }] : []))
+        )
+      })
+    }
+    refresh()
+    const off = onConversationsChanged((path) => {
+      if (path === null || path === payload.path) refresh()
+    })
+    return () => {
+      live = false
+      off()
+    }
+  }, [payload.path])
+
+  /** A bubble's answer kept as a conversation of this document's */
+  const saveQuickConversation = useCallback(
+    (chat: StoredConversation): Promise<void> =>
+      upsertConversation(payload.path, payload.name, chat, docPasswordRef.current !== undefined).then(() =>
+        notifyChangedHere(payload.path)
+      ),
+    [payload.path, payload.name]
+  )
+
+  /** The bubble's pin on a kept conversation: its mark comes or goes */
+  const pinQuickConversation = useCallback(
+    (id: string, pinned: boolean): void => {
+      // The mark follows the pin at once; the store's answer settles it
+      setPinnedAsks((list) => (pinned ? list : list.filter((a) => a.id !== id)))
+      void loadConversations(payload.path).then(async (list) => {
+        const c = list.find((x) => x.id === id)
+        if (!c?.origin) return
+        const { pinned: _was, ...rest } = c.origin
+        const origin: ConversationOrigin = pinned ? { ...rest, pinned: true } : rest
+        await upsertConversation(payload.path, payload.name, { ...c, origin }, docPasswordRef.current !== undefined)
+        notifyChangedHere(payload.path)
+      })
+    },
+    [payload.path, payload.name]
+  )
+
+  /** «Fortsett i chat»: the kept conversation, opened in the assistant */
+  const continueQuickInChat = useCallback(
+    (id: string): void => {
+      requestConversationOpen(payload.path, id)
+      setAiPinned(true)
+      setConversationAskId((n) => n + 1)
+    },
+    [payload.path]
+  )
+
+  /** A mark pressed: its conversation in a bubble again, beside the mark */
+  const openPinnedAsk = useCallback(
+    (id: string, x: number, y: number): void => {
+      void loadConversations(payload.path).then((list) => {
+        const c = list.find((x) => x.id === id)
+        const o = c?.origin
+        if (!c || !o) return
+        const anchor = o.rects[0]
+        aiQuickTargetRef.current = o.quote
+          ? { kind: 'marks', perPage: [{ pageNumber: o.page, rects: o.rects, doc: 'main' }] }
+          : anchor
+            ? { kind: 'note', pageNumber: o.page, anchor, doc: 'main' }
+            : null
+        const user = c.messages.find((m) => m.role === 'user')
+        const image = user?.role === 'user' ? user.images?.[0] : undefined
+        setAiQuick({
+          seq: ++aiQuickSeqRef.current,
+          x,
+          y,
+          mode: o.quote ? 'ask' : 'figure',
+          selection: o.quote,
+          pageNumber: o.page,
+          pageContext: '',
+          docPath: payload.path,
+          origin: o,
+          restored: c,
+          ...(image ? { image } : {})
+        })
+      })
+    },
+    [payload.path]
   )
 
   /** Whole pages as images for the assistant to READ (scanned documents) —
@@ -7228,8 +7356,6 @@ export default function PdfViewer({
     [closeHoverTip, ensureAiDocument, jumpToAiCitation]
   )
 
-  const consumeAiSeed = useCallback(() => setAiSeed(null), [])
-
   // «Les sammen» (tool-bridge.ts): what an AI tool outside the app may ask of
   // this document — where a quoted passage is, its text, what is selected.
   // Registered always and asked only while the reader's switches are on.
@@ -7861,6 +7987,37 @@ export default function PdfViewer({
             />
           )
         })()}
+      {/* A pinned bubble's mark beside its passage (issue #184): the app's
+          own, never in the file — hidden with the annotations, and only in a
+          column that shows THIS document */}
+      {!annotsHidden &&
+        (pane === 'a' || !sessionB) &&
+        pinnedAsks.map((a) => {
+          const i = a.origin.page - 1
+          const size = sizes[i]
+          const r = a.origin.rects[0]
+          if (!size || !r || lay.tops[i] === undefined) return null
+          const v = pageRectToView(r, size.w, size.h, paneRotation)
+          return (
+            <button
+              key={a.id}
+              className="ask-mark"
+              style={{
+                left: lay.lefts[i] + lay.widths[i] - 28,
+                top: lay.tops[i] + (v.y + v.h / 2) * paneScale - 11
+              }}
+              title={t('ai.askMarkTip', { title: a.title })}
+              aria-label={t('ai.askMarkTip', { title: a.title })}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                const b = e.currentTarget.getBoundingClientRect()
+                openPinnedAsk(a.id, b.left, b.bottom)
+              }}
+            >
+              <IconSparkle size={13} />
+            </button>
+          )
+        })}
       {dragGhost &&
         dragGhost.pane === pane &&
         (() => {
@@ -8468,8 +8625,6 @@ export default function PdfViewer({
                 open={aiVisible}
                 docTitle={payload.name}
                 docPath={payload.path}
-                seed={aiSeed}
-                onSeedConsumed={consumeAiSeed}
                 ensureDocument={ensureAiDocument}
                 ocrProgress={ocrScanProgress}
                 ocrOffer={ocrOffer}
@@ -8692,12 +8847,11 @@ export default function PdfViewer({
       )}
       {aiQuick && (
         <AiQuickPopover
+          key={aiQuick.seq}
           state={aiQuick}
-          onSendToChat={(seed) => {
-            // The bubble stays: the same answer can still be kept as a comment
-            setAiSeed(seed)
-            setAiPinned(true)
-          }}
+          onSaveConversation={saveQuickConversation}
+          onPinConversation={pinQuickConversation}
+          onContinueInChat={continueQuickInChat}
           onSaveComment={aiQuickTargetRef.current ? saveAiComment : undefined}
           onCitation={(c) => {
             const pages = pageTextsRef.current

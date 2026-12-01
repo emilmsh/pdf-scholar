@@ -21,7 +21,7 @@ import {
   saveConversations,
   searchAllConversations
 } from '../chat-store'
-import { withoutImages } from '../../../shared/chat-history'
+import { splitSelectionAsks, withoutImages } from '../../../shared/chat-history'
 import type { ConversationFilter, ConversationSort, Selection } from '../../../shared/chat-library'
 import {
   AGE_CHOICES,
@@ -44,7 +44,7 @@ import { libraryJson, libraryMarkdown } from '../chat-export'
 import { bridge } from '../bridge'
 import { errorText, locale, t } from '../i18n'
 import { AssistantBody } from './ai-markdown'
-import { IconArrowLeft, IconDocument, IconExternal } from './icons'
+import { IconArrowLeft, IconChevronDown, IconDocument, IconExternal } from './icons'
 
 interface Props {
   /** Every conversation's summary, newest first (the library loads it) */
@@ -104,6 +104,8 @@ export default function ConversationsLibrary({
   onReadingChange
 }: Props): React.JSX.Element {
   const [query, setQuery] = useState('')
+  /** Documents whose «Fra markert tekst» is unfolded (issue #184) */
+  const [openAsks, setOpenAsks] = useState<Set<string>>(() => new Set())
   const [reading, setReading] = useState<{ docPath: string; docName: string; conv: StoredConversation } | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const [working, setWorking] = useState(false)
@@ -572,12 +574,17 @@ export default function ConversationsLibrary({
                 </span>
                 <span className="convs-doc-path">{recentLocation(g.docPath)}</span>
               </div>
-              <ul>
-                {g.items.map((c: ConversationHit) => (
+              {(() => {
+                // The quick questions asked from a selection, folded apart
+                // under the document (issue #184); a search unfolds them
+                const { conversations: mine, asks } = splitSelectionAsks(g.items)
+                const shown = query.trim() !== '' || openAsks.has(g.docPath)
+                const row = (c: ConversationHit): React.JSX.Element => (
                   <li key={c.id} className="recent-item convs-item">
                     <button className="convs-row" onClick={() => void read(c)}>
                       <span className="convs-title">{c.title}</span>
                       <span className="convs-meta">
+                        {c.askedPage !== undefined && `${t('app.pageAbbrev')} ${c.askedPage} · `}
                         {formatDate(c.updatedAt)} · {t('ai.historyMessages', { count: String(c.messageCount) })}
                       </span>
                       {c.snippet && <span className="convs-snippet">{c.snippet}</span>}
@@ -601,8 +608,33 @@ export default function ConversationsLibrary({
                       </button>
                     </span>
                   </li>
-                ))}
-              </ul>
+                )
+                return (
+                  <>
+                    {asks.length > 0 && (
+                      <button
+                        className="convs-asks-toggle"
+                        aria-expanded={shown}
+                        title={t('ai.fromSelectionTip')}
+                        onClick={() =>
+                          setOpenAsks((open) => {
+                            const next = new Set(open)
+                            if (next.has(g.docPath)) next.delete(g.docPath)
+                            else next.add(g.docPath)
+                            return next
+                          })
+                        }
+                      >
+                        <IconChevronDown size={13} className={shown ? '' : 'is-folded'} />
+                        <span>{t('ai.fromSelection')}</span>
+                        <span className="convs-asks-count">{asks.length}</span>
+                      </button>
+                    )}
+                    {shown && asks.length > 0 && <ul className="convs-asks">{asks.map(row)}</ul>}
+                    {mine.length > 0 && <ul>{mine.map(row)}</ul>}
+                  </>
+                )
+              })()}
             </section>
           ))
         )}

@@ -72,6 +72,49 @@ export interface StoredConversation {
   /** Earlier conversations the reader attached as context — sent with every
    *  question in this one until taken off (shared/conversation-context.ts) */
   attached?: AttachedConversation[] | undefined
+  /** Where in the document it was asked: set on a conversation the selection
+   *  bubble wrote (issue #184), which is what lets the conversation lead back
+   *  to its passage and a pinned one stand as a mark beside it */
+  origin?: ConversationOrigin | undefined
+}
+
+/** The place a selection-bubble question was asked about (issue #184) */
+export interface ConversationOrigin {
+  /** 1-based page the passage begins on */
+  page: number
+  /** The words selected — empty for a snipped figure */
+  quote: string
+  /** The passage on that page in PDF points (PageRect form: top-left origin,
+   *  y down), unrotated page space: where the mark stands and what a kept
+   *  comment covers. A snipped figure's is the note's place beside it. */
+  rects: { x: number; y: number; w: number; h: number }[]
+  /** Pinned in the bubble: the conversation stands as a mark in the margin
+   *  by its passage until it is unpinned */
+  pinned?: true | undefined
+}
+
+/** Bounds on a stored origin — against garbage, not against use */
+export const MAX_ORIGIN_QUOTE = 4000
+export const MAX_ORIGIN_RECTS = 200
+
+/** A stored origin as untrusted input: null when it names no page or place */
+export function sanitizeOrigin(input: unknown): ConversationOrigin | null {
+  if (!isObj(input)) return null
+  const page = input.page
+  if (typeof page !== 'number' || !Number.isInteger(page) || page < 1 || page > 1_000_000) return null
+  const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+  const rects = Array.isArray(input.rects)
+    ? input.rects
+        .filter(
+          (r): r is { x: number; y: number; w: number; h: number } =>
+            isObj(r) && fin(r.x) && fin(r.y) && fin(r.w) && fin(r.h) && r.w >= 0 && r.h >= 0
+        )
+        .slice(0, MAX_ORIGIN_RECTS)
+        .map((r) => ({ x: r.x, y: r.y, w: r.w, h: r.h }))
+    : []
+  if (rects.length === 0) return null
+  const quote = typeof input.quote === 'string' ? input.quote.slice(0, MAX_ORIGIN_QUOTE) : ''
+  return { page, quote, rects, ...(input.pinned === true ? { pinned: true as const } : {}) }
 }
 
 /** One document's conversations as a store keeps them: the document's name
@@ -99,6 +142,9 @@ export interface ConversationSummary {
    *  library's «Fjern bilder» would free, counted without reading them */
   images: number
   imageBytes: number
+  /** The page a selection-bubble conversation was asked on (its origin) —
+   *  what the lists show it by, and with `fromSelection` group it by */
+  askedPage?: number | undefined
 }
 
 /** A summary as it crosses to a window: everything the list shows, without
@@ -145,13 +191,15 @@ export function sanitizeConversations(input: unknown): StoredConversation[] {
   for (const c of input) {
     if (!isObj(c) || typeof c.id !== 'string' || !c.id || typeof c.title !== 'string') continue
     if (!validTime(c.updatedAt) || !Array.isArray(c.messages)) continue
+    const origin = sanitizeOrigin(c.origin)
     out.push({
       id: c.id,
       title: c.title,
       createdAt: validTime(c.createdAt) ? c.createdAt : c.updatedAt,
       updatedAt: c.updatedAt,
       messages: c.messages.filter(validMessage).slice(0, MAX_MESSAGES_PER_CONVERSATION),
-      ...(Array.isArray(c.attached) && c.attached.length ? { attached: sanitizeAttached(c.attached) } : {})
+      ...(Array.isArray(c.attached) && c.attached.length ? { attached: sanitizeAttached(c.attached) } : {}),
+      ...(origin ? { origin } : {})
     })
     if (out.length >= MAX_CONVERSATIONS_PER_DOC) break
   }
@@ -249,8 +297,27 @@ export function summarizeConversations(doc: ConversationDoc): ConversationSummar
     updatedAt: c.updatedAt,
     messageCount: c.messages.length,
     text: conversationText(c),
-    ...conversationImages(c)
+    ...conversationImages(c),
+    ...(c.origin ? { askedPage: c.origin.page } : {})
   }))
+}
+
+/** A question asked from a selection and left at its one answer (issue
+ *  #184): the lists fold these under «Fra markert tekst», so a dozen quick
+ *  questions do not bury the conversations the reader had in the panel. One
+ *  that went on in the chat is a conversation like the others. */
+export const fromSelection = (c: { askedPage?: number | undefined; messageCount: number }): boolean =>
+  c.askedPage !== undefined && c.messageCount <= 2
+
+/** A list split as the history shows it: the reader's conversations, and
+ *  the quick questions folded apart — each in the order given */
+export function splitSelectionAsks<T extends { askedPage?: number | undefined; messageCount: number }>(
+  list: T[]
+): { conversations: T[]; asks: T[] } {
+  const conversations: T[] = []
+  const asks: T[] = []
+  for (const c of list) (fromSelection(c) ? asks : conversations).push(c)
+  return { conversations, asks }
 }
 
 /** Newest first across documents — the order the cross-document list shows */

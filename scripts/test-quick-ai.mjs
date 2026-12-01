@@ -347,6 +347,225 @@ try {
   ok(/Innledningen setter rammen/.test(sourced.tip), 'whose hover shows the passage')
   ok(sourced.page === '1' && sourced.bubbleGone, `pressing it goes to the cited page and puts the bubble away (page ${sourced.page})`)
 
+  // ---- Issue #184: every answer is kept, and the pin ----
+  // A bubble's answer is a conversation of the document's, with where it was
+  // asked; a pinned bubble survives a click outside it (Esc still closes it),
+  // stands as a mark beside its passage once closed, and the mark opens it
+  // again WITHOUT asking anything. Real pointer and key events throughout: the
+  // pin's whole point is what a click outside does.
+  const stored = await evaluate(
+    send,
+    `
+    const path = document.querySelector('.pages').dataset.dockey
+    const list = await window.api.getConversations(path)
+    return list.map((c) => ({ title: c.title, origin: c.origin ?? null, n: c.messages.length, answer: JSON.stringify(c.messages[1] ?? null) }))
+  `,
+    PRELUDE
+  )
+  ok(stored.length === 2, `both answers so far are kept as conversations (${stored.length})`)
+  ok(
+    stored.every((c) => c.n === 2 && c.origin && c.origin.quote.length > 0 && c.origin.rects.length > 0 && !c.origin.pinned),
+    'each with the passage it was asked about, unpinned'
+  )
+  ok(stored.some((c) => c.origin?.page === 2 && /Dokumentet slår an tonen/.test(c.answer)), 'the «Spør …» one on page 2, its answer whole')
+
+  const pinAt = await evaluate(
+    send,
+    `
+    // Nothing left selected from the step before (a selected mark keeps the
+    // chip grid away), then a body paragraph on page 3 — page 1 is the
+    // sample's contents, every line a link
+    for (let i = 0; i < 3; i++) document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await sleep(200)
+    const page1 = () => document.querySelector('.pdf-page[data-page="3"]')
+    page1().scrollIntoView()
+    document.querySelector('.pages').dispatchEvent(new Event('scroll'))
+    const spans = () => [...page1().querySelectorAll('.textLayer span')].filter((s) => s.textContent.trim().length > 12)
+    for (let i = 0; i < 100 && spans().length < 4; i++) await sleep(200)
+    const target = spans()[3]
+    const range = document.createRange()
+    range.selectNodeContents(target)
+    const sel = getSelection()
+    sel.removeAllRanges()
+    sel.addRange(range)
+    const r = target.getBoundingClientRect()
+    for (const type of ['pointerup', 'mouseup'])
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: r.right, clientY: r.bottom }))
+    document.dispatchEvent(new Event('selectionchange'))
+    for (let i = 0; i < 40 && document.querySelectorAll('.menu-ai-chip').length === 0; i++) await sleep(100)
+    if (!document.querySelector('.menu-ai-chip')) return { error: 'no chip grid for ' + JSON.stringify(sel.toString().slice(0, 40)) + ' menus: ' + [...document.querySelectorAll('[class*=menu]')].map((m) => m.className).join(' | ') }
+    document.querySelectorAll('.menu-ai-chip')[0].click()
+    for (let i = 0; i < 50 && !bubble(); i++) await sleep(100)
+    const pin = bubble().querySelector('.ai-quick-pin')
+    const p = pin.getBoundingClientRect()
+    const reachable = document.elementFromPoint(p.left + p.width / 2, p.top + p.height / 2)?.closest('.ai-quick-pin') === pin
+    // Somewhere on the page, outside the bubble, for the click outside
+    const pg = page1().getBoundingClientRect()
+    const b = bubble().getBoundingClientRect()
+    const out = { x: pg.left + 30, y: b.top > pg.top + 60 ? pg.top + 30 : Math.min(pg.bottom, innerHeight) - 30 }
+    return { pin: { x: p.left + p.width / 2, y: p.top + p.height / 2 }, reachable, out }
+  `,
+    PRELUDE
+  )
+  if (pinAt.error) throw new Error(pinAt.error)
+  ok(pinAt.reachable, 'the pin in the bubble’s head is reachable by a real pointer')
+  const click = async (at) => {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y })
+    for (const type of ['mousePressed', 'mouseReleased'])
+      await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  }
+  await click(pinAt.pin)
+  await click(pinAt.out)
+  const pinned = await evaluate(
+    send,
+    `
+    await sleep(300)
+    const open = !!bubble()
+    const pressed = bubble()?.querySelector('.ai-quick-pin')?.getAttribute('aria-pressed') ?? null
+    // «Fortsett i chat», the last secondary button, comes alive once it is kept
+    const next = () => [...(bubble()?.querySelectorAll('.ai-quick-actions button.btn-secondary') ?? [])].at(-1)
+    for (let i = 0; i < 300 && (!next() || next().disabled); i++) await sleep(100)
+    return { open, pressed, answer: bubbleText() }
+  `,
+    PRELUDE
+  )
+  ok(pinned.open && pinned.pressed === 'true', 'pinned, a click on the page outside the bubble leaves it open')
+  ok(/Kort svar|Dokumentet|svar/i.test(pinned.answer), 'and the answer lands in it')
+
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
+  const marked = await evaluate(
+    send,
+    `
+    await sleep(300)
+    const gone = !bubble()
+    for (let i = 0; i < 40 && !document.querySelector('.ask-mark'); i++) await sleep(100)
+    const mark = document.querySelector('.ask-mark')
+    const m = mark?.getBoundingClientRect()
+    const page = document.querySelector('.pdf-page[data-page="3"]').getBoundingClientRect()
+    const reachable = !!m && document.elementFromPoint(m.left + m.width / 2, m.top + m.height / 2)?.closest('.ask-mark') === mark
+    const path = document.querySelector('.pages').dataset.dockey
+    const list = await window.api.getConversations(path)
+    return {
+      gone, marks: document.querySelectorAll('.ask-mark').length, reachable,
+      onPage1: !!m && m.top >= page.top && m.bottom <= page.bottom && m.right <= page.right + 1,
+      at: m ? { x: m.left + m.width / 2, y: m.top + m.height / 2 } : null,
+      pinnedStored: list.filter((c) => c.origin?.pinned).length,
+      count: list.length
+    }
+  `,
+    PRELUDE
+  )
+  ok(marked.gone, 'Esc still closes a pinned bubble')
+  ok(marked.count === 3 && marked.pinnedStored === 1, `its conversation is kept, pinned (${marked.pinnedStored} of ${marked.count})`)
+  ok(marked.marks === 1 && marked.onPage1 && marked.reachable, 'a mark stands beside the passage on page 3, reachable by a real pointer')
+
+  const before = fake.requests()
+  if (marked.at) await click(marked.at)
+  const reopened = await evaluate(
+    send,
+    `
+    for (let i = 0; i < 40 && !bubble(); i++) await sleep(100)
+    await sleep(300)
+    return {
+      open: !!bubble(),
+      pressed: bubble()?.querySelector('.ai-quick-pin')?.getAttribute('aria-pressed') ?? null,
+      text: bubbleText(),
+      thinking: !!thinkingLine()
+    }
+  `,
+    PRELUDE
+  )
+  ok(reopened.open && reopened.pressed === 'true', 'the mark opens the bubble again, pinned')
+  ok(!reopened.thinking && /svar|Dokumentet/i.test(reopened.text), 'with its answer as kept')
+  ok(fake.requests() === before, `and nothing is asked again (${fake.requests() - before} requests)`)
+
+  // «Fortsett i chat» opens that conversation in the panel, which leads back
+  // to the passage. Asserted from page 1, so the jump can be seen.
+  const chat = await evaluate(
+    send,
+    `
+    const btns = [...bubble().querySelectorAll('.ai-quick-actions button.btn-secondary')]
+    btns.at(-1).click()
+    for (let i = 0; i < 60 && !document.querySelector('.right-panel.open .ai-origin-chip'); i++) await sleep(100)
+    const chip = document.querySelector('.right-panel.open .ai-origin-chip')
+    const label = chip?.textContent ?? null
+    const msgs = document.querySelectorAll('.right-panel.open .ai-msg').length
+    const bubbleStays = !!bubble()
+    document.querySelector('.pdf-page[data-page="1"]').scrollIntoView()
+    document.querySelector('.pages').dispatchEvent(new Event('scroll'))
+    for (let i = 0; i < 30 && document.querySelector('.toolbar input').value !== '1'; i++) await sleep(100)
+    const from = document.querySelector('.toolbar input').value
+    chip?.click()
+    for (let i = 0; i < 50 && document.querySelector('.toolbar input').value !== '3'; i++) await sleep(100)
+    return { label, msgs, bubbleStays, from, to: document.querySelector('.toolbar input').value }
+  `,
+    PRELUDE
+  )
+  ok(chat.label !== null && /s\. 3/.test(chat.label), `«Fortsett i chat» opens the conversation with where it was asked (${chat.label})`)
+  ok(chat.msgs === 2, `the question and the answer, once (${chat.msgs} messages)`)
+  ok(chat.bubbleStays, 'the bubble stays where it was')
+  ok(chat.from === '1' && chat.to === '3', `the chip leads back to the passage (page ${chat.from} → ${chat.to})`)
+
+  // Unpinned: the mark goes, the conversation stays, and a click outside
+  // closes the bubble again as it always has
+  const unpinned = await evaluate(
+    send,
+    `
+    bubble().querySelector('.ai-quick-pin').click()
+    for (let i = 0; i < 40 && document.querySelector('.ask-mark'); i++) await sleep(100)
+    const path = document.querySelector('.pages').dataset.dockey
+    let list = []
+    for (let i = 0; i < 20; i++) {
+      list = await window.api.getConversations(path)
+      if (!list.some((c) => c.origin?.pinned)) break
+      await sleep(100)
+    }
+    const b = bubble().getBoundingClientRect()
+    return {
+      marks: document.querySelectorAll('.ask-mark').length,
+      count: list.length,
+      pinned: list.filter((c) => c.origin?.pinned).length,
+      out: { x: b.left > 80 ? b.left - 40 : b.right + 40, y: b.top + 20 }
+    }
+  `,
+    PRELUDE
+  )
+  ok(unpinned.marks === 0 && unpinned.pinned === 0 && unpinned.count === 3, 'unpinned, the mark goes and the conversation stays')
+  await click(unpinned.out)
+  const closedOutside = await evaluate(send, `await sleep(300); return !bubble()`, PRELUDE)
+  ok(closedOutside, 'and a click outside closes the unpinned bubble, as before')
+
+  // The history keeps them out of the way: the three quick questions fold
+  // under «Fra markert tekst», folded until opened; each row names its page
+  const history = await evaluate(
+    send,
+    `
+    const panel = document.querySelector('.right-panel.open')
+    const btn = [...panel.querySelectorAll('.tb-btn')].find((b) => b.title === 'Samtalehistorikk og henvisninger fra KI-verktøy')
+    btn?.click()
+    for (let i = 0; i < 40 && !panel.querySelector('.ai-history'); i++) await sleep(100)
+    for (let i = 0; i < 40 && !panel.querySelector('.ai-history-group'); i++) await sleep(100)
+    const group = panel.querySelector('.ai-history-group')
+    const folded = { label: group?.textContent ?? null, expanded: group?.getAttribute('aria-expanded'), rows: panel.querySelectorAll('.ai-history-item').length }
+    group?.click()
+    await sleep(200)
+    const rows = [...panel.querySelectorAll('.ai-history-asks .ai-history-item')]
+    const open = { expanded: group?.getAttribute('aria-expanded'), rows: rows.length, metas: rows.map((r) => r.querySelector('.ai-history-meta')?.textContent ?? '') }
+    group?.click()
+    return { folded, open }
+  `,
+    PRELUDE
+  )
+  ok(
+    history.folded.label !== null && /Fra markert tekst/.test(history.folded.label) && /3/.test(history.folded.label) && history.folded.expanded === 'false' && history.folded.rows === 0,
+    `the history folds the three quick questions under «Fra markert tekst» (${history.folded.label}, ${history.folded.rows} rows shown)`
+  )
+  ok(
+    history.open.expanded === 'true' && history.open.rows === 3 && history.open.metas.every((m) => /^s\. \d+ ·/.test(m)),
+    `unfolded, each names the page it was asked on (${history.open.metas.join(' | ')})`
+  )
+
   console.log(failures === 0 ? '\ntest-quick-ai: all checks passed' : `\ntest-quick-ai: ${failures} check(s) FAILED`)
   process.exitCode = failures === 0 ? 0 : 1
 } catch (err) {
