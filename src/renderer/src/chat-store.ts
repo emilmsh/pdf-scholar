@@ -84,6 +84,32 @@ export function saveConversations(
   return bridge.setConversations(docPath, docName, locked ? withoutImages(list) : list)
 }
 
+/** Write ONE conversation into a document's list as the store holds it NOW
+ *  (newest first; an existing record with its id is replaced), and tell this
+ *  window's panels. Read fresh rather than from a panel's copy, so a write
+ *  made elsewhere since — the selection bubble's, another window's, the
+ *  library's tidying — is not overwritten by an older list.
+ *
+ *  A chat given WITHOUT an origin keeps the stored record's: the origin is the
+ *  selection bubble's (issue #184 — its pin is toggled there and in the
+ *  margin), and the panel, which writes the same conversation when a follow-up
+ *  lands, must not put back a pin taken off since it loaded. Tells nobody: the
+ *  caller notifies, since a panel told of its own write would reload and write
+ *  again. */
+export async function upsertConversation(
+  docPath: string,
+  docName: string,
+  chat: StoredConversation,
+  locked = false
+): Promise<StoredConversation[]> {
+  const list = await loadConversations(docPath)
+  const prev = list.find((c) => c.id === chat.id)
+  const kept = chat.origin === undefined && prev?.origin ? { ...chat, origin: prev.origin } : chat
+  const next = [kept, ...list.filter((c) => c.id !== chat.id)]
+  await saveConversations(docPath, docName, next, locked)
+  return next
+}
+
 export async function deleteConversation(
   docPath: string,
   docName: string,

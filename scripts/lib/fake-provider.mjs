@@ -120,10 +120,14 @@ export const SCENARIOS = {
  * lands in one packet).
  */
 export async function startFakeProvider({ delayMs = 5 } = {}) {
+  /** Requests for an answer (not the model listing) — what a test counts to
+   *  prove something was NOT asked */
+  let asked = 0
   const server = createServer(async (req, res) => {
     let raw = ''
     for await (const c of req) raw += c
     const url = req.url ?? ''
+    if (!url.endsWith('/models')) asked++
     if (url.endsWith('/models')) {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(
@@ -165,6 +169,7 @@ export async function startFakeProvider({ delayMs = 5 } = {}) {
   const { port } = server.address()
   return {
     baseUrl: `http://127.0.0.1:${port}/v1`,
+    requests: () => asked,
     close: () => new Promise((r) => server.close(r))
   }
 }

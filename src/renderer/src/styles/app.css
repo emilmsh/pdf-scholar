@@ -7889,6 +7889,100 @@ button.bookmark-fold:hover {
   text-overflow: ellipsis;
 }
 
+.ai-quick-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The pin (issue #184): pinned, a click outside no longer closes the bubble,
+   and the conversation stands as a mark beside its passage */
+.ai-quick-pin {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: -4px -6px -4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-tertiary, var(--text-secondary));
+  cursor: pointer;
+}
+
+.ai-quick-pin:hover {
+  background: var(--hover, color-mix(in srgb, var(--text) 8%, transparent));
+  color: var(--text);
+}
+
+.ai-quick-pin.is-on {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+/* A pinned bubble's mark in the page's right margin, level with its passage.
+   The app's own, never in the file: quiet until it is pointed at. */
+.ask-mark {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--page-bg, #fff));
+  color: var(--accent);
+  cursor: pointer;
+  opacity: 0.8;
+  pointer-events: auto;
+}
+
+.ask-mark:hover,
+.ask-mark:focus-visible {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 18%, var(--page-bg, #fff));
+}
+
+/* Where a bubble's conversation was asked: one press back to the passage */
+.ai-origin-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0 0 10px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.ai-origin-chip:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ai-origin-page {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.ai-origin-quote {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-reading);
+}
+
 .ai-quick-body {
   padding: 11px 13px;
   font-family: var(--font-reading);

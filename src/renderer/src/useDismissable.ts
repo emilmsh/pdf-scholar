@@ -34,13 +34,15 @@ export function useDismissable(
   ref: React.RefObject<HTMLElement | null>,
   open: boolean,
   close: () => void,
-  opts?: { escape?: boolean }
+  opts?: { escape?: boolean; outside?: boolean }
 ): void {
   const escape = opts?.escape ?? true
+  /** false: only Esc dismisses — a pinned bubble (issue #184) */
+  const outside = opts?.outside ?? true
   useEffect(() => {
     if (!open) return
     const onPointerDown = (e: Event): void => {
-      if (ref.current && !ref.current.contains(e.target as Node)) close()
+      if (outside && ref.current && !ref.current.contains(e.target as Node)) close()
     }
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return
@@ -53,5 +55,5 @@ export function useDismissable(
       window.removeEventListener('pointerdown', onPointerDown, true)
       if (escape) window.removeEventListener('keydown', onKeyDown, true)
     }
-  }, [ref, open, close, escape])
+  }, [ref, open, close, escape, outside])
 }

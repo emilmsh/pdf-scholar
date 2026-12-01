@@ -69,6 +69,45 @@ console.log('\n1. a stored list is untrusted input')
   check('a garbage-sized list is bounded', many.length === H.MAX_CONVERSATIONS_PER_DOC, String(many.length))
 }
 
+console.log('\n1b. where a selection-bubble conversation was asked (issue #184)')
+{
+  const rect = { x: 72, y: 140.5, w: 300, h: 12 }
+  const origin = { page: 4, quote: 'the attention function', rects: [rect], pinned: true }
+  const [kept] = H.sanitizeConversations([conv('o', 10, undefined, { origin })])
+  check('an origin is kept whole: page, quote, rects, pin', JSON.stringify(kept.origin) === JSON.stringify(origin), JSON.stringify(kept.origin))
+  const [plain] = H.sanitizeConversations([conv('p', 10)])
+  check('a conversation without one gets none (no key at all)', !('origin' in plain))
+  const [unpinned] = H.sanitizeConversations([conv('u', 10, undefined, { origin: { ...origin, pinned: false } })])
+  check('a pin that is not `true` is no pin', unpinned.origin && !('pinned' in unpinned.origin))
+  const [figure] = H.sanitizeConversations([conv('f', 10, undefined, { origin: { page: 2, rects: [rect] } })])
+  check('a figure’s origin has no quote: it reads as empty', figure.origin?.quote === '' && figure.origin.page === 2)
+  const bad = [
+    'junk',
+    { quote: 'x', rects: [rect] },
+    { page: 0, quote: 'x', rects: [rect] },
+    { page: 2.5, quote: 'x', rects: [rect] },
+    { page: '3', quote: 'x', rects: [rect] },
+    { page: 3, quote: 'x', rects: [] },
+    { page: 3, quote: 'x', rects: [{ x: 1, y: 2, w: -1, h: 3 }, { x: NaN, y: 0, w: 1, h: 1 }, 'r'] },
+    { page: 3, quote: 'x' }
+  ]
+  const dropped = bad.map((o) => H.sanitizeConversations([conv('b', 10, undefined, { origin: o })])[0])
+  check('an origin with no page or no place is dropped, the conversation kept', dropped.every((c) => c && !('origin' in c)))
+  const [mixed] = H.sanitizeConversations([
+    conv('m', 10, undefined, { origin: { page: 1, quote: 7, rects: [rect, { x: 'a' }, { ...rect, extra: 'x' }] } })
+  ])
+  check('the readable rects are kept, nothing else rides along', mixed.origin.rects.length === 2 && !('extra' in mixed.origin.rects[1]))
+  check('a quote that is not text reads as empty', mixed.origin.quote === '')
+  const [huge] = H.sanitizeConversations([
+    conv('h', 10, undefined, { origin: { page: 1, quote: 'x'.repeat(50_000), rects: Array.from({ length: 5000 }, () => rect) } })
+  ])
+  check('a runaway quote and rect list are bounded', huge.origin.quote.length === H.MAX_ORIGIN_QUOTE && huge.origin.rects.length === H.MAX_ORIGIN_RECTS)
+  const locked = H.withoutImages([conv('l', 10, [user('q', { images: [{ mediaType: 'image/png', dataBase64: 'AAAA' }] }), answer('a')], { origin })])
+  check('a locked document’s list keeps the origin', JSON.stringify(locked[0].origin) === JSON.stringify(origin))
+  const merged = H.mergeConversations([conv('o', 5)], [conv('o', 9, undefined, { origin })])
+  check('a merge keeps the newer record’s origin', merged[0].origin?.page === 4)
+}
+
 console.log('\n2. the document name a store entry gets')
 {
   check('a Windows path → its file name', H.docNameFromPath('C:\\Users\\e\\paper (1).pdf') === 'paper (1).pdf')

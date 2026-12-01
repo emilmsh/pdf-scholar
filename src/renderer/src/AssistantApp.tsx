@@ -231,8 +231,6 @@ export default function AssistantApp({ docPath }: { docPath: string }): React.JS
           open
           docTitle={payload?.name ?? ''}
           docPath={docPath}
-          seed={null}
-          onSeedConsumed={noop}
           ensureDocument={ensureDocument}
           ocrProgress={ocrProgress}
           ocrOffer={ocrOffer}

@@ -60,8 +60,8 @@ import {
   newConversationId,
   onConversationsChanged,
   requestConversationOpen,
-  saveConversations,
-  takeConversationFor
+  takeConversationFor,
+  upsertConversation
 } from '../chat-store'
 import { searchConversations, summarizeConversations } from '../../../shared/chat-history'
 import type { AttachedConversation } from '../../../shared/conversation-context'
@@ -79,7 +79,6 @@ import { modelSupportsImages, prettyModelName, providerLabels } from './ai-model
 import { FallbackChip } from './FallbackChip'
 import { AiSettings } from './AiSettings'
 import { ModelQuickMenu } from './AiModelMenu'
-import type { AiSeed } from './AiQuickPopover'
 import {
   IconChevronDown,
   IconComment,
@@ -102,9 +101,18 @@ import {
 // popover from here, whichever file they now live in.
 export { AiSettings } from './AiSettings'
 export { AiQuickPopover } from './AiQuickPopover'
-export type { AiQuickState, AiSeed } from './AiQuickPopover'
+export type { AiQuickState } from './AiQuickPopover'
 
 const nextRequestId = nextAiRequestId
+
+/** A passage as the origin chip names it: short, cut at a word */
+const shortQuote = (q: string): string => {
+  const one = q.replace(/\s+/g, ' ').trim()
+  if (one.length <= 60) return one
+  const cut = one.slice(0, 60)
+  const space = cut.lastIndexOf(' ')
+  return `${(space > 30 ? cut.slice(0, space) : cut).trimEnd()}…`
+}
 
 /** Max images per message and max long side before downscale — keeps request
  *  sizes and the localStorage chat store sane. */
@@ -160,9 +168,6 @@ interface PanelProps {
   open: boolean
   docTitle: string
   docPath: string
-  /** Exchange handed over from the explain-selection popover */
-  seed: AiSeed | null
-  onSeedConsumed(): void
   ensureDocument(): Promise<EnsuredDocument | null>
   /** Scanned pages being read by OCR. ensureDocument waits for them — the
    *  landing says why, and how far it has come. */
@@ -242,8 +247,6 @@ export default function AiPanel({
   open,
   docTitle,
   docPath,
-  seed,
-  onSeedConsumed,
   ensureDocument,
   ocrProgress = null,
   ocrOffer = false,
@@ -296,6 +299,10 @@ export default function AiPanel({
   // which also picks the newest conversation up as the panel's first view
   const [conversations, setConversations] = useState<StoredConversation[]>([])
   const [activeChatId, setActiveChatId] = useState<string | null>(null)
+  /** Where the open conversation was asked, when the selection bubble began it */
+  const activeOrigin = activeChatId ? conversations.find((c) => c.id === activeChatId)?.origin : undefined
+  const docPathRef = useRef(docPath)
+  docPathRef.current = docPath
   const [messages, setMessages] = useState<PanelMessage[]>([])
   /** The history view's search, and whether it spans every document */
   const [historyQuery, setHistoryQuery] = useState('')
@@ -601,18 +608,6 @@ export default function AiPanel({
       }),
     []
   )
-
-  // Import an exchange handed over from the explain popover
-  useEffect(() => {
-    if (!open || !seed) return
-    setMessages((m) => [
-      ...m,
-      { role: 'user', text: seed.question },
-      { role: 'assistant', parts: [{ text: seed.answer, citations: [] }] }
-    ])
-    setShowToolRefs(false)
-    onSeedConsumed()
-  }, [open, seed, onSeedConsumed])
 
   // Find out whether the document has a text layer BEFORE the first question,
   // not on the way into it: a scanned PDF cannot be read by any model here, and
@@ -953,6 +948,8 @@ export default function AiPanel({
     if (busy || messages.length === 0) return
     const id = activeChatIdRef.current ?? newConversationId()
     const existing = conversationsRef.current.find((c) => c.id === id)
+    // No origin here: the store keeps the one the selection bubble wrote
+    // (upsertConversation), so a pin taken off since this panel loaded stays off
     const chat: StoredConversation = {
       id,
       title: existing?.title ?? chatTitle(messages),
@@ -961,9 +958,15 @@ export default function AiPanel({
       messages,
       ...(attached.length ? { attached } : {})
     }
-    const next = [chat, ...conversationsRef.current.filter((c) => c.id !== id)]
-    void saveConversations(docPath, docTitle, next, isLockedRef.current?.() ?? false)
-    setConversations(next)
+    // Shown at once from this panel's list; written into the store's CURRENT
+    // list, which may hold a conversation the selection bubble added since
+    setConversations([
+      existing?.origin ? { ...chat, origin: existing.origin } : chat,
+      ...conversationsRef.current.filter((c) => c.id !== id)
+    ])
+    void upsertConversation(docPath, docTitle, chat, isLockedRef.current?.() ?? false).then((fresh) => {
+      if (docPathRef.current === docPath) setConversations(fresh)
+    })
     if (activeChatIdRef.current !== id) setActiveChatId(id)
   }, [messages, busy, docPath, docTitle, attached])
 
@@ -1904,6 +1907,30 @@ export default function AiPanel({
         <>
           <div className="ai-messages-wrap">
             <div className="ai-messages" ref={scrollRef} onScroll={handleScroll}>
+              {/* A conversation the selection bubble began (issue #184): the
+                  passage it was asked about, one press away, like a source */}
+              {activeOrigin && (
+                <button
+                  className="ai-origin-chip"
+                  title={t('ai.originTip')}
+                  onClick={() => {
+                    const origin = activeOrigin
+                    void ensureDocument().then((ensured) => {
+                      if (!ensured) return
+                      onCitationClick(
+                        origin.quote
+                          ? passageTarget(ensured.pages, origin.page, origin.quote)
+                          : { pageNumber: origin.page, start: 0, end: 0 }
+                      )
+                    })
+                  }}
+                >
+                  <span className="ai-origin-page">
+                    {t('app.pageAbbrev')} {activeOrigin.page}
+                  </span>
+                  {activeOrigin.quote && <span className="ai-origin-quote">«{shortQuote(activeOrigin.quote)}»</span>}
+                </button>
+              )}
               {messages.map((m, i) =>
                 m.role === 'user' ? (
                   <div className="ai-msg ai-user" key={i}>

@@ -1,6 +1,14 @@
 // The explain-selection popover: the floating bubble the context menu opens on
-// a selection or a snipped figure. It fires ONE request, streams it, and offers
-// to hand the finished exchange over to the chat panel.
+// a selection or a snipped figure. It fires ONE request, streams it, and keeps
+// the finished exchange as a conversation of the document's — with the place
+// it was asked about — that «Fortsett i chat» opens in the panel (issue #184).
+//
+// The pin (issue #184): a pinned bubble is not dismissed by a click outside it
+// (only by Esc or Lukk), so a figure or another passage can be looked at with
+// the answer in view; and a pinned conversation stands as a mark beside its
+// passage once the bubble is closed — the mark opens it again here (`restored`:
+// shown from the store, nothing asked). Unpinning takes the mark away; the
+// conversation stays in the history.
 //
 // Its own file rather than part of AiPanel.tsx because it shares no state with
 // the panel — different lifetime (mounted per invocation, thrown away on
@@ -24,6 +32,8 @@ import type {
   AiProviderId
 } from '../../../shared/types'
 import { PROVIDER_PROFILES } from '../../../shared/ai-provider-profile'
+import type { ConversationOrigin, StoredConversation } from '../../../shared/chat-history'
+import { newConversationId } from '../chat-store'
 import { appendDelta } from '../../../shared/ai-stream'
 import { answerCommentWithSources } from '../../../shared/answer-comment'
 import { bridge } from '../bridge'
@@ -60,17 +70,14 @@ import { useResizable } from '../useResizable'
 import type { BoxSize } from '../useResizable'
 import { useDismissable } from '../useDismissable'
 import { AssistantBody, renderMarkdown } from './ai-markdown'
-import { IconSend, IconSparkle } from './icons'
+import { IconPin, IconSend, IconSparkle } from './icons'
 
 const nextRequestId = nextAiRequestId
 
-/** An exchange on its way from this popover into the chat panel */
-export interface AiSeed {
-  question: string
-  answer: string
-}
-
 export interface AiQuickState {
+  /** A new bubble is a new popover: its answer and pin start over even when
+   *  one is open (a pinned bubble is open while the next is asked) */
+  seq: number
   x: number
   y: number
   mode: 'explain' | 'simplify' | 'reference' | 'critique' | 'ask' | 'figure'
@@ -87,6 +94,11 @@ export interface AiQuickState {
   image?: AiImage
   /** The document's path — what «Bekreft før deling» remembers a disclosure by */
   docPath: string
+  /** Where it is asked: kept with the conversation, so it leads back here and
+   *  a pinned one can stand as a mark. Null when the viewer cannot place it. */
+  origin: ConversationOrigin | null
+  /** A pinned conversation opened again from its mark: shown, never asked */
+  restored?: StoredConversation | undefined
 }
 
 const quickTitle = (mode: AiQuickState['mode']): string =>
@@ -102,9 +114,35 @@ const quickTitle = (mode: AiQuickState['mode']): string =>
             ? t('ai.quickFigure')
             : t('ai.quickAsk')
 
+/** A bubble's conversation as the history lists it: the question, or the
+ *  action and the start of the passage */
+const conversationTitle = (title: string, selection: string): string => {
+  const sel = selection.replace(/\s+/g, ' ').trim()
+  const s = sel ? `${title}: «${sel.length > 40 ? `${sel.slice(0, 40).trimEnd()}…` : sel}»` : title
+  return s.length > 60 ? `${s.slice(0, 57)}…` : s
+}
+
+/** The first exchange of a stored conversation — what a bubble opened again
+ *  from its mark shows (the rest is the chat's, «Fortsett i chat») */
+function restoredExchange(c: StoredConversation): { asked: string; text: string; parts: AiContentPart[] } {
+  const user = c.messages.find((m) => m.role === 'user')
+  const answer = c.messages.find((m) => m.role === 'assistant')
+  const parts = answer && answer.role === 'assistant' ? answer.parts : []
+  return {
+    asked: user && user.role === 'user' ? (user.display ?? user.text) : c.title,
+    text: parts.map((p) => p.text).join(''),
+    parts
+  }
+}
+
 interface QuickProps {
   state: AiQuickState
-  onSendToChat(seed: AiSeed): void
+  /** Keep the finished exchange as a conversation of the document's */
+  onSaveConversation(chat: StoredConversation): void
+  /** The pin, on a conversation already kept */
+  onPinConversation(id: string, pinned: boolean): void
+  /** Open the kept conversation in the assistant panel */
+  onContinueInChat(id: string): void
   /** Keep the answer as a comment on what was asked about (issue #137). Absent
    *  when the viewer has nowhere to put it; the text is already plain. */
   onSaveComment?: ((text: string) => void) | undefined
@@ -114,31 +152,42 @@ interface QuickProps {
 
 export function AiQuickPopover({
   state,
-  onSendToChat,
+  onSaveConversation,
+  onPinConversation,
+  onContinueInChat,
   onSaveComment,
   onCitation,
   onClose
 }: QuickProps): React.JSX.Element {
   useLang()
+  const restored = state.restored
+  /** The first exchange of a conversation opened from its mark */
+  const restoredAsk = restored ? restoredExchange(restored) : null
   /** One answer is one comment: the button says «Lagret» and stays down */
   const [commentSaved, setCommentSaved] = useState(false)
-  /** Sending to the chat keeps the bubble open (the answer can still be kept
-   *  as a comment), so the button says «Sendt» and stays down like that one */
-  const [chatSent, setChatSent] = useState(false)
-  const [text, setText] = useState('')
+  /** The conversation this bubble's answer is kept as — known up front, so a
+   *  pin set before the answer lands is written with it */
+  const conversationId = useRef(restored?.id ?? newConversationId()).current
+  /** Kept in the store: set once the answer has landed (or from the start
+   *  for a restored one) — what the pin and «Fortsett i chat» act on */
+  const [kept, setKept] = useState(!!restored)
+  const [pinned, setPinned] = useState(!!restored?.origin?.pinned)
+  const pinnedRef = useRef(pinned)
+  pinnedRef.current = pinned
+  const [text, setText] = useState(restoredAsk?.text ?? '')
   /** Seconds waited for the first word — see WAIT_HINT_S */
   const [waited, setWaited] = useState(0)
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState(!!restored)
   const [meta, setMeta] = useState<string | null>(null)
   const [fallbackModel, setFallbackModel] = useState<string | null>(null)
   const [excerptInfo, setExcerptInfo] = useState<{ included: number; total: number } | null>(null)
-  const [parts, setParts] = useState<AiContentPart[] | null>(null)
+  const [parts, setParts] = useState<AiContentPart[] | null>(restoredAsk?.parts ?? null)
   /** The answer as it streams, with its chips (the panel's rule, ai-stream.ts) */
   const [streamParts, setStreamParts] = useState<AiContentPart[]>([])
   const streamCiteRef = useRef<StreamCiting>({ contract: false, excerptDoc: null })
   const requestIdRef = useRef<number | null>(null)
-  const finalRef = useRef('')
+  const finalRef = useRef(restoredAsk?.text ?? '')
   const isReference = state.mode === 'reference'
   const isCritique = state.mode === 'critique'
   const isAsk = state.mode === 'ask'
@@ -147,7 +196,7 @@ export function AiQuickPopover({
   const usesDocument = isReference || isCritique || isAsk
   const [question, setQuestion] = useState('')
   /** Ask mode waits for the user's question before firing the request */
-  const [asked, setAsked] = useState<string | null>(null)
+  const [asked, setAsked] = useState<string | null>(restoredAsk?.asked ?? null)
   // The dead-man switch (KI-tilgang): nothing fires until the mode is KNOWN.
   // 'off' shows a notice instead of a request; 'confirm' stages the request in
   // the body — naming the model and what is about to be attached — until the
@@ -180,7 +229,9 @@ export function AiQuickPopover({
     }
   }, [])
   const armed = access === 'on' || (access === 'confirm' && confirmed)
-  const active = armed && (!isAsk || asked !== null)
+  // A conversation opened from its mark is shown as kept — nothing is asked,
+  // whatever KI-tilgang says now
+  const active = !restored && armed && (!isAsk || asked !== null)
   /** The staged request is described before it exists: what rides along */
   const confirmText = isFigure
     ? t('ai.confirmFigure', { name: receiverName })
@@ -304,6 +355,38 @@ export function AiQuickPopover({
         setParts(parts)
         setMeta(formatTokens(result.usage))
         if (result.fallbackModel) setFallbackModel(result.fallbackModel)
+        // Kept as a conversation of the document's, with where it was asked
+        // (issue #184): an answer closed by accident is in the history, and
+        // «Fortsett i chat» goes on from it there
+        const title = isAsk && asked ? asked : quickTitle(state.mode)
+        const now = Date.now()
+        onSaveConversation({
+          id: conversationId,
+          title: conversationTitle(title, state.selection),
+          createdAt: now,
+          updatedAt: now,
+          messages: [
+            {
+              role: 'user',
+              text: state.selection
+                ? t('ai.quickQuestion', { title, selection: state.selection, page: state.pageNumber })
+                : `${title} (${t('app.pageAbbrev')} ${state.pageNumber})`,
+              ...(isFigure && state.image ? { images: [state.image] } : {})
+            },
+            {
+              role: 'assistant',
+              parts,
+              usage: result.usage,
+              ...(askedOf?.model ? { model: askedOf.model } : {}),
+              ...(result.fallbackModel ? { fallbackModel: result.fallbackModel } : {}),
+              ...(prep?.excerpt ? { excerpt: prep.excerpt } : {})
+            }
+          ],
+          ...(state.origin
+            ? { origin: { ...state.origin, ...(pinnedRef.current ? { pinned: true as const } : {}) } }
+            : {})
+        })
+        setKept(true)
       }
     })()
     return () => {
@@ -363,8 +446,16 @@ export function AiQuickPopover({
   }, [placed, awaitingQuestion])
 
   // Esc and clicks outside dismiss the popover — the Lukk button must never
-  // be the only way out (it once sat offscreen and trapped the bubble open)
-  useDismissable(popRef, true, onClose)
+  // be the only way out (it once sat offscreen and trapped the bubble open).
+  // Pinned, a click outside is reading elsewhere, not leaving: Esc still
+  // closes it, and so does Lukk (issue #184).
+  useDismissable(popRef, true, onClose, { outside: !pinned })
+  const togglePin = (): void => {
+    const next = !pinned
+    setPinned(next)
+    // Not kept yet: the answer is written with the pin when it lands
+    if (kept) onPinConversation(conversationId, next)
+  }
 
   // The panel's text-size preference applies here too (the body styles are
   // shared with .ai-assistant). Read once per popover — it opens and closes
@@ -411,11 +502,24 @@ export function AiQuickPopover({
         }}
       >
         <IconSparkle size={14} />
-        <span>
-          {state.selection
+        <span className="ai-quick-title">
+          {restored
+            ? restored.title
+            : state.selection
             ? `${quickTitle(state.mode)}: «${state.selection.length > 42 ? `${state.selection.slice(0, 42)}…` : state.selection}»`
             : `${quickTitle(state.mode)} (${t('app.pageAbbrev')} ${state.pageNumber})`}
         </span>
+        <button
+          className={`ai-quick-pin${pinned ? ' is-on' : ''}`}
+          title={t(pinned ? 'ai.unpinTip' : 'ai.pinTip')}
+          aria-label={t(pinned ? 'ai.unpinTip' : 'ai.pinTip')}
+          aria-pressed={pinned}
+          // Not a drag of the header
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={togglePin}
+        >
+          <IconPin size={14} />
+        </button>
       </div>
       {/* The snip stays visible outside the scrolling body, so the answer
           can be read against the figure it describes */}
@@ -428,7 +532,7 @@ export function AiQuickPopover({
         />
       )}
       <div className="ai-quick-body">
-        {access === 'off' ? (
+        {access === 'off' && !restored ? (
           // The dead-man switch is on: say so instead of asking anything
           <div className="ai-quick-stage">
             <p>{t('ai.offNotice')}</p>
@@ -458,7 +562,7 @@ export function AiQuickPopover({
               <IconSend size={15} />
             </button>
           </div>
-        ) : access === 'confirm' && !confirmed ? (
+        ) : access === 'confirm' && !confirmed && !restored ? (
           // «Bekreft før deling»: the request is staged, not sent — the
           // stage names the model and exactly what would ride along
           <div className="ai-quick-stage">
@@ -475,7 +579,8 @@ export function AiQuickPopover({
           </div>
         ) : (
           <>
-            {isAsk && <div className="ai-quick-question">{asked}</div>}
+            {/* Opened from its mark, the head already names it */}
+            {isAsk && !restored && <div className="ai-quick-question">{asked}</div>}
             {error ? (
               <div className="ai-error">{error}</div>
             ) : usesDocument && (parts || text) ? (
@@ -541,22 +646,15 @@ export function AiQuickPopover({
             {t(commentSaved ? 'ai.commentSaved' : 'ai.saveAsComment')}
           </button>
         )}
+        {/* The answer is already a conversation: this opens it in the panel,
+            to go on asking — the bubble stays, as it did for «Send til chat» */}
         <button
           className="btn-secondary"
-          disabled={!done || !!error || chatSent}
-          onClick={() => {
-            onSendToChat({
-              question: t('ai.quickQuestion', {
-                title: isAsk && asked ? asked : quickTitle(state.mode),
-                selection: state.selection,
-                page: state.pageNumber
-              }),
-              answer: finalRef.current
-            })
-            setChatSent(true)
-          }}
+          title={t('ai.continueTip')}
+          disabled={!kept}
+          onClick={() => onContinueInChat(conversationId)}
         >
-          {t(chatSent ? 'ai.chatSent' : 'ai.sendToChat')}
+          {t('ai.sendToChat')}
         </button>
         <button className="btn-primary" onClick={onClose}>
           {t('app.close')}
