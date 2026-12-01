@@ -156,25 +156,28 @@ Kildekode: https://github.com/emilmsh/pdf-scholar
 
 ---
 
-## What's new in this version (≤ 1 500 chars) — v0.90.1
+## What's new in this version (≤ 1 500 chars) — v0.91.0
 
-*(The Store was sent v0.89.1's notes on 2026-11-27, so this covers
-v0.89.2–v0.90.1. The changes to «Les sammen»'s reference list are left out —
-the Store build cannot connect to the AI tools outside the app. The next full
-release restamps the heading with its own version and adds what came after.)*
+*(The Store was sent v0.90.1's notes on 2026-11-28, so this covers
+v0.90.2–v0.91.0. The next full release restamps the heading with its own
+version and adds what came after.)*
 
 **EN:**
 ```
-• An answer from the selection menu saved as a comment brings its sources along: «[p. 4]» where each source stood and the cited words under the answer – plain text in any PDF reader, a link to the passage in PDF Scholar
-• «Ask …» in the selection menu puts the cursor in the question field, so what you type no longer runs a keyboard shortcut
-• A mark made while annotations are hidden shows them again
+• Answers to questions about selected text are kept as conversations, together with the page and the words they were asked about
+• A pin keeps the answer open while you read on; a pinned answer leaves a small mark in the margin beside its passage that opens it again
+• «Continue in chat» takes the answer into the assistant panel, with a chip that leads back to the passage
+• The conversation list gathers these quick questions under «From selected text», so they do not crowd out your other conversations
+• Formulas and source chips inside bold or italic text in the assistant's answers are shown correctly
 ```
 
 **NO:**
 ```
-• Et svar fra markeringsmenyen som lagres som kommentar, tar med kildene: «[s. 4]» der hver kilde sto og de siterte ordene under svaret – ren tekst i alle PDF-lesere, en lenke til stedet i PDF Scholar
-• «Spør …» i markeringsmenyen setter markøren i spørsmålsfeltet, så det du skriver ikke lenger utløser en hurtigtast
-• Et merke du lager mens merknadene er skjult, viser dem igjen
+• Svar på spørsmål om markert tekst lagres som samtaler, sammen med siden og ordene det ble spurt om
+• En nål holder svaret åpent mens du leser videre; et festet svar setter et lite merke i margen ved stedet som åpner det igjen
+• «Fortsett i chat» tar svaret med til assistentpanelet, med en brikke som fører tilbake til stedet
+• Samtalelisten samler disse korte spørsmålene under «Fra markert tekst», så de ikke fortrenger de andre samtalene dine
+• Formler og kildebrikker i fet eller kursiv tekst i assistentens svar vises riktig
 ```
 
 ---
