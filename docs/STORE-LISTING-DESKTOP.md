@@ -267,9 +267,16 @@ AI-assistenten er valgfri og bruker din egen tredjeparts API-nøkkel (Anthropic,
 `Emil Mathias Strøm Halseth`
 
 ## Screenshots
-The desktop listing uses the FULL README set at full resolution — all nine
-PNGs in `docs/screenshots/` (2880×1800), in the README's narrative order
-(Emil, 2026-08-22); the Microsoft Store accepts them directly. The five-frame
+The desktop listing uses the README set at full resolution (2880×1800), in
+the README's narrative order (Emil, 2026-08-22); the Microsoft Store accepts
+them directly. Partner Center takes at most **ten** desktop screenshots, and
+the README has grown past that: `read_together` stays out (the Store build
+cannot connect to the AI tools outside the app) and so does `shortcuts` (the
+keyboard map is a nice-to-have, not a pillar — `scripts/lib/shots.json`).
+Since 2026-12-02 the ten are: tricolor, link_preview, dual-pane, annotations,
+margin, search_ai, search_scan, assistant, assistant_snip, assistant_figure —
+the same in the English and the Norwegian listing. Each slot in Partner
+Center has its own upload that replaces that picture in place. The five-frame
 1280×800 set in `docs/store-screenshots/` is for the extension stores only,
 which require that exact size. Which frame goes to which surface is listed
 once in `scripts/lib/shots.json` (rendered as a table in `docs/RELEASE.md`).
