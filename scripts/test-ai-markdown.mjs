@@ -48,6 +48,32 @@ try {
   assert.equal(render('*Claim.*0'), `<p><em>Claim.</em>${button}</p>`)
   // A sentinel naming no chip draws nothing
   assert.equal(render('*Claim.7*'), '<p><em>Claim.</em></p>')
+  // Reduced from a real derivation: blank lines separate steps, not lists.
+  // Each equation must render exactly as it does outside the list.
+  const steps = [
+    [String.raw`Start with \(Q\):`, String.raw`\[
+D_{\mathrm{KL}}(Q\|P)=\sum_r Q(r)\log\frac{Q(r)}{P(r)}.
+\]`],
+    ['Split the logarithm:', String.raw`\[
+\log(ab)
+=\log a+\log b.
+\]`],
+    ['Average the first piece:', '$$x+y$$'],
+    ['Average the second piece:', '$$\nx-y\n$$']
+  ]
+  const derivation = steps.map(([lead, math], i) =>
+    `${i + 1}. ${lead}\n   ${math.replaceAll('\n', '\n   ')}`
+  ).join('\n\n')
+  const expectedItems = steps.map(([lead, math]) => `<li>${render(lead)}${render(math)}</li>`)
+  const html = render(`${derivation}\n\nAfter the derivation.`)
+  assert.equal(html.match(/class="ai-math-block"/g)?.length, 4)
+  assert.equal(html, `<ol>${expectedItems.join('')}</ol><p>After the derivation.</p>`)
+
+  // A nested equation belongs to the child; subsequent prose and a chip
+  // belong to the parent. Fenced math-looking text must remain literal.
+  assert.equal(render('- Parent\n  - Child\n    $$x$$\n\n  Back to parent.0\n  ```\n  $$y$$\n  ```'),
+    `<ul><li><p>Parent</p><ul><li><p>Child</p>${render('$$x$$')}</li></ul>` +
+    `<p>Back to parent.${button}</p><pre><code>$$y$$</code></pre></li></ul>`)
   console.log('ai-markdown: all passed')
 } finally {
   rmSync(dir, { recursive: true, force: true })

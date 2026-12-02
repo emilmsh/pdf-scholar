@@ -153,8 +153,8 @@ const splitTableRow = (line: string): string[] =>
     .split('|')
     .map((c) => c.trim())
 
-/** Parse a run of list lines starting at `start`; supports one nesting level
- *  per recursion via indentation. Returns the list node and the next index. */
+/** Collect each item's indented body before parsing its blocks. Keeping line
+ *  boundaries lets display math, nested lists and prose use the same parser. */
 function parseList(
   lines: string[],
   start: number,
@@ -164,40 +164,37 @@ function parseList(
   const first = LIST_ITEM_RE.exec(lines[start])!
   const baseIndent = first[1].length
   const ordered = /\d/.test(first[2][0])
-  const items: { text: string; subLines: string[] }[] = []
+  const items: React.ReactNode[] = []
   let i = start
   while (i < lines.length) {
     const m = LIST_ITEM_RE.exec(lines[i])
-    if (!m) {
-      // An indented non-list line continues the previous item
-      if (items.length > 0 && lines[i].trim() !== '' && /^\s{2,}/.test(lines[i])) {
-        items[items.length - 1].text += ' ' + lines[i].trim()
-        i++
-        continue
-      }
-      break
-    }
-    if (m[1].length > baseIndent && items.length > 0) {
-      items[items.length - 1].subLines.push(lines[i])
-      i++
-      continue
-    }
-    if (m[1].length < baseIndent) break
-    items.push({ text: m[3], subLines: [] })
+    if (!m || m[1].length !== baseIndent || /\d/.test(m[2][0]) !== ordered) break
+    const contentIndent = lines[i].length - m[3].length
+    const body = [m[3]]
     i++
+    while (i < lines.length) {
+      const line = lines[i]
+      const indent = line.length - line.trimStart().length
+      if (indent === line.length) {
+        body.push('')
+      } else {
+        if (indent <= baseIndent) break
+        // Models sometimes indent by two spaces even after a numbered marker.
+        body.push(line.slice(Math.min(indent, contentIndent)))
+      }
+      i++
+    }
+    items.push(<li key={items.length}>{renderBlocks(body, ctx)}</li>)
   }
-  const children = items.map((item, j) => (
-    <li key={j}>
-      {renderInline(item.text, `${keyBase}-${j}`, ctx)}
-      {item.subLines.length > 0 && parseList(item.subLines, 0, `${keyBase}-${j}s`, ctx)[0]}
-    </li>
-  ))
-  return [ordered ? <ol key={keyBase}>{children}</ol> : <ul key={keyBase}>{children}</ul>, i]
+  return [ordered ? <ol key={keyBase}>{items}</ol> : <ul key={keyBase}>{items}</ul>, i]
 }
 
 export function renderMarkdown(text: string, ctx?: ChipContext): React.ReactNode {
+  return renderBlocks(text.split('\n'), ctx)
+}
+
+function renderBlocks(lines: string[], ctx?: ChipContext): React.ReactNode {
   const out: React.ReactNode[] = []
-  const lines = text.split('\n')
   const para: string[] = []
   let key = 0
   const flushPara = (): void => {
@@ -281,7 +278,7 @@ export function renderMarkdown(text: string, ctx?: ChipContext): React.ReactNode
         buf.push(lines[i].trim().replace(/^>\s?/, ''))
         i++
       }
-      out.push(<blockquote key={key++}>{renderMarkdown(buf.join('\n'), ctx)}</blockquote>)
+      out.push(<blockquote key={key++}>{renderBlocks(buf, ctx)}</blockquote>)
       continue
     }
     if (
