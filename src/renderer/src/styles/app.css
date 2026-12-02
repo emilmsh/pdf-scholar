@@ -6439,6 +6439,14 @@ button.bookmark-fold:hover {
   margin: 3px 0 0;
 }
 
+/* An item's text is a paragraph since items are parsed as blocks (PR #189);
+   its 8 px would otherwise push a nested list further off than the 3 px
+   above. Before display math or a second paragraph the 8 px stays. */
+.ai-assistant li > p:has(+ ul, + ol),
+.ai-quick-body li > p:has(+ ul, + ol) {
+  margin-bottom: 0;
+}
+
 /* Headings at 600, the app's one emphasis weight (docs/TYPOGRAPHY.md § 3):
    the reading face may be the reader's own, and a face is asked for exactly
    regular, italic, 600 and 600 italic — never a bold cut. */
