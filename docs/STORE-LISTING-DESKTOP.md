@@ -156,10 +156,10 @@ Kildekode: https://github.com/emilmsh/pdf-scholar
 
 ---
 
-## What's new in this version (≤ 1 500 chars) — v0.91.0
+## What's new in this version (≤ 1 500 chars) — v0.91.1
 
 *(The Store was sent v0.90.1's notes on 2026-11-28, so this covers
-v0.90.2–v0.91.0. The next full release restamps the heading with its own
+v0.90.2–v0.91.1. The next full release restamps the heading with its own
 version and adds what came after.)*
 
 **EN:**
@@ -169,6 +169,7 @@ version and adds what came after.)*
 • «Continue in chat» takes the answer into the assistant panel, with a chip that leads back to the passage
 • The conversation list gathers these quick questions under «From selected text», so they do not crowd out your other conversations
 • Formulas and source chips inside bold or italic text in the assistant's answers are shown correctly
+• Equations inside a numbered list in the assistant's answers are shown as formulas, and the steps keep their numbers
 ```
 
 **NO:**
@@ -178,6 +179,7 @@ version and adds what came after.)*
 • «Fortsett i chat» tar svaret med til assistentpanelet, med en brikke som fører tilbake til stedet
 • Samtalelisten samler disse korte spørsmålene under «Fra markert tekst», så de ikke fortrenger de andre samtalene dine
 • Formler og kildebrikker i fet eller kursiv tekst i assistentens svar vises riktig
+• Ligninger i en nummerert liste i assistentens svar vises som formler, og stegene beholder nummereringen
 ```
 
 ---
