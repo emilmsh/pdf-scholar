@@ -42,7 +42,7 @@ Open a PDF and it becomes an ordinary browser tab in the PDF Scholar viewer inst
 
 READING
 • Smooth scrolling; zoom centres on the cursor or pinch point; fit width or page
-• Four reading modes — Day, Tint (a light paper tone in five colours), Night and Night+ — plus Auto; Night can also show the document as printed inside the dark chrome, a slider sets the strength, and Night can keep pictures in their original colours
+• Four reading modes — Day, Tint (a light paper tone in five colours), Night and Night+ — plus Auto; Night can also show the document as printed inside the dark interface, a slider sets the strength, and Night can keep pictures in their original colours
 • Page rotation, two-page spread, page by page (one page or spread at a time, turned instead of scrolled), and a full-screen presentation mode
 • Split view: two columns of the same document, each with its own page, zoom and rotation
 • Table of contents, thumbnails and bookmarks
