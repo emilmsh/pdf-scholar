@@ -383,6 +383,19 @@ one renderer serves the desktop app, the browser extension and the plain-browser
 `CLAUDE.md` and `docs/ROADMAP.md` have the details;
 [`docs/PLATFORMS.md`](docs/PLATFORMS.md) lists what each platform supports.
 
+## Contributors
+
+Thanks to everyone who has sent a change:
+
+- [@phyjswang](https://github.com/phyjswang): the native Window menu on macOS
+  ([#115](https://github.com/emilmsh/pdf-scholar/pull/115)), Extra high and Maximum reasoning
+  for GPT-6.2 Astra ([#161](https://github.com/emilmsh/pdf-scholar/pull/161)), and math in
+  the assistant's answers, inside emphasis
+  ([#174](https://github.com/emilmsh/pdf-scholar/pull/174)) and inside lists
+  ([#189](https://github.com/emilmsh/pdf-scholar/pull/189)).
+- [@gschare](https://github.com/gschare): paper tints of your own, from a hex code
+  ([#107](https://github.com/emilmsh/pdf-scholar/pull/107)).
+
 ## Citing
 
 If PDF Scholar was useful in your research, GitHub's **Cite this repository** button gives
