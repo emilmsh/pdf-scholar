@@ -277,18 +277,7 @@ Actions tab; its upload step clobbers its own files.
 
 ## 3. Publish the draft
 
-Review the draft's assets and notes. **A release that carries a pull request from
-outside thanks its author in words** (Emil, 2026-12-04): GitHub's generated list
-says «by @name», but there it sits between store-listing PRs and the version
-bump, and nobody reads it as thanks. Put one line above `## What's Changed` per
-contributor — what they did and the PR —
-
-```markdown
-Thanks to @phyjswang for display math inside the assistant's lists (#189).
-```
-
-— and the README's **Contributors** list names them too: add them, or extend
-their line, in the version commit (step 2), so the list is in the tag. Then:
+Review the draft's assets and notes, then:
 
 ```bash
 gh release edit vX.Y.Z --draft=false
