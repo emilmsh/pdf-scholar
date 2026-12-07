@@ -1,4 +1,4 @@
-# API-katalog (agentverifisert juli 2026, sist oppdatert 2026-11-16) — grunnlag for modell/tenkeinnsats-implementasjon
+# API-katalog (agentverifisert juli 2026, sist oppdatert 2026-12-07) — grunnlag for modell/tenkeinnsats-implementasjon
 
 > Vedlikehold: kjør `npm run check:models` og følg `docs/MODEL-UPDATE.md` når
 > katalogen skal fornyes. Appen henter nå modell-lister og kapabiliteter live
@@ -512,7 +512,7 @@ console.groq.com/docs/models, /docs/reasoning og /docs/deprecations.
 | xAI | `grok-4.7` | 500K | **Byttet inn 26.9.2026, erstatter `grok-4.6`** — lansert 21.9.2026 (marktechpost.com/2026/09/21/spacexai-releases-grok-4-7; docs.x.ai/developers/models kaller den «the most capable model we've built»). docs.x.ai/developers/models/grok-4.7: «text, image → text», 500K kontekst, samme pris som 4.6 ($2/$6, $4/$12 over 200K prompt). `reasoning_effort` low/medium/high (default)/xhigh DOKUMENTERT → med i OPENAI_REASONING_RE. **«Reasoning cannot be disabled»** (docs.x.ai/developers/model-capabilities/text/reasoning, gjelder 4.5/4.6/4.7) → med i OPENAI_ALWAYS_REASONS_RE, «Av» sender `low` |
 | xAI | `grok-4.6` | 500K | Ute av menyen 26.9.2026 (erstattet av 4.7); beholdt i `MODEL_CONTEXT_TOKENS` og begge regexene for lagrede valg. Det åpne spørsmålet om 4.5/4.6s av-verdi er LUKKET samme dag: reasoning kan ikke slås av, så `none` var aldri en gyldig verdi |
 | xAI | `grok-4.3` | 1M | Standard-tier ($1.25/$2.50). **`reasoning_effort` VERIFISERT 9.11.2026** (docs.x.ai/developers/models/grok-4.3, egen modellside): «Reasoning efforts (supported): none, low, medium, high, xhigh», default `low` — lukker et åpent spørsmål fra 17.8.2026. Den generelle reasoning-kapabilitetssiden (/developers/model-capabilities/text/reasoning) nevner fortsatt ikke 4.3 i det hele tatt (kun 4.5/4.6/4.7 og multi-agent-varianten), som er hvorfor dette sto åpent så lenge — modellens egen side, samme mal som grok-4.7s (kryssjekket samme dag: 4.7 viser «low, medium, high, xhigh» UTEN `none`, stemmer med alt annet vi vet om 4.7), avgjør det. I motsetning til 4.5–4.7 tar 4.3 `none` → lagt til `OPENAI_REASONING_RE` (`ai-provider-profile.ts`), IKKE i `OPENAI_ALWAYS_REASONS_RE` — «Av» sender `none` i ÉN forespørsel. Testet i `test:ai-chat`. **Live spørsmål med ekte nøkkel gjenstår (Emil).** |
-| Mistral | `mistral-large-4` | 500K (GULV: model-card docs.mistral.ai/models/mistral-large-4-0.md oppgir 1M, OpenRouter 524 288 — ingen av dem /v1/models eller changelog, så gulvet ligger under begge) | **Inn 2.11.2026** øverst (Public Preview siden 6.10.2026, versjon 26.10). API-id-tvetydigheten lukket: eierens /v1/models lister BÅDE `mistral-large-4` og `mistral-large-4-0`, og `mistral-large-4` svarte — test:live 9/9 (svar 5,4 s, sitat, dokumentet brukt, bildet lest «Rød», spansk på spansk, tenkedeltaer etter 0,7 s). Bildesjekken som felte Large 3 er altså bestått. Tekst+bilde inn, «reasoning and text» ut. $0.70/$2.10, cached $0.07. `reasoning_effort` fortsatt udokumentert → IKKE i `MISTRAL_REASONING_RE`, ingen parameter sendes (Large 3 avviste den med 400); den resonnerer selv, «Av» slår det ikke av |
+| Mistral | `mistral-large-4` | 500K (GULV: model-card docs.mistral.ai/models/mistral-large-4-0.md oppgir 1M, OpenRouter 524 288 — ingen av dem /v1/models eller changelog, så gulvet ligger under begge) | **Inn 2.11.2026** øverst (Public Preview siden 6.10.2026, versjon 26.10). API-id-tvetydigheten lukket: eierens /v1/models lister BÅDE `mistral-large-4` og `mistral-large-4-0`, og `mistral-large-4` svarte — test:live 9/9 (svar 5,4 s, sitat, dokumentet brukt, bildet lest «Rød», spansk på spansk, tenkedeltaer etter 0,7 s). Bildesjekken som felte Large 3 er altså bestått. Tekst+bilde inn, «reasoning and text» ut. $0.70/$2.10, cached $0.07. `reasoning_effort` fortsatt udokumentert → IKKE i `MISTRAL_REASONING_RE`, ingen parameter sendes (Large 3 avviste den med 400); den resonnerer selv, «Av» slår det ikke av. **Gjensjekket 7.12.2026:** docs.mistral.ai/models/mistral-large-4-0.md bærer nå badge «GA», ikke lenger «Public Preview». Siden navngir fortsatt kun `mistral-large-4-0`, ikke `mistral-large-4` — samme kilde-tvetydighet som 19.10/2.11-rundene — men test:live 2.11.2026s direkte sonde mot eierens /v1/models (som listet BEGGE id-er og fikk svar fra `mistral-large-4`) er en sterkere kilde enn ordlyden på denne siden, så id-en i koden er uendret. `reasoning_effort` fortsatt udokumentert på modellkortet |
 | Mistral | ~~`mistral-medium-2604`~~ | 256K (model-card docs.mistral.ai/models/model-cards/mistral-medium-3-5-26-04, verifisert 13.8.2026; **id-en rettet 5.10.2026**, se review) | **UT av menyen 2.11.2026** — docs.mistral.ai/models/mistral-medium-3-5-26-04 har fått en pensjonerings-merknad ordrett «This model is deprecated. Use Mistral Large 4 for new integrations.», deprecation-dato 31.10.2026 (allerede passert), retirement 30.4.2027 (datoene fra den samlede oversikten, docs.mistral.ai/getting-started/models). docs.mistral.ai/inference/model-lifecycle bekrefter at en deprecated modell fortsatt svarer fram til retirement — samme mønster som Anthropics «Legacy models». Beholdt i `MODEL_CONTEXT_TOKENS` og `MISTRAL_REASONING_RE`/`MISTRAL_BLIND_WHEN_REASONING_RE` for et lagret valg. `reasoning_effort` high/none fortsatt dokumentert (docs.mistral.ai/capabilities/reasoning). Alias `mistral-medium-latest`/`mistral-medium-3-5` |
 | Mistral | `ministral-14b-2512` | 256K (model-card docs.mistral.ai/models/model-cards/ministral-3-14b-25-12, lest 5.10.2026) | **Inn 5.10.2026** som rask modell: test:live 7/7 (svar 1,1 s, sitat, bildet lest «Rød.»), ingen reasoning_effort (ikke dokumentert, ikke sendt). $0.2/$0.2. Alias `ministral-14b-latest`. Apache 2.0 |
 | Mistral | ~~`mistral-small-2603`~~ | — (utenfor koden; vinduet står i model-card) | **IKKE kuratert** fra 5.10.2026 (var inne noen timer samme dag): blind for bilder under `reasoning_effort: "high"`, og under `none` kalte den et rødt kvadrat «et blankt dokument» med assistentens systemprompt — test:live 6/7 to ganger. `MISTRAL_REASONING_RE`/`MISTRAL_BLIND_WHEN_REASONING_RE` dekker den fortsatt for et lagret/skrevet valg. $0.15/$0.6 |
@@ -557,6 +557,20 @@ Flash.
   forbehold). Ingen av de tre er lagt til regexen — for tynn/uverifisert
   dekning til å stole på for hele effort-spekteret vi trenger, og «Av» ville
   vært et gjett uansett id.
+- **Gemini 4 Argon, formelt pensjonert 7.12.2026.**
+  aistudio.google.com/docs/models/gemini-4-argon (sjekket 7.12.2026) har fått
+  en pensjoneringsmerknad: «Gemini 4 Argon (`gemini-4-argon`) is deprecated…
+  Effective December 15, 2026, it will no longer be available to select in
+  Google AI Studio… API requests to `gemini-4-argon` will automatically
+  route to» Carbon — bekreftet likelydende på prissiden
+  (aistudio.google.com/docs/pricing: «Effective December 15, 2026, requests
+  to gemini-4-argon route to Carbon and bill at Carbon rates»). Argon var
+  allerede ute av den kuraterte listen (fjernet 17.11.2026, se raden over);
+  ingen kodeendring — `gemini-4-argon`s 900K-gulv i `MODEL_CONTEXT_TOKENS`
+  holder uansett, siden Carbon deler akkurat samme budsjett/gulv, og et
+  lagret Argon-valg fortsetter å virke, bare svart av Carbon bak kulissene
+  fra og med 15.12.2026. Notert her i tilfelle en fremtidig degrade-net-logg
+  eller test:live-kjøring nevner Carbon for noen som faktisk valgte Argon.
 - **Gemini 4 Carbon, nytt 16.11.2026, `reasoning_effort` UVERIFISERT.**
   Modellen selv (aistudio.google.com/docs/models/gemini-4-carbon) nevner
   thinking low/medium/high, men gjennom den NATIVE Gemini-APIens
@@ -576,6 +590,10 @@ Flash.
   og tabellcellene selv), og `xhigh`-cellen navngir nå to id-er
   (`gemini-4-neon`, `gemini-4-hydrogen`) men fortsatt ikke Carbon. Ingen
   fremgang; fortsatt utenfor `OPENAI_REASONING_RE`/`OPENAI_ALWAYS_REASONS_RE`.
+  **Gjensjekket 7.12.2026** (aistudio.google.com/docs/openai): samme status
+  — fortsatt bare den generiske «Gemini 4»-kolonnen, `xhigh`-cellen navngir
+  fortsatt kun Neon og Hydrogen, ingen prosa andre steder på siden navngir
+  noen modell-id i det hele tatt. Ingen fremgang.
 - **Gemini 3.1 Pro Preview, fortjener den fortsatt plassen ved siden av tre
   Gemini 4-modeller? Prisen er nå på bordet (etterspurt av Emil 17.11.2026).**
   aistudio.google.com/docs/pricing (sjekket 23.11.2026): `gemini-3.1-pro-preview`
@@ -598,6 +616,9 @@ Flash.
   lagt fram for Emil med tallene over** i stedet for å gjette, slik
   kuratert-kun-regelen krever for judgment-kall av denne typen (samme
   tilbakeholdenhet som Mistral Large 4s manglende «Anbefalt»-hint 2.11.2026).
+  **Gjensjekket 7.12.2026** (aistudio.google.com/docs/models/gemini-3.1-pro-preview):
+  fortsatt badge «Preview», ingen GA-merknad eller omdøping — grunnlaget for
+  Emils avveining er uendret, fortsatt ikke avgjort her.
 - ~~Groq: nevner reasoning_effort for gpt-oss-120b/20b i det hele tatt?~~
   **Lukket 31.8.2026** (delvis lukket 17.8.2026) — console.groq.com/docs/reasoning
   bekrefter low/medium/high for begge (se tabellen over); lagt til
@@ -688,6 +709,17 @@ Flash.
   `-0309-non-reasoning` med en `reasoning_effort`-verdiliste; kun
   multi-agent-tolkningen (agent-antall, ikke tenkedybde) er dokumentert. Ingen
   fremgang på selve spørsmålet; fortsatt utenfor kuratert-kun-regelen.
+
+  **Gjensjekket 7.12.2026 — kildene har flyttet.** docs.x.ai/developers/…
+  301-redirecter nå til docs.grok.com/developers/… (samme sti, nytt
+  vertsdomene; kildelisten i `docs/MODEL-UPDATE.md` er oppdatert til
+  docs.grok.com i samme endring som denne). Innholdet selv er uendret:
+  `grok-4.20-0309-reasoning`s egen side (docs.grok.com/developers/models/…)
+  bekrefter fortsatt bilde-input («text, image → text») og dokumenterer
+  fortsatt INGEN `reasoning_effort`-verdiliste (kun «Reasoning: Yes»);
+  beta-aliaser (`grok-4.20-beta-0309-reasoning`,
+  `grok-4.20-experimental-beta-0304`) eksisterer fortsatt ved siden av de
+  «rene» id-ene. Ingen fremgang; fortsatt utenfor kuratert-kun-regelen.
 - ~~xAI Grok 4.3, effort-støtte UVERIFISERT~~ **Lukket 9.11.2026** — se §
   Hostede kompat-tjenester-tabellen over. Den generelle reasoning-siden
   (docs.x.ai/developers/model-capabilities/text/reasoning) sjekket 12.10/
@@ -695,6 +727,19 @@ Flash.
   (docs.x.ai/developers/models/grok-4.3) er det som svarer. Lærdom for neste
   review: xAI dokumenterer reasoning per modell på to steder som ikke alltid
   er i synk; sjekk begge før en id går i «uverifisert»-bøtta.
+
+  **7.12.2026: lærdommen traff igjen, motsatt vei.** Den generelle
+  reasoning-siden (nå docs.grok.com/developers/model-capabilities/text/reasoning)
+  nevner `grok-4.3` ved navn for FØRSTE gang, men med en TRANGERE verdiliste
+  enn det vi har kodet: `none`, `low` (default), `medium` — ingen `high`
+  eller `xhigh`. Modellens EGEN side (docs.grok.com/developers/models/grok-4.3,
+  sjekket samme dag) sier fortsatt ordrett «none, low, medium, high, xhigh»,
+  default `low`, uendret fra 9.11.2026. Lest som samme kilde-uoverensstemmelse
+  som før — den mer spesifikke, nyere egen-modellsiden vinner, så
+  `grok-4.3` er uendret i `OPENAI_REASONING_RE` med hele verdilisten. Ingen
+  kodeendring; notert i tilfelle den generelle sidens trangere liste er en
+  forvarsel om en reell innstramming som ikke har nådd modellsiden ennå —
+  sjekk begge igjen neste review.
 - **Haiku 5.5: moderne web-søk-verktøy (`web_search_20260209`), nytt
   2026-10-12.** web-search-tool-siden sier bare «Dynamic filtering is
   available with Claude 4.6 and later models» uten en per-modell-liste, og
@@ -1343,6 +1388,75 @@ samme dag; `npm run check:models` keyless):
   OpenRouter-probe 477 modeller, alle fire felt
   (`input_modalities`/`output_modalities`/`created`/`pricing.completion`)
   intakte.
+
+Ukentlig review 2026-12-07 (scheduled agent, ingen leverandørnøkler —
+platform.claude.com/docs/en/models/overview, developers.openai.com/api/docs/models,
+aistudio.google.com/docs/models/gemini-4-carbon, /docs/models/gemini-4-argon,
+/docs/models/gemini-3.1-pro-preview, /docs/openai, /docs/pricing,
+docs.grok.com/developers/models (docs.x.ai redirigerer hit nå, 301, sjekket
+samme dag), /developers/models/grok-4.3, /developers/models/grok-4.20-0309-reasoning,
+/developers/model-capabilities/text/reasoning, docs.mistral.ai/getting-started/models,
+/models/mistral-large-4-0, /models/mistral-medium-3-5-26-04, console.groq.com/docs/models,
+alle sjekket samme dag; `npm run check:models` keyless):
+
+- **Anthropic:** modelloversikten stemmer ord for ord med tabellen i §
+  Anthropic — Fable 5.2/Opus 5.5/Sonnet 5.5/Haiku 5.5 current, samme
+  priser/kontekst/retirement-datoer. «All models»-listen bekrefter Mythos
+  5/5.1/5.2 fortsatt kun «limited availability» (Cyber Verification Program).
+  Ingen endring.
+- **OpenAI:** modellsiden lister nøyaktig de fire kuraterte id-ene (Astra,
+  Sol, Terra, Luna) med samme kontekst (1,05M totalt), pris og
+  `reasoning.effort`-verdiliste (Terra/Luna har `none`, Astra/Sol ikke) som
+  forrige runde. **Nytt sett, ingen kodekonsekvens: GPT-6 Cyber**, lansert
+  5.11.2026 (cyberscoop.com, thehackernews.com, sjekket samme dag) — en
+  spesialisert sikkerhets-variant av GPT-6 Astra for sårbarhetssøk, kun
+  tilgjengelig for utvalgte kunder i OpenAIs søknadsbaserte
+  «Daybreak Red»-program. Samme status som Anthropics Mythos-spor: ingen
+  selvbetjent API-nøkkel gir tilgang, så den kan ikke verifiseres eller
+  brukes av våre brukere — utenfor kuratert-kun-regelen av samme grunn.
+  Ingen endring i den kuraterte listen.
+- **Gemini:** ingen ny modell ved siden av Carbon/Neon/Hydrogen/3.1 Pro
+  Preview/3.8 Flash/3.5 Flash-Lite. Mappingtabellen uendret (se §
+  Hostede kompat-tjenester for detaljene): fortsatt ingen kolonne for
+  `gemini-4-carbon`, fortsatt ingen navngitt rad for de tre eldre kuraterte
+  id-ene. Carbons varslede prisøkning er nå i effekt ($4/$20, opp fra
+  lanseringsvinduets $2/$10) — ingen kodekonsekvens, prisen brukes ikke i
+  `ai-models.ts`. Gemini 3.1 Pro Preview fortsatt badge «Preview», Emils åpne
+  avveining uendret. **DRIFT (dokumentasjon, ingen kodekonsekvens): Gemini 4
+  Argon er nå formelt pensjonert** med automatisk ruting til Carbon fra og
+  med 15.12.2026 — se egen oppføring i § Hostede kompat-tjenester. Argon var
+  allerede ute av den kuraterte listen; `MODEL_CONTEXT_TOKENS`s gulv for den
+  holder uansett siden Carbon deler samme budsjett.
+- **xAI: kildene har flyttet, DRIFT (dokumentasjon, ingen kodekonsekvens).**
+  docs.x.ai/developers/… 301-redirecter nå til docs.grok.com/developers/…
+  (samme innhold, nytt vertsdomene) — kildelisten i `docs/MODEL-UPDATE.md` er
+  oppdatert til docs.grok.com i samme endring som denne. `grok-4.7`/`grok-4.3`
+  uendret (samme kontekst/pris/`reasoning_effort`-verdier). Grok 4.20 fortsatt
+  IKKE lagt til — egen side dokumenterer fortsatt ingen `reasoning_effort`
+  for `-0309-reasoning`, beta-aliaser finnes fortsatt ved siden av de rene
+  id-ene. Den generelle reasoning-kapabilitetssiden nevner nå `grok-4.3` for
+  første gang, men med en trangere verdiliste enn modellens egen side —
+  løst til fordel for den mer spesifikke egen-siden, ingen kodeendring (se
+  åpne spørsmål for detaljene).
+- **Mistral:** de to kuraterte id-ene (`mistral-large-4`, `ministral-14b-2512`)
+  uendret. `mistral-large-4-0`s modellkort er nå merket GA (ikke lenger
+  Public Preview) — id-en i koden er uendret, test:live 2.11.2026s direkte
+  sonde mot /v1/models er fortsatt den sterkere kilden for selve id-en.
+  Mistral Medium 3.5s pensjoneringsdato (31.10.2026) bekreftet uendret. Ingen
+  Large 4.1 eller nyere generasjon observert.
+- **Groq:** `console.groq.com/docs/models` uendret for
+  `openai/gpt-oss-120b`/`-20b` (Production-tier, 131 072 kontekst, ingen
+  deprecation-merknad). Ingen ny produksjonsklar multimodal chat-modell
+  (kun `qwen/qwen3.8-27b` i Preview-seksjonen, «intended for evaluation
+  purposes only»). Ingen endring.
+- `npm run check:models` (keyless): ingen statisk drift; OpenRouter-probe 470
+  modeller, alle fire felt (`input_modalities`/`output_modalities`/`created`/
+  `pricing.completion`) intakte.
+
+Ingen endring i `MODELS`, `MODEL_CONTEXT_TOKENS` eller regex-fallbackene denne
+runden — funnene over er dokumentasjon og kildehygiene (Argons formelle
+pensjonering, xAIs domeneflytting, Mistral Large 4s GA-status), ikke
+kuratert-liste-drift.
 
 ## Standardmodeller og fallback (Emil, 27.9.2026)
 
