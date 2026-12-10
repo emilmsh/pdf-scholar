@@ -43,6 +43,7 @@ import type { MessageStreamEvent } from '@anthropic-ai/sdk/resources/messages'
 import { parseQuoteContract, partsAsDeltas } from './ai-stream'
 import { DEFAULT_AZURE_API_VERSION } from './defaults'
 import { AI_ERRORS } from './engine-errors'
+import { buildPersonalizationClause } from './ai-personalization'
 
 // ---------- Reasoning-effort mapping (verified 2026-07, see docs/MODEL-UPDATE.md) ----------
 
@@ -267,6 +268,21 @@ CITATION RULES (important):
  *  absent = the system prompt is exactly what it was before the rule. */
 function languageRule(req: AiChatRequest): string {
   return req.languageRule ?? ''
+}
+
+/** The reader's personalization clause (shared/ai-personalization.ts), placed
+ *  right after the request's own system text on every path — before the
+ *  web-search hint, the quote contract and the languageRule, so the ordering
+ *  those companions keep is untouched and the languageRule still closes the
+ *  prompt. Position and the clause's own heading both say the same thing:
+ *  the reader's preferences apply only where they do not conflict with the
+ *  task and citation rules. Built once per request here; the degrade retries
+ *  below reuse the already-shaped body, so it can never be appended twice.
+ *  Internal requests (purpose 'search') are not the reader's conversation and
+ *  never carry it; absent or blank = the system prompt is exactly as before. */
+function personalizationClause(req: AiChatRequest): string {
+  if (req.purpose === 'search') return ''
+  return buildPersonalizationClause(req.personalization)
 }
 
 // ---------- Providers ----------
@@ -531,7 +547,7 @@ async function chatAnthropic(
   const params: Record<string, unknown> = {
     model,
     max_tokens: tuning.maxTokens,
-    system: req.system + webSearchHint(req) + languageRule(req),
+    system: req.system + personalizationClause(req) + webSearchHint(req) + languageRule(req),
     messages
   }
   if (tuning.thinking) params.thinking = tuning.thinking
@@ -804,7 +820,11 @@ async function chatOpenAiResponses(
   const body: Record<string, unknown> = {
     model,
     instructions:
-      req.system + webSearchHint(req) + (req.document ? QUOTE_CONTRACT : '') + languageRule(req),
+      req.system +
+      personalizationClause(req) +
+      webSearchHint(req) +
+      (req.document ? QUOTE_CONTRACT : '') +
+      languageRule(req),
     input,
     stream: true
   }
@@ -996,7 +1016,11 @@ async function chatOpenAiCompatible(
   const messages: { role: string; content: string | OpenAiPart[] }[] = [
     {
       role: 'system',
-      content: req.system + (req.document ? QUOTE_CONTRACT : '') + languageRule(req)
+      content:
+        req.system +
+        personalizationClause(req) +
+        (req.document ? QUOTE_CONTRACT : '') +
+        languageRule(req)
     }
   ]
   if (req.document) {

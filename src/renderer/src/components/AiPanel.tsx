@@ -21,6 +21,7 @@ import type {
   AiWebSearchMode
 } from '../../../shared/types'
 import { PROVIDER_PROFILES } from '../../../shared/ai-provider-profile'
+import { buildPersonalizationClause } from '../../../shared/ai-personalization'
 import { appendDelta } from '../../../shared/ai-stream'
 import { bridge } from '../bridge'
 import { isSharedWith, markSharedWith } from '../ai-sharing'
@@ -752,7 +753,12 @@ export default function AiPanel({
                 .map((m) => m.text)
                 .join('\n'),
               config.catalog,
-              (block?.text.length ?? 0) + (filesBlock?.text.length ?? 0)
+              (block?.text.length ?? 0) +
+                (filesBlock?.text.length ?? 0) +
+                // The personalization clause rides in the system prompt on
+                // this path (shared/ai-chat appends it), so its length comes
+                // off the document's budget like the attached blocks do
+                buildPersonalizationClause(config.personalization).length
             )
           : { doc: ensured.doc, excerpt: null }
         : null
@@ -780,6 +786,12 @@ export default function AiPanel({
         document: imagesOnly || !prep ? null : { title: docTitle, text: prep.doc.text },
         webSearch: webSearchRef.current,
         languageRule: chatLanguageRule(),
+        // The reader's standing preferences, rendered and placed by the shared
+        // core (shared/ai-personalization + ai-chat): after this system text,
+        // before web-search/citation/language companions, never when off.
+        // The stored conversation keeps no copy — a later edit applies from
+        // the next request, it does not rewrite history.
+        personalization: config?.personalization,
         sessionId: sessionIdRef.current
       })
       currentIdRef.current = null

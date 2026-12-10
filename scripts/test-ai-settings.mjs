@@ -9,7 +9,12 @@
 // non-reasoning id. Then KI-tilgang, the dead-man switch: 'off' must gate the
 // transport itself (a direct window.api.aiChat answers ai-disabled) and swap
 // the composer for the off notice, and 'confirm' must stage a send behind
-// the strip that names the receiving model.
+// the strip that names the receiving model. Last, the reader's personalization
+// (identity + response instructions) end to end against a recording endpoint:
+// saved through the settings form it reaches the panel's system prompt once,
+// under the citation/language rules; switched off it is kept but unsent,
+// re-enabled it rides again, reset empties it — and what was saved is what
+// the state file holds across a restart.
 //
 // Last, the ACCOUNT QUOTA loop, which only exists as UI: a local server
 // refuses the first request the way OpenAI refuses one bigger than the whole
@@ -22,6 +27,7 @@
 // Desktop-session test (CDP against the built app) — same harness as
 // test:windows / shoot-screenshots; throwaway profile, never touches real state.
 import { createServer } from 'node:http'
+import { readFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cdp, openSocket, waitForPageTargets, launchApp, evaluate } from './lib/cdp.mjs'
@@ -82,6 +88,45 @@ async function startQuotaServer() {
   }
 }
 
+/** A local OpenAI-compatible endpoint that RECORDS every chat request body
+ *  and answers normally — the personalization section reads back what the
+ *  panel actually sent (system text included), for each save state. */
+async function startRecordingServer() {
+  const bodies = []
+  const server = createServer(async (req, res) => {
+    let raw = ''
+    for await (const c of req) raw += c
+    if (!(req.url ?? '').includes('/chat/completions')) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ data: [{ id: 'self/pers' }] }))
+      return
+    }
+    bodies.push(raw)
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
+    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'Recording svar.' } }] })}\n\n`)
+    res.write('data: [DONE]\n\n')
+    res.end()
+  })
+  await new Promise((r) => server.listen(0, '127.0.0.1', r))
+  const { port } = server.address()
+  return {
+    baseUrl: `http://127.0.0.1:${port}/v1`,
+    /** The system message of the n-th recorded chat request ('' = none seen) */
+    systemAt: (n) => {
+      try {
+        const body = JSON.parse(bodies[n] ?? '{}')
+        const first = (body.messages ?? [])[0]
+        return typeof first?.content === 'string' ? first.content : ''
+      } catch {
+        return ''
+      }
+    },
+    bodyAt: (n) => bodies[n] ?? '',
+    count: () => bodies.length,
+    close: () => new Promise((r) => server.close(r))
+  }
+}
+
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const PDF = join(ROOT, 'src', 'renderer', 'public', 'sample.pdf')
@@ -106,6 +151,17 @@ try {
     const setVal = (el, v) => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v)
       el.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    const setTextVal = (el, v) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    // The personalization group: its switch is the settings' only checkbox,
+    // its two textareas are identity then instructions (DOM order)
+    const persFields = () => {
+      const box = document.querySelector('.ai-settings .theme-menu-toggle input[type="checkbox"]')
+      const areas = [...document.querySelectorAll('.ai-settings textarea')]
+      return { box, identity: areas[0], instructions: areas[1], areas }
     }
     // The compat group is the field-group holding the base-URL input
     // By the Ollama row in its service menu: the URL field's placeholder is an
@@ -184,11 +240,12 @@ try {
     }
   `, PRELUDE)
   ok(settings.settingsShown, 'keyless start lands in the AI settings')
-  // KI-tilgang (the access switch) sits first, then the ten providers, each a
+  // KI-tilgang (the access switch) sits first, then the personalization group,
+  // then the ten providers, each a
   // folded row under a heading for what it needs: a key, a sign-in, or an
   // address and a model name on top (Emil, 2026-11-27 — with every field
   // stacked it was not clear which field belonged to which provider)
-  ok(settings.groups === 11, `access group + ten provider groups render (got ${settings.groups})`)
+  ok(settings.groups === 12, `access + personalization + ten provider groups render (got ${settings.groups})`)
   const folded = settings.folded
   ok(folded.rows === 9 && folded.open === 0 && folded.fields === 0, `the providers start folded, no field showing (${folded.open} open, ${folded.fields} fields)`)
   ok(folded.kindHeads === 3, `three headings divide them (got ${folded.kindHeads})`)
@@ -203,10 +260,12 @@ try {
   ok(!settings.mcpHere, '«AI tools on this computer» is not among the keys and providers (its own dialog)')
   ok(
     /KI-tilgang|AI access/.test(settings.groupNames[0] ?? '') &&
-      settings.groupNames[1] === 'OpenAI' &&
-      /Claude/.test(settings.groupNames[2] ?? '') &&
-      /Gemini/.test(settings.groupNames[3] ?? ''),
-    `ranked order: access, OpenAI, Claude, Gemini (got ${settings.groupNames.slice(0, 4).join(' | ')})`
+      /KI-identitet|AI identity/.test(settings.groupNames[1] ?? '') &&
+      /Svarinstruksjoner|Response instructions/.test(settings.groupNames[2] ?? '') &&
+      settings.groupNames[3] === 'OpenAI' &&
+      /Claude/.test(settings.groupNames[4] ?? '') &&
+      /Gemini/.test(settings.groupNames[5] ?? ''),
+    `ranked order: access, personalization, OpenAI, Claude, Gemini (got ${settings.groupNames.slice(0, 6).join(' | ')})`
   )
   // Signed out on the desktop: a sign-in BUTTON where the others have a key
   // field, and the one-line disclosure under it (unofficial route, whose terms)
@@ -582,6 +641,191 @@ try {
     )
   } finally {
     await quota.close()
+  }
+
+  // ---------- the reader's personalization, end to end ----------
+  //
+  // The settings form is the only door (a switch and two textareas, draft
+  // state like the keys: Save sends, Cancel discards — and switching the
+  // feature off must keep the texts while sending none of them). A recording
+  // endpoint reads back what the panel really sent, so the clause's
+  // presence, singularity and position under the citation/language rules are
+  // proven on the wire, not assumed from the form.
+  const recording = await startRecordingServer()
+  const ID_TEXT = 'PERSIDENTITYMARKER academic clinician'
+  const INS_TEXT = 'PERSINSTRUCTIONSMARKER explain mechanisms first'
+  const openSettings = async () => {
+    await evaluate(send, `
+      document.querySelector('.ai-model').click()
+      for (let i = 0; i < 30 && !document.querySelector('.ai-model-menu'); i++) await sleep(100)
+      document.querySelector('.ai-model-more').click()
+      for (let i = 0; i < 50 && !document.querySelector('.ai-settings'); i++) await sleep(100)
+    `, PRELUDE)
+  }
+  const closeSettingsBySave = async () => {
+    await evaluate(send, `
+      document.querySelector('.ai-settings-actions .btn-primary').click()
+      for (let i = 0; i < 60 && document.querySelector('.ai-settings'); i++) await sleep(200)
+    `, PRELUDE)
+  }
+  const sendQuestion = async (text) => {
+    await evaluate(send, `
+      for (let i = 0; i < 60 && document.querySelector('.ai-composer textarea')?.disabled; i++) await sleep(200)
+      const ta = document.querySelector('.ai-composer textarea')
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, ${JSON.stringify(text)})
+      ta.dispatchEvent(new Event('input', { bubbles: true }))
+      await sleep(100)
+      const before = document.querySelectorAll('.ai-msg').length
+      document.querySelector('.ai-composer .ai-send').click()
+      for (let i = 0; i < 100 && document.querySelectorAll('.ai-msg').length <= before; i++) await sleep(200)
+    `, PRELUDE)
+  }
+  const lastSystem = () => recording.systemAt(recording.count() - 1)
+  const lastBody = () => recording.bodyAt(recording.count() - 1)
+  try {
+    // Point compat at the recording server and fill the personalization in
+    // the same save a reader would make
+    await openSettings()
+    await evaluate(send, `
+      const g = await compatGroup()
+      const inputs = [...g.querySelectorAll('.ai-field input:not([type="password"])')]
+      setVal(inputs[0], ${JSON.stringify(recording.baseUrl)})
+      setVal(inputs[1], 'self/pers')
+      const f = persFields()
+      if (!f.box.checked) f.box.click()
+      await sleep(100)
+      setTextVal(f.identity, ${JSON.stringify(ID_TEXT)})
+      setTextVal(f.instructions, ${JSON.stringify(INS_TEXT)})
+      await sleep(100)
+    `, PRELUDE)
+    await closeSettingsBySave()
+    const savedPers = await evaluate(send, `
+      for (let i = 0; i < 30 && !(await window.api.aiGetConfig()).personalization.enabled; i++) await sleep(100)
+      return (await window.api.aiGetConfig()).personalization
+    `, PRELUDE)
+    ok(
+      savedPers.enabled === true && savedPers.identity === ID_TEXT && savedPers.instructions === INS_TEXT,
+      `the saved personalization comes back through aiGetConfig (got ${JSON.stringify(savedPers)})`
+    )
+    // What a restart would load is what saveState wrote: the state file's
+    // ai.personalization, in the throwaway profile
+    const stateOnDisk = JSON.parse(readFileSync(join(app.profile, 'pdfx-state.json'), 'utf8'))
+    ok(
+      stateOnDisk.ai?.personalization?.enabled === true &&
+        stateOnDisk.ai?.personalization?.identity === ID_TEXT &&
+        stateOnDisk.ai?.personalization?.instructions === INS_TEXT,
+      'and it is what the state file holds, so it survives a restart'
+    )
+
+    await sendQuestion('Personalization question one')
+    const sys1 = lastSystem()
+    ok(
+      sys1.split('PERSIDENTITYMARKER').length === 2 && sys1.split('PERSINSTRUCTIONSMARKER').length === 2,
+      'both texts reach the panel request’s system prompt, once each'
+    )
+    ok(lastBody().split('PERSIDENTITYMARKER').length === 2, 'and nowhere else in the request (no copy in messages or document)')
+    const langAt1 = sys1.indexOf('ANSWER LANGUAGE')
+    ok(
+      sys1.indexOf('PERSIDENTITYMARKER') < langAt1 && sys1.indexOf('PERSINSTRUCTIONSMARKER') < langAt1,
+      'ahead of the answer-language rule, which still closes the prompt'
+    )
+    ok(
+      sys1.indexOf('PERSINSTRUCTIONSMARKER') < sys1.indexOf('CITATION RULES'),
+      'and ahead of the citation rules, so neither outranks them'
+    )
+
+    // A provider switch must not lose the texts (they live in the config, not
+    // in a provider row): flip to openai and back through the API
+    const keptPers = await evaluate(send, `
+      await window.api.aiSetConfig({ provider: 'openai' })
+      const away = (await window.api.aiGetConfig()).personalization
+      await window.api.aiSetConfig({ provider: 'compat' })
+      return away
+    `, PRELUDE)
+    ok(
+      keptPers.enabled === true && keptPers.identity === ID_TEXT,
+      'switching provider away and back keeps the personalization intact'
+    )
+
+    // Switch OFF in the form: the texts stay in the fields, the next request
+    // carries neither
+    await openSettings()
+    const keptFields = await evaluate(send, `
+      const f = persFields()
+      const before = { checked: f.box.checked, identity: f.identity.value, instructions: f.instructions.value }
+      if (f.box.checked) f.box.click()
+      await sleep(100)
+      return before
+    `, PRELUDE)
+    ok(
+      keptFields.checked && keptFields.identity === ID_TEXT && keptFields.instructions === INS_TEXT,
+      'reopening the settings shows the switch on and both texts as saved'
+    )
+    await closeSettingsBySave()
+    await evaluate(send, `
+      for (let i = 0; i < 30 && (await window.api.aiGetConfig()).personalization.enabled; i++) await sleep(100)
+    `, PRELUDE)
+    await openSettings()
+    const offFields = await evaluate(send, `
+      const f = persFields()
+      const got = { checked: f.box.checked, identity: f.identity.value, instructions: f.instructions.value }
+      document.querySelector('.ai-settings-actions .btn-secondary').click()
+      return got
+    `, PRELUDE)
+    ok(
+      !offFields.checked && offFields.identity === ID_TEXT && offFields.instructions === INS_TEXT,
+      'switched off, the texts are kept in the reopened form'
+    )
+    await evaluate(send, `
+      for (let i = 0; i < 60 && document.querySelector('.ai-settings'); i++) await sleep(100)
+    `, PRELUDE)
+    await sendQuestion('Personalization question two')
+    ok(
+      !lastBody().includes('PERSIDENTITYMARKER') && !lastBody().includes('PERSINSTRUCTIONSMARKER'),
+      '…but the next request sends neither text'
+    )
+
+    // Back ON: the kept texts ride again
+    await openSettings()
+    await evaluate(send, `
+      const f = persFields()
+      if (!f.box.checked) f.box.click()
+      await sleep(100)
+    `, PRELUDE)
+    await closeSettingsBySave()
+    await sendQuestion('Personalization question three')
+    ok(
+      lastSystem().split('PERSIDENTITYMARKER').length === 2,
+      're-enabled, the identity is in the system prompt again'
+    )
+
+    // Reset to default: draft emptied and switched off, saved as such
+    await openSettings()
+    await evaluate(send, `
+      const reset = [...document.querySelectorAll('.ai-settings button')]
+        .find((b) => /Tilbakestill til standard|Reset to default/.test(b.textContent))
+      reset?.click()
+      await sleep(100)
+    `, PRELUDE)
+    await closeSettingsBySave()
+    await openSettings()
+    const resetFields = await evaluate(send, `
+      const f = persFields()
+      const got = { checked: f.box.checked, identity: f.identity.value, instructions: f.instructions.value }
+      document.querySelector('.ai-settings-actions .btn-secondary').click()
+      return got
+    `, PRELUDE)
+    ok(
+      !resetFields.checked && resetFields.identity === '' && resetFields.instructions === '',
+      'after reset and save, the reopened form is the empty default'
+    )
+    await evaluate(send, `
+      for (let i = 0; i < 60 && document.querySelector('.ai-settings'); i++) await sleep(100)
+    `, PRELUDE)
+    await sendQuestion('Personalization question four')
+    ok(!lastBody().includes('PERSIDENTITYMARKER'), 'and the next request is back to the unpersonalized prompt')
+  } finally {
+    await recording.close()
   }
 
   console.log(failures === 0 ? '\ntest-ai-settings: all checks passed' : `\ntest-ai-settings: ${failures} check(s) FAILED`)

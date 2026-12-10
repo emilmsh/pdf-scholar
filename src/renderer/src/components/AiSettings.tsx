@@ -12,6 +12,11 @@ import type { AiAccessMode, AiConfigView, AiProviderId, FileError } from '../../
 import { bridge } from '../bridge'
 import { errorText, t, useLang } from '../i18n'
 import { DEFAULT_AZURE_API_VERSION } from '../../../shared/defaults'
+import {
+  AI_PERSONALIZATION_IDENTITY_MAX,
+  AI_PERSONALIZATION_INSTRUCTIONS_MAX,
+  normalizeAiPersonalization
+} from '../../../shared/ai-personalization'
 
 /** The compat service menu's row for a URL that is no preset: a marker for
  *  the select, never stored */
@@ -71,6 +76,19 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   const [customPicked, setCustomPicked] = useState(false)
   const [compatModel, setCompatModel] = useState(config.models.compat)
   const [access, setAccess] = useState<AiAccessMode>(config.access)
+  // The standing personalization, as draft state like every other field here:
+  // edited locally, sent trimmed on Save, discarded by Cancel — and the caps
+  // are the same constants the load path enforces (shared/ai-personalization)
+  const [persEnabled, setPersEnabled] = useState(normalizeAiPersonalization(config.personalization).enabled)
+  const [persIdentity, setPersIdentity] = useState(normalizeAiPersonalization(config.personalization).identity)
+  const [persInstructions, setPersInstructions] = useState(
+    normalizeAiPersonalization(config.personalization).instructions
+  )
+  const resetPersonalization = (): void => {
+    setPersEnabled(false)
+    setPersIdentity('')
+    setPersInstructions('')
+  }
   const [saving, setSaving] = useState(false)
   const [ollamaFound, setOllamaFound] = useState(false)
   // The ChatGPT row: the account as last known here (sign-out updates it in
@@ -122,7 +140,12 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
       azure: { endpoint: endpoint.trim(), deployment: deployment.trim(), apiVersion: apiVersion.trim() },
       compat: { baseUrl: compatUrl.trim() },
       models: { ...config.models, compat: compatModel.trim() },
-      access
+      access,
+      personalization: {
+        enabled: persEnabled,
+        identity: persIdentity.trim(),
+        instructions: persInstructions.trim()
+      }
     }
     for (const { id } of keyProviders()) {
       if (keys[id].trim()) (patch.keys ??= {})[id] = keys[id].trim()
@@ -221,6 +244,54 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
           </select>
         </label>
         <p className="ai-field-hint">{t('ai.accessHint')}</p>
+      </div>
+      {/* Standing personalization: the reader's own identity and response
+          instructions, sent in the system prompt under the app's task,
+          citation and language rules (shared/ai-personalization). Off keeps
+          the texts but sends none of them; every field is ordinary draft
+          state, so Save/Cancel behave exactly as for the keys above. */}
+      <div className="ai-field-group">
+        <div className="ai-settings-heading">{t('ai.personalizationTitle')}</div>
+        <label className="theme-menu-toggle">
+          <span>{t('ai.personalizationEnable')}</span>
+          <input
+            type="checkbox"
+            checked={persEnabled}
+            disabled={saving}
+            onChange={(e) => setPersEnabled(e.target.checked)}
+          />
+        </label>
+        <p className="ai-field-hint">{t('ai.personalizationHint')}</p>
+        <label className="ai-field">
+          <span>{t('ai.personalizationIdentity')}</span>
+          <textarea
+            value={persIdentity}
+            rows={3}
+            maxLength={AI_PERSONALIZATION_IDENTITY_MAX}
+            placeholder={t('ai.personalizationIdentityPlaceholder')}
+            disabled={!persEnabled || saving}
+            onChange={(e) => setPersIdentity(e.target.value)}
+          />
+        </label>
+        <label className="ai-field">
+          <span>{t('ai.personalizationInstructions')}</span>
+          <textarea
+            value={persInstructions}
+            rows={5}
+            maxLength={AI_PERSONALIZATION_INSTRUCTIONS_MAX}
+            placeholder={t('ai.personalizationInstructionsPlaceholder')}
+            disabled={!persEnabled || saving}
+            onChange={(e) => setPersInstructions(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn-secondary ai-personalization-reset"
+          disabled={saving}
+          onClick={resetPersonalization}
+        >
+          {t('ai.personalizationReset')}
+        </button>
       </div>
       <div className="ai-settings-heading">{t('ai.keysTitle')}</div>
       <p className="ai-field-hint">
