@@ -926,6 +926,16 @@ export const tr: Dict = {
   'ai.accessOff': 'Kapalı',
   'ai.accessHint':
     'AI işlemleri, belgeden içerik seçili sağlayıcıya gönderir — genellikle belgenin metninin tamamı, çok uzun belgelerde bir belge bölümü. “Paylaşmadan önce onay iste”, bir belge bu oturumda ilk kez bir sağlayıcıya gönderildiğinde sorar ve neyin eklendiğini gösterir; devam sorularında onay sorulmaz. “Kapalı”, hiçbir isteğin bilgisayardan çıkmadığını garanti eder.',
+  'ai.personalizationTitle': 'Kişiselleştirme',
+  'ai.personalizationEnable': 'Özel talimatları etkinleştir',
+  'ai.personalizationHint':
+    'Aşağıdaki metin, her istekle birlikte sistem talimatlarında kalıcı bir yönlendirme olarak gönderilir — sohbet, açıklamalar, sadeleştirmeler ve diğer yanıtlar için geçerlidir. Görevi, kaynak alıntılarını veya yanıtın dilini geçersiz kılmaz; bu kurallar her zaman kazanır. Kapatıldığında metinler saklanır ancak gönderilmez.',
+  'ai.personalizationIdentity': 'AI kimliği',
+  'ai.personalizationIdentityPlaceholder': 'Tıbbi eğitim konusunda uzmanlaşmış bir akademik asistansınız.',
+  'ai.personalizationInstructions': 'Yanıt talimatları',
+  'ai.personalizationInstructionsPlaceholder':
+    'Kavramları neden-sonuç ilişkileriyle açıklayın. Mekanizmalara odaklanın, açık terimler kullanın ve önemli bulguları öne çıkarın.',
+  'ai.personalizationReset': 'Varsayılana sıfırla',
   'ai.offNotice': 'AI özellikleri kapalı, bu nedenle hiçbir AI sağlayıcısına bir şey gönderilmez.',
   'ai.openSettings': 'AI ayarlarını aç',
   'ai.confirmChat': 'Soruyu, görüşmeyi ve belge metnini {name}’e gönderir.',
