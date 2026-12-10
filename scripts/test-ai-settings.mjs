@@ -128,8 +128,12 @@ try {
     }
   `
 
-  // Keyless factory profile: opening the assistant lands in the settings
+  // Keyless factory profile: opening the assistant lands in the settings.
+  // Pin the interface to English first — 'auto' follows the OS, and the
+  // assertions below match Norwegian or English texts (on a Turkish
+  // Windows the button would read «Asistan …» and never match).
   await evaluate(send, `
+    window.api.setSettings({ language: 'en' })
     for (let i = 0; i < 100 && !(byTitle('Assistent') || byTitle('Assistant')); i++) await sleep(200)
     ;(byTitle('Assistent') ?? byTitle('Assistant')).click()
     for (let i = 0; i < 50 && !document.querySelector('.ai-settings'); i++) await sleep(200)
