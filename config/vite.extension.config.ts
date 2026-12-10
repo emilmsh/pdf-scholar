@@ -14,10 +14,11 @@ import { pdfjsAssets } from './vite.pdfjs-assets'
 const extensionDir = resolve(__dirname, '../src/extension')
 const outDir = resolve(__dirname, '../dist-extension')
 
-// Copy the static manifest + the extension icons (icons/*.png, shared with the
-// desktop app — regenerate via scripts/render-extension-icons.cjs) into the
-// build output after the bundle is written. The manifest version is stamped
-// from package.json so the extension can never drift from the app version.
+// Copy the static manifest, its _locales and the extension icons
+// (icons/*.png, shared with the desktop app — regenerate via
+// scripts/render-extension-icons.cjs) into the build output after the
+// bundle is written. The manifest version is stamped from package.json so
+// the extension can never drift from the app version.
 function copyManifest(): Plugin {
   return {
     name: 'pdfx-copy-manifest',
@@ -33,6 +34,14 @@ function copyManifest(): Plugin {
       for (const file of readdirSync(iconsSrc)) {
         if (!/^icon-\d+\.png$/.test(file)) continue
         copyFileSync(resolve(iconsSrc, file), resolve(iconsOut, file))
+      }
+      // The manifest's __MSG_ strings, one messages.json per locale (nb is
+      // the default_locale the manifest falls back to).
+      const localesSrc = resolve(extensionDir, '_locales')
+      for (const loc of readdirSync(localesSrc)) {
+        const locOut = resolve(outDir, '_locales', loc)
+        mkdirSync(locOut, { recursive: true })
+        copyFileSync(resolve(localesSrc, loc, 'messages.json'), resolve(locOut, 'messages.json'))
       }
     }
   }

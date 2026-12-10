@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "PDF Scholar"
+  },
+  "appDescription": {
+    "message": "Araştırma için okuyucu ve açıklama aracı — tarayıcıda PDF görüntülemeyi devralır."
+  },
+  "actionTitle": {
+    "message": "PDF’yi PDF Scholar’da aç"
+  }
+}

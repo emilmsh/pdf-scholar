@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "PDF Scholar"
+  },
+  "appDescription": {
+    "message": "Leser og annotator for forskning — tar over PDF-visning i nettleseren."
+  },
+  "actionTitle": {
+    "message": "Åpne PDF i PDF Scholar"
+  }
+}
