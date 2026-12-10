@@ -7529,7 +7529,8 @@ button.bookmark-fold:hover {
 }
 
 .ai-field input,
-.ai-field select {
+.ai-field select,
+.ai-field textarea {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-elevated);
@@ -7540,8 +7541,30 @@ button.bookmark-fold:hover {
   padding: 7px 10px;
 }
 
+/* The personalization texts (AiSettings): several lines by design, grown by
+   the reader dragging the corner, never wider than the panel (no horizontal
+   scroll in a narrow window) and reading in the UI font like every field */
+.ai-field textarea {
+  resize: vertical;
+  min-height: 56px;
+  line-height: 1.45;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.ai-field textarea:disabled {
+  opacity: 0.55;
+}
+
+/* In the settings' flex column a lone button would stretch the full width;
+   the reset sits at the field's own size instead */
+.ai-personalization-reset {
+  align-self: flex-start;
+}
+
 .ai-field input:focus,
-.ai-field select:focus {
+.ai-field select:focus,
+.ai-field textarea:focus {
   outline: none;
   border-color: var(--accent);
 }

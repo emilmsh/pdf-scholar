@@ -1014,6 +1014,20 @@ const nb = {
   'ai.accessOff': 'Av',
   'ai.accessHint':
     'KI-handlinger sender innhold fra dokumentet til valgt leverandør – normalt hele dokumentteksten, for svært lange dokumenter et utdrag. «Bekreft før deling» spør første gang et dokument sendes til en leverandør i denne økten, og viser hva som legges ved; oppfølgingsspørsmål går uten spørsmål. «Av» garanterer at ingen forespørsel forlater maskinen.',
+  // Standing personalization (ai-personalization.ts): the reader's own
+  // identity + response instructions, sent in the system prompt under the
+  // app's own task/citation/language rules, which always win
+  'ai.personalizationTitle': 'Personlig tilpasning',
+  'ai.personalizationEnable': 'Bruk egne instruksjoner',
+  'ai.personalizationHint':
+    'Teksten under sendes med som stående føringer i systeminstruksjonen – den gjelder for chat, forklaringer, forenklinger og øvrige svar. Den overstyrer ikke oppgaven, kildehenvisningene eller språket svaret gis på; de reglene vinner alltid. Slått av beholdes teksten, men sendes ikke.',
+  'ai.personalizationIdentity': 'KI-identitet',
+  'ai.personalizationIdentityPlaceholder':
+    'Du er en akademisk assistent med spesialisering i medisinsk undervisning.',
+  'ai.personalizationInstructions': 'Svarinstruksjoner',
+  'ai.personalizationInstructionsPlaceholder':
+    'Forklar begreper gjennom årsak og virkning. Fokuser på mekanismer, bruk klare begreper og fremhev viktige funn.',
+  'ai.personalizationReset': 'Tilbakestill til standard',
   'ai.offNotice': 'KI-funksjonene er slått av, så ingenting sendes til noen KI-leverandør.',
   'ai.openSettings': 'Åpne KI-innstillinger',
   'ai.confirmChat': 'Sender spørsmålet, samtalen og dokumentteksten til {name}.',
@@ -2351,6 +2365,17 @@ const en: Dict = {
   'ai.accessOff': 'Off',
   'ai.accessHint':
     'AI actions send content from the document to the chosen provider — normally the whole document text, an excerpt for very long documents. "Confirm before sharing" asks the first time a document is sent to a provider in this session, and shows what is attached; follow-up questions pass without asking. "Off" guarantees no request leaves the machine.',
+  'ai.personalizationTitle': 'Personalization',
+  'ai.personalizationEnable': 'Enable custom instructions',
+  'ai.personalizationHint':
+    'The text below is sent with every request as standing guidance in the system instructions — it applies to chat, explanations, simplifications and the other answers. It does not override the task, the source citations or the language of the answer; those rules always win. Switched off, the text is kept but not sent.',
+  'ai.personalizationIdentity': 'AI identity',
+  'ai.personalizationIdentityPlaceholder':
+    'You are an academic assistant specializing in medical education.',
+  'ai.personalizationInstructions': 'Response instructions',
+  'ai.personalizationInstructionsPlaceholder':
+    'Explain concepts through cause-and-effect relationships. Focus on mechanisms, use clear terminology, and highlight important findings.',
+  'ai.personalizationReset': 'Reset to default',
   'ai.offNotice': 'AI features are switched off, so nothing is sent to any AI provider.',
   'ai.openSettings': 'Open AI settings',
   'ai.confirmChat': 'Sends the question, the conversation and the document text to {name}.',

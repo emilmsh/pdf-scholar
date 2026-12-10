@@ -39,6 +39,11 @@ import { runProviderChat } from '../../shared/ai-chat'
 import { effectiveThinking, PROVIDER_PROFILES } from '../../shared/ai-provider-profile'
 import { AI_ERRORS } from '../../shared/engine-errors'
 import { CATALOG_PROVIDERS, refreshCatalog } from '../../shared/ai-model-catalog'
+import {
+  DEFAULT_AI_PERSONALIZATION,
+  mergeAiPersonalization,
+  normalizeAiPersonalization
+} from '../../shared/ai-personalization'
 import { store } from './extension-store'
 import { isSealed, seal, sealingAvailable, unseal } from './extension-key-crypto'
 import { DEFAULT_AI_MODELS } from '../../shared/defaults'
@@ -61,7 +66,8 @@ const DEFAULT_CONFIG: AiConfig = {
   azure: { endpoint: '', deployment: '', apiVersion: '' },
   compat: { baseUrl: '' },
   thinking: 'medium',
-  access: 'on'
+  access: 'on',
+  personalization: { ...DEFAULT_AI_PERSONALIZATION }
 }
 
 type Keys = Partial<Record<AiProviderId, string>>
@@ -86,7 +92,8 @@ async function loadConfig(): Promise<AiConfig> {
     ...stored,
     models: { ...DEFAULT_CONFIG.models, ...stored.models },
     azure: { ...DEFAULT_CONFIG.azure, ...stored.azure },
-    compat: { ...DEFAULT_CONFIG.compat, ...stored.compat }
+    compat: { ...DEFAULT_CONFIG.compat, ...stored.compat },
+    personalization: mergeAiPersonalization(DEFAULT_CONFIG.personalization, stored.personalization)
   }
 }
 
@@ -288,6 +295,7 @@ async function toView(config: AiConfig, keys: Keys, catalog: AiModelCatalog): Pr
     compat: { ...config.compat },
     thinking: config.thinking,
     access: config.access,
+    personalization: normalizeAiPersonalization(config.personalization),
     hasKey,
     keyStorage: (await sealingAvailable()) ? 'browser-nonextractable' : 'session-only',
     keysSupported: true,
@@ -360,7 +368,8 @@ export function createExtensionAi(): Pick<
         azure: { ...current.azure, ...patch.azure },
         compat: { ...current.compat, ...patch.compat },
         thinking: patch.thinking ?? current.thinking,
-        access: patch.access ?? current.access
+        access: patch.access ?? current.access,
+        personalization: mergeAiPersonalization(current.personalization, patch.personalization)
       }
       store.set(K_AI_CONFIG, next)
       if (patch.keys) {

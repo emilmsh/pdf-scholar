@@ -30,6 +30,7 @@ import { freshChatgptTokens, storeChatgptLocked, type ChatgptTokens } from './ch
 import { chatgptIo, chatgptLockPath, loadChatgpt, migrateChatgptBundle } from './chatgpt-store'
 import { CATALOG_PROVIDERS, refreshCatalog } from '../shared/ai-model-catalog'
 import { getState, mergeAiConfig, saveState } from './storage'
+import { normalizeAiPersonalization } from '../shared/ai-personalization'
 
 const PROVIDERS: AiProviderId[] = [
   'anthropic',
@@ -259,6 +260,7 @@ function configView(): AiConfigView {
     compat: { ...ai.compat },
     thinking: ai.thinking,
     access: ai.access,
+    personalization: normalizeAiPersonalization(ai.personalization),
     hasKey,
     keyStorage: keyStorageMode(),
     keysSupported: true,
@@ -314,6 +316,7 @@ export function registerAiIpc(): void {
         compat: patch.compat,
         thinking: patch.thinking,
         access: patch.access,
+        personalization: patch.personalization,
         keys: encryptedKeys
       })
       saveState()

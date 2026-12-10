@@ -733,6 +733,21 @@ export type ThinkingLevel = (typeof THINKING_LEVELS)[number]
  *  - 'off': no request is sent at all; transports answer `ai-disabled`. */
 export type AiAccessMode = 'on' | 'confirm' | 'off'
 
+/** The reader's standing personalization for the assistant: who it should be
+ *  (identity) and how its answers should read (instructions). Stored inside
+ *  AiConfig like azure/compat, so it survives provider and model switches and
+ *  resetting the reading preferences never touches it. Draft and shape rules
+ *  live in shared/ai-personalization.ts; the model-facing rendering is built
+ *  there too, so every provider path appends the same text. */
+export interface AiPersonalization {
+  /** Off = the texts are kept but never sent */
+  enabled: boolean
+  /** The assistant's role and approach, in the reader's own words */
+  identity: string
+  /** How answers should be written: detail, structure, terminology */
+  instructions: string
+}
+
 export interface AiConfig {
   provider: AiProviderId
   /** Model id/deployment per provider */
@@ -749,6 +764,10 @@ export interface AiConfig {
   thinking: ThinkingLevel
   /** The dead-man switch: 'on' | 'confirm' | 'off' (default 'on') */
   access: AiAccessMode
+  /** Standing user preferences appended to the system prompt (see
+   *  AiPersonalization). Absent in configs saved before the feature existed;
+   *  every load path fills it from the default (off, both texts empty). */
+  personalization: AiPersonalization
 }
 
 /** Capability summary for an Anthropic model, normalized from the Models API's
@@ -913,6 +932,14 @@ export interface AiChatRequest {
    *  one a weaker model keeps, and an English document, English scaffolding
    *  and English citation rules all pull the other way. */
   languageRule?: string
+  /** The reader's standing personalization (AiConfig.personalization), sent
+   *  structured so the clause is rendered once, by shared/ai-personalization,
+   *  in shared/ai-chat. Appended right after `system` — before the web-search
+   *  hint, the quote contract and the languageRule, which stays last — and its
+   *  own heading says those instructions win. Internal requests
+   *  (purpose 'search') never carry it. Absent = the system prompt is exactly
+   *  what it was before the feature. */
+  personalization?: AiPersonalization | undefined
   /** What the request is for, when it is not the chat panel. No provider ever
    *  sees this — it exists so the screenshot fixture layer (src/main/ai.ts)
    *  can tell a semantic-search request from a chat question; the two are
