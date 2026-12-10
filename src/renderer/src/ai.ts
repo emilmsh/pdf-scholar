@@ -8,7 +8,7 @@ import type {
   AiUsage
 } from '../../shared/types'
 import { streamingParts } from '../../shared/ai-stream'
-import { getLanguage, getLanguagePreference, getSystemLanguages } from './i18n'
+import { getLanguage, getLanguagePreference, getSystemLanguages, locale } from './i18n'
 import { defaultAnswerLanguage } from '../../shared/answer-language'
 import type { PageText } from './search'
 import type { AiDocument, Bm25Index, DocBlock } from './ai-retrieval'
@@ -446,7 +446,7 @@ export function citationPage(citation: AiCitation, doc: AiDocument | null): numb
  */
 export function formatTokens(usage: AiUsage): string {
   const inTokens = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
-  return `${inTokens.toLocaleString()}→${usage.outputTokens.toLocaleString()} tokens`
+  return `${inTokens.toLocaleString(locale())}→${usage.outputTokens.toLocaleString(locale())} tokens`
 }
 
 // ---------- Prompts (follow the app language) ----------
@@ -771,6 +771,9 @@ export function annotationsDefaultQuestion(): string {
   if (getLanguage() === 'zh') {
     return '总结我在批注中关注的内容，可按主题分组，并指出看起来需要我跟进的要点。必要时参考文档内容。'
   }
+  if (getLanguage() === 'tr') {
+    return 'Ek açıklamalarımda hangi konulara odaklandığımı özetle; mümkünse temalara göre gruplandır ve takip etmem gerekebilecek noktalara işaret et. Gerekli yerlerde bağlam için belgeye başvur.'
+  }
   return getLanguage() === 'nb'
     ? 'Oppsummer hva jeg har vært opptatt av i merknadene mine, grupper gjerne etter tema, og pek på punkter det ser ut som jeg bør følge opp. Bruk dokumentet for kontekst der det trengs.'
     : 'Summarize what I have been focusing on in my annotations, group by theme where natural, and point out items I appear to need to follow up on. Use the document for context where needed.'
@@ -786,7 +789,9 @@ export function annotationsQuestion(question: string, block: string): string {
       ? 'Merknadene mine i dokumentet (markeringer, understrekinger og notater, med sidetall):'
       : getLanguage() === 'zh'
         ? '我在文档中的批注（高亮、下划线和便签，附页码）：'
-        : 'My annotations in the document (highlights, underlines and notes, with page numbers):'
+        : getLanguage() === 'tr'
+          ? 'Belgedeki ek açıklamalarım (vurgular, altı çizili metinler ve notlar, sayfa numaralarıyla):'
+          : 'My annotations in the document (highlights, underlines and notes, with page numbers):'
   return `${question.trim()}\n\n${intro}\n${block}`
 }
 

@@ -108,7 +108,8 @@ export function useReadAloud({
   // Default voice: match the app language when such a voice exists
   useEffect(() => {
     if (readVoice || voices.length === 0) return
-    const wanted = getLanguage() === 'nb' ? ['nb', 'no'] : ['en']
+    const lang = getLanguage()
+    const wanted = lang === 'nb' ? ['nb', 'no'] : lang === 'tr' ? ['tr'] : ['en']
     const match = voices.find((v) => wanted.some((p) => v.lang.toLowerCase().startsWith(p)))
     setReadVoice((match ?? voices.find((v) => v.default) ?? voices[0]).voiceURI)
   }, [voices, readVoice])
@@ -116,8 +117,8 @@ export function useReadAloud({
   /** The user picked a voice by hand — stop auto-selecting per document */
   const voiceManualRef = useRef(false)
 
-  /** Crude but effective: is the document Norwegian or English? */
-  const detectDocLanguage = useCallback((texts: PageText[]): 'nb' | 'en' => {
+  /** Crude but effective: is the document Norwegian, Turkish or English? */
+  const detectDocLanguage = useCallback((texts: PageText[]): 'nb' | 'en' | 'tr' => {
     const sample = texts
       .slice(0, 3)
       .map((p) => p.text)
@@ -128,15 +129,21 @@ export function useReadAloud({
       ((sample.match(/\b(og|ikke|det|som|på|til|med|har|å|skal|kan|fra|ved|også|eller|være)\b/g) ??
         []).length +
         (sample.match(/[æøå]/g) ?? []).length * 2)
+    // Turkish's dotless ı and the ş/ğ pair barely occur in other languages,
+    // and its stopwords hardly overlap with Norwegian or English ones.
+    const trHits =
+      ((sample.match(/\b(ve|bir|bu|da|de|için|çok|olarak|kadar|sonra|önce|şey|gibi|daha|ise|ama|veya|hem|şu|nasıl|neden|her|kendi)\b/g) ??
+        []).length +
+        (sample.match(/[çşğış]/g) ?? []).length * 2)
     const enHits = (sample.match(/\b(the|of|and|that|with|this|from|which|are|have|been|their)\b/g) ??
       []).length
-    return nbHits > enHits ? 'nb' : 'en'
+    return trHits > nbHits && trHits > enHits ? 'tr' : nbHits > enHits ? 'nb' : 'en'
   }, [])
 
   /** Best available voice for a language ("Natural" Windows voices first) */
   const pickVoiceFor = useCallback(
-    (lang: 'nb' | 'en'): SpeechSynthesisVoice | null => {
-      const prefixes = lang === 'nb' ? ['nb', 'no'] : ['en']
+    (lang: 'nb' | 'en' | 'tr'): SpeechSynthesisVoice | null => {
+      const prefixes = lang === 'nb' ? ['nb', 'no'] : lang === 'tr' ? ['tr'] : ['en']
       const candidates = voices.filter((v) =>
         prefixes.some((p) => v.lang.toLowerCase().startsWith(p))
       )

@@ -45,7 +45,7 @@ export interface ThemeTune {
 }
 
 /** UI language — 'auto' follows the OS/browser language */
-export type LanguagePreference = 'nb' | 'en' | 'zh' | 'auto'
+export type LanguagePreference = 'nb' | 'en' | 'zh' | 'tr' | 'auto'
 
 export interface Settings {
   theme: ThemePreference

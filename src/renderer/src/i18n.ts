@@ -1,11 +1,13 @@
-// Tiny hand-rolled i18n: flat key → string dictionaries for bokmål, English
-// and Simplified Chinese (i18n-zh.ts), a module-level store, and a hook so
-// components re-render on language change (several components are memoized —
-// prop cascades are not enough). Non-React modules (exports, prompts) call
-// t() at use time. `nb` is the master: `Dict` is its key set, so a string
-// added here without its English and Chinese lines fails typecheck.
+// Tiny hand-rolled i18n: flat key → string dictionaries for bokmål, English,
+// Simplified Chinese (i18n-zh.ts) and Turkish (i18n-tr.ts), a module-level
+// store, and a hook so components re-render on language change (several
+// components are memoized — prop cascades are not enough). Non-React modules
+// (exports, prompts) call t() at use time. `nb` is the master: `Dict` is its
+// key set, so a string added here without its English, Chinese and Turkish
+// lines fails typecheck.
 import { useSyncExternalStore } from 'react'
 import { zh } from './i18n-zh'
+import { tr } from './i18n-tr'
 
 import type {
   AiErrorCode,
@@ -19,7 +21,7 @@ import type {
 import type { FileIconErrorCode } from '../../shared/file-icon'
 import type { McpErrorCode } from '../../shared/mcp'
 
-export type Lang = 'nb' | 'en' | 'zh'
+export type Lang = 'nb' | 'en' | 'zh' | 'tr'
 /** User's choice — 'auto' follows the OS/browser language */
 export type LanguagePreference = Lang | 'auto'
 
@@ -2755,7 +2757,7 @@ const en: Dict = {
   'update.extDownload': 'Download'
 }
 
-const DICTIONARIES: Record<Lang, Dict> = { nb, en, zh }
+const DICTIONARIES: Record<Lang, Dict> = { nb, en, zh, tr }
 
 export function resolveLanguage(pref: LanguagePreference): Lang {
   if (pref !== 'auto') return pref
@@ -2764,6 +2766,7 @@ export function resolveLanguage(pref: LanguagePreference): Lang {
   // Every Chinese locale gets the Simplified dictionary — it is the only one
   // we have, and it reads for a Traditional-script user too
   if (sys.startsWith('zh')) return 'zh'
+  if (sys.startsWith('tr')) return 'tr'
   return 'en'
 }
 
@@ -2776,6 +2779,9 @@ export function setLanguage(pref: LanguagePreference): void {
   const next = resolveLanguage(pref)
   if (next === current) return
   current = next
+  // Keep the document's language in step (screen readers, hyphenation):
+  // the static lang="no" in the HTML shells is only the pre-JS default.
+  if (typeof document !== 'undefined') document.documentElement.lang = locale()
   for (const cb of listeners) cb()
 }
 
@@ -2837,7 +2843,13 @@ export function t(key: MsgKey, vars?: Record<string, string | number>): string {
 
 /** Locale for date formatting etc. */
 export function locale(): string {
-  return current === 'nb' ? 'nb-NO' : current === 'zh' ? 'zh-CN' : 'en-GB'
+  return current === 'nb'
+    ? 'nb-NO'
+    : current === 'zh'
+      ? 'zh-CN'
+      : current === 'tr'
+        ? 'tr-TR'
+        : 'en-GB'
 }
 
 /** The text to show for a failure that came back over IPC.

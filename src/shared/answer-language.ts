@@ -21,13 +21,14 @@
 // ships no translation for), the browser and the extension read
 // navigator.languages. Test: scripts/test-answer-language.mjs.
 
-export type UiLanguage = 'nb' | 'en' | 'zh'
+export type UiLanguage = 'nb' | 'en' | 'zh' | 'tr'
 export type UiLanguagePreference = UiLanguage | 'auto'
 
 const DEFAULT_NAMES: Record<UiLanguage, string> = {
   nb: 'Norwegian Bokmål',
   en: 'English',
-  zh: 'Simplified Chinese'
+  zh: 'Simplified Chinese',
+  tr: 'Turkish'
 }
 
 interface Tag {
