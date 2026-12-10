@@ -190,6 +190,12 @@ Worth writing down so nobody mistakes a green run for a guarantee:
   structured summary and a too-short message that must fall back to the
   default are tested only for what we SEND (`test:answer-language`,
   `test:ai-chat`).
+- **Whether real models honour the reader's personalization.** Layers 1 and 4
+  (`test:ai-personalization`, `test:ai-chat`, `test:ai-settings`) prove what
+  is sent, where it sits under the citation/language rules, and that off means
+  absent; no live case checks that a model actually adopts the identity or
+  follows the response instructions, or that a conflicting instruction loses
+  to the app's rules in practice.
 - **Multi-turn drift.** Every live case is a single question. Context handling
   across ten turns with images in earlier turns is untested.
 - **Answer quality.** We test that a citation parses, not that it is the right
