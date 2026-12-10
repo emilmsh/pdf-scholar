@@ -446,7 +446,8 @@ export function citationPage(citation: AiCitation, doc: AiDocument | null): numb
  */
 export function formatTokens(usage: AiUsage): string {
   const inTokens = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens
-  return `${inTokens.toLocaleString(locale())}→${usage.outputTokens.toLocaleString(locale())} tokens`
+  const unit = getLanguage() === 'tr' ? 'token' : 'tokens'
+  return `${inTokens.toLocaleString(locale())}→${usage.outputTokens.toLocaleString(locale())} ${unit}`
 }
 
 // ---------- Prompts (follow the app language) ----------

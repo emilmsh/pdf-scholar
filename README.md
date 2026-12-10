@@ -147,8 +147,8 @@ window; the toolbar and panels return on hover at the window edges.
   and media types open from there, and anything that could run is saved instead
 - On Windows, PDF files get a document icon of their own in Explorer, with quieter
   variants or your own .ico or .png in the settings menu
-- The interface is in English, Norwegian and Simplified Chinese, and the choice also sets
-  the AI prompts, exports and dates. The Chinese is machine-translated; corrections are
+- The interface is in English, Norwegian (Bokmål), Simplified Chinese and Turkish, and the choice also sets
+  the AI prompts, exports and dates. The Chinese and Turkish are machine-translated; corrections are
   welcome as pull requests
 
 ### Previews where you read
