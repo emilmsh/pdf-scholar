@@ -104,9 +104,9 @@ export function defaultAnswerLanguage(
       ? 'Traditional Chinese'
       : DEFAULT_NAMES.zh
   }
-  // A chosen interface language is the reader's answer; so is Norwegian,
-  // which «auto» only resolves to from a Norwegian system
-  if (ui === 'nb' || preference !== 'auto' || !system) return DEFAULT_NAMES[ui]
+  // A chosen interface language is the reader's answer; so are Norwegian
+  // and Turkish, which «auto» only resolves to from a system in that language
+  if (ui === 'nb' || ui === 'tr' || preference !== 'auto' || !system) return DEFAULT_NAMES[ui]
   if (system.language === 'en') return DEFAULT_NAMES.en
   // English by fallback: the system speaks a language we have no UI for
   return englishName(system) ?? DEFAULT_NAMES.en

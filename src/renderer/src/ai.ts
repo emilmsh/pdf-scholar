@@ -772,7 +772,7 @@ export function annotationsDefaultQuestion(): string {
     return '总结我在批注中关注的内容，可按主题分组，并指出看起来需要我跟进的要点。必要时参考文档内容。'
   }
   if (getLanguage() === 'tr') {
-    return 'Ek açıklamalarımda hangi konulara odaklandığımı özetle; mümkünse temalara göre gruplandır ve takip etmem gerekebilecek noktalara işaret et. Gerekli yerlerde bağlam için belgeye başvur.'
+    return 'Açıklamalarımda hangi konulara odaklandığımı özetle; mümkünse temalara göre gruplandır ve takip etmem gerekebilecek noktalara işaret et. Gerekli yerlerde bağlam için belgeye başvur.'
   }
   return getLanguage() === 'nb'
     ? 'Oppsummer hva jeg har vært opptatt av i merknadene mine, grupper gjerne etter tema, og pek på punkter det ser ut som jeg bør følge opp. Bruk dokumentet for kontekst der det trengs.'
@@ -790,7 +790,7 @@ export function annotationsQuestion(question: string, block: string): string {
       : getLanguage() === 'zh'
         ? '我在文档中的批注（高亮、下划线和便签，附页码）：'
         : getLanguage() === 'tr'
-          ? 'Belgedeki ek açıklamalarım (vurgular, altı çizili metinler ve notlar, sayfa numaralarıyla):'
+          ? 'Belgedeki açıklamalarım (vurgular, altı çizili metinler ve notlar, sayfa numaralarıyla):'
           : 'My annotations in the document (highlights, underlines and notes, with page numbers):'
   return `${question.trim()}\n\n${intro}\n${block}`
 }

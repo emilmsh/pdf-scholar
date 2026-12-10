@@ -2777,11 +2777,14 @@ const listeners = new Set<() => void>()
 export function setLanguage(pref: LanguagePreference): void {
   currentPreference = pref
   const next = resolveLanguage(pref)
-  if (next === current) return
+  const changedLang = next !== current
   current = next
   // Keep the document's language in step (screen readers, hyphenation):
   // the static lang="no" in the HTML shells is only the pre-JS default.
+  // Synced even when the language is unchanged, so the first call after
+  // load corrects the shell's default too.
   if (typeof document !== 'undefined') document.documentElement.lang = locale()
+  if (!changedLang) return
   for (const cb of listeners) cb()
 }
 

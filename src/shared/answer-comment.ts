@@ -138,7 +138,7 @@ export function answerCommentWithSources(
   return lines.length ? `${body}\n\n${labels.heading}\n${lines.join('\n')}` : body
 }
 
-/** A page marker as any of the three interface languages writes it */
+/** A page marker as any interface language writes it (tr shares nb's «s.») */
 const MARKER = String.raw`\[(?:s\.|p\.|第)\s?(\d{1,5})\]`
 const SOURCE_LINE = new RegExp(String.raw`^${MARKER}\s+«(.*)»$`, 'i')
 

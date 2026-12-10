@@ -71,6 +71,11 @@ eq(d('en', 'en', ['es-ES']), 'English', 'English CHOSEN on a Spanish system → 
 eq(d('nb', 'nb', ['es-ES']), 'Norwegian Bokmål', 'Norwegian chosen on a Spanish system → Norwegian')
 eq(d('nb', 'auto', ['nb-NO']), 'Norwegian Bokmål', 'Norwegian system → Norwegian Bokmål')
 eq(d('nb', 'auto', ['nn-NO']), 'Norwegian Bokmål', 'a Nynorsk system gets the Bokmål interface, and its answers')
+// Turkish: like Norwegian, an auto-resolved Turkish interface answers Turkish
+eq(d('tr', 'tr', ['es-ES']), 'Turkish', 'Turkish chosen on a Spanish system → Turkish')
+eq(d('tr', 'auto', ['tr-TR']), 'Turkish', 'Turkish system → Turkish')
+eq(d('tr', 'auto', ['es-ES']), 'Turkish', 'a Turkish interface is not overridden by a differing system list')
+eq(d('en', 'auto', ['tr-TR']), 'Turkish', 'English UI by fallback on a Turkish system → Turkish')
 
 // Chinese: one dictionary, both scripts
 eq(d('zh', 'auto', ['zh-CN']), 'Simplified Chinese', 'zh-CN → Simplified')
@@ -196,6 +201,20 @@ eq(A.getLanguage(), 'zh', 'a Taiwanese system gets the (Simplified) Chinese inte
 {
   const p = prompts()
   for (const r of p.chipRules) ok(/Write your whole answer in Traditional Chinese/.test(r), 'zh-TW: chips in Traditional Chinese')
+}
+
+// Turkish interface: the English prompts with Turkish as the named default
+// (no Turkish prompt texts, like Chinese)
+Object.defineProperty(globalThis, 'navigator', { value: { language: 'tr-TR', languages: ['tr-TR'] }, configurable: true })
+A.setLanguage('auto')
+A.setSystemLanguages(['tr-TR'])
+eq(A.getLanguage(), 'tr', 'a Turkish system gets the Turkish interface')
+{
+  const p = prompts()
+  ok(/too few words .* answer in Turkish\./.test(p.chatRule), 'tr chat: too short to tell → Turkish')
+  for (const r of p.chipRules) ok(/Write your whole answer in Turkish/.test(r), 'tr chips: Turkish')
+  for (const c of p.chips) ok(/in Turkish/.test(c), 'tr chip prompt asks for Turkish')
+  ok(/otherwise write it in Turkish/.test(p.summary), 'tr summary: Turkish unless the reader wrote otherwise')
 }
 
 // The renderer's own guard: an empty list never replaces a good one

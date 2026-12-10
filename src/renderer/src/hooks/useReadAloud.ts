@@ -126,13 +126,15 @@ export function useReadAloud({
       .toLowerCase()
       .slice(0, 4000)
     const nbHits =
-      ((sample.match(/\b(og|ikke|det|som|på|til|med|har|å|skal|kan|fra|ved|også|eller|være)\b/g) ??
+      ((sample.match(/(?<![\p{L}])(?:og|ikke|det|som|på|til|med|har|å|skal|kan|fra|ved|også|eller|være)(?![\p{L}])/gu) ??
         []).length +
         (sample.match(/[æøå]/g) ?? []).length * 2)
-    // Turkish's dotless ı and the ş/ğ pair barely occur in other languages,
-    // and its stopwords hardly overlap with Norwegian or English ones.
+    // Turkish's dotless ı and the ş/ğ pair barely occur outside Turkish,
+    // which outweighs the stopwords it shares with Norwegian (de/da).
+    // Word edges use letter lookarounds, not \b: \b only treats ASCII
+    // letters as word characters, so «çok» or «şey» could never match.
     const trHits =
-      ((sample.match(/\b(ve|bir|bu|da|de|için|çok|olarak|kadar|sonra|önce|şey|gibi|daha|ise|ama|veya|hem|şu|nasıl|neden|her|kendi)\b/g) ??
+      ((sample.match(/(?<![\p{L}])(?:ve|bir|bu|da|de|için|çok|olarak|kadar|sonra|önce|şey|gibi|daha|ise|ama|veya|hem|şu|nasıl|neden|her|kendi)(?![\p{L}])/gu) ??
         []).length +
         (sample.match(/[çşğış]/g) ?? []).length * 2)
     const enHits = (sample.match(/\b(the|of|and|that|with|this|from|which|are|have|been|their)\b/g) ??
