@@ -6,9 +6,15 @@ import { getState } from './storage'
  *  from main, so the handful of strings main writes resolve the same language
  *  setting themselves — this is the one place that decision is made (mirrors
  *  resolveLanguage in the renderer's i18n.ts). */
-export function dialogLanguage(): 'nb' | 'en' | 'zh' {
+export function dialogLanguage(): 'nb' | 'en' | 'zh' | 'tr' {
   const pref = getState().settings.language
   if (pref !== 'auto') return pref
   const sys = app.getLocale().toLowerCase()
-  return sys.startsWith('n') ? 'nb' : sys.startsWith('zh') ? 'zh' : 'en'
+  return sys.startsWith('n')
+    ? 'nb'
+    : sys.startsWith('zh')
+      ? 'zh'
+      : sys.startsWith('tr')
+        ? 'tr'
+        : 'en'
 }
