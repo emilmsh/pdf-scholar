@@ -102,6 +102,12 @@ runs:
     # prompts saying so in English and Norwegian
     - run: npm run test:answer-language
       shell: bash
+    # The reader's standing personalization (identity + response instructions):
+    # the stored shape's cleaning and caps, and the clause it renders —
+    # subordinate to the task/citation/language rules, absent when off or
+    # blank (its placement on every provider path is test:ai-chat's section)
+    - run: npm run test:ai-personalization
+      shell: bash
     # The selection that turns a 409-model live listing into a menu: what it
     # drops (image/music generators, :batch twins, last year's models) and the
     # gates that stop it emptying a small or silent endpoint

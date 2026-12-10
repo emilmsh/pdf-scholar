@@ -123,11 +123,17 @@ export async function startFakeProvider({ delayMs = 5 } = {}) {
   /** Requests for an answer (not the model listing) — what a test counts to
    *  prove something was NOT asked */
   let asked = 0
+  /** Raw bodies of the answer requests, in order — what a test reads back to
+   *  prove what a surface actually SENT (its system prompt included) */
+  const bodies = []
   const server = createServer(async (req, res) => {
     let raw = ''
     for await (const c of req) raw += c
     const url = req.url ?? ''
-    if (!url.endsWith('/models')) asked++
+    if (!url.endsWith('/models')) {
+      asked++
+      bodies.push(raw)
+    }
     if (url.endsWith('/models')) {
       res.writeHead(200, { 'content-type': 'application/json' })
       res.end(
@@ -170,6 +176,17 @@ export async function startFakeProvider({ delayMs = 5 } = {}) {
   return {
     baseUrl: `http://127.0.0.1:${port}/v1`,
     requests: () => asked,
+    /** The raw body of the most recent answer request ('' = none yet) */
+    lastBody: () => bodies.at(-1) ?? '',
+    /** The system message of the most recent answer request ('' = none) */
+    lastSystem: () => {
+      try {
+        const first = (JSON.parse(bodies.at(-1) ?? '{}').messages ?? [])[0]
+        return typeof first?.content === 'string' ? first.content : ''
+      } catch {
+        return ''
+      }
+    },
     close: () => new Promise((r) => server.close(r))
   }
 }

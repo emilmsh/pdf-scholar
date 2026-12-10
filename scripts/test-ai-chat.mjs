@@ -10,6 +10,10 @@
 //     named code;
 //   - the DEGRADE-ON-400 nets: a rejected parameter is stripped and retried
 //     once instead of surfacing a raw 400;
+//   - the reader's personalization clause (ai-personalization.ts): after the
+//     request's system text, before the web-search hint / quote contract /
+//     languageRule (which stays last), once per request, never on internal
+//     (purpose 'search') requests, byte-identical prompt when off or blank;
 //   - PROFILE agreement: what each path actually sends matches its row in
 //     PROVIDER_PROFILES (src/shared/ai-provider-profile.ts) — the table the UI
 //     gates affordances on. A lying profile fails here, not in front of a user.
@@ -1613,6 +1617,107 @@ section('answer-language rule: last in the system prompt on every path')
     const plain = p.system(calls[0]?.body) ?? ''
     ok(!/ANSWER LANGUAGE/.test(plain) && plain === sys.slice(0, sys.length - RULE.length),
       `${p.name}: without a rule the system text is exactly what it was`)
+  }
+}
+
+// ---------- the reader's personalization rides under the app's own rules ----------
+//
+// AiConfig.personalization (shared/ai-personalization.ts) is sent structured
+// on the request and rendered by the shared core: appended right after the
+// request's system text — before the web-search hint, the quote contract and
+// the languageRule above, which stays last — with a heading that says those
+// instructions win. Off, both texts blank, or an internal request
+// (purpose 'search': the semantic-search shape) leaves the system prompt
+// byte for byte what it was. The clause's own rendering (cap, both-fields /
+// one-field shapes) is test-ai-personalization.mjs's.
+
+section('personalization: after the system text, before every companion, once — or not at all')
+{
+  const RULE = '\n\nANSWER LANGUAGE\n- Answer in the language the user writes in; default Spanish.'
+  const BOTH = { enabled: true, identity: 'IDENTITY-TEXT', instructions: 'INSTRUCTIONS-TEXT' }
+  const paths = [
+    {
+      name: 'anthropic',
+      overrides: {},
+      respond: () => anthropicSse({ deltas: ['Hola'] }),
+      system: (b) => b?.system
+    },
+    {
+      name: 'openai (Responses)',
+      overrides: { provider: 'openai' },
+      respond: () =>
+        openAiSse({
+          deltas: ['Hola'],
+          response: { model: 'gpt-6-sol', usage: { input_tokens: 1, output_tokens: 1 }, output: [] }
+        }),
+      system: (b) => b?.instructions
+    },
+    {
+      name: 'chatgpt (Responses)',
+      overrides: { provider: 'chatgpt', key: 'tok', chatgptAccountId: 'acct-1' },
+      respond: () =>
+        openAiSse({
+          deltas: ['Hola'],
+          response: { model: 'gpt-6-sol', usage: { input_tokens: 1, output_tokens: 1 }, output: [] }
+        }),
+      system: (b) => b?.instructions
+    },
+    {
+      name: 'azure (Chat Completions)',
+      overrides: { provider: 'azure' },
+      respond: () => chatCompletionsSse({ deltas: ['Hola'] }),
+      system: (b) => b?.messages?.[0]?.content
+    },
+    {
+      name: 'compat (Chat Completions)',
+      overrides: { provider: 'compat', key: '' },
+      respond: () => chatCompletionsSse({ deltas: ['Hola'] }),
+      system: (b) => b?.messages?.[0]?.content
+    }
+  ]
+  for (const p of paths) {
+    const base = { ...baseParams(p.overrides).req, languageRule: RULE }
+
+    responder = p.respond
+    await run({ ...p.overrides, req: base })
+    const plain = p.system(calls[0]?.body) ?? ''
+
+    // Enabled: exactly one clause, between the system text and every
+    // companion the path sends, with the language rule still last
+    responder = p.respond
+    await run({ ...p.overrides, req: { ...base, personalization: BOTH } })
+    const sys = p.system(calls[0]?.body) ?? ''
+    ok(sys.startsWith('SYSTEM PROMPT'), `${p.name}: still opens with the request's system text`)
+    ok(sys.split('USER PREFERENCES').length === 2, `${p.name}: the personalization clause is there once`)
+    ok(sys.split('IDENTITY-TEXT').length === 2 && sys.split('INSTRUCTIONS-TEXT').length === 2, `${p.name}: both texts ride verbatim, once each`)
+    const at = sys.indexOf('USER PREFERENCES')
+    const contract = sys.indexOf('CITATION RULES')
+    const web = sys.indexOf('WEB SEARCH')
+    const rule = sys.indexOf('ANSWER LANGUAGE')
+    ok(at > 'SYSTEM PROMPT'.length, `${p.name}: after the system text`)
+    ok((contract === -1 || at < contract) && (web === -1 || at < web), `${p.name}: before the quote contract and the web hint (whichever the path sends)`)
+    ok(at < rule && sys.endsWith(RULE), `${p.name}: before the language rule, which is still the very last thing`)
+    // Nowhere else in the request (document hand-off, messages)
+    const body = JSON.stringify(calls[0]?.body ?? {})
+    ok(body.split('USER PREFERENCES').length === 2, `${p.name}: nowhere else in the request`)
+
+    // Off, blank and absent are all byte-identical to the plain prompt
+    for (const [label, personalization] of [
+      ['switched off', { ...BOTH, enabled: false }],
+      ['enabled but blank', { enabled: true, identity: '  ', instructions: '\n\t' }],
+      ['absent', undefined]
+    ]) {
+      responder = p.respond
+      await run({ ...p.overrides, req: { ...base, personalization } })
+      const untouched = p.system(calls[0]?.body) ?? ''
+      ok(untouched === plain, `${p.name}: ${label} — the prompt is exactly what it was`)
+    }
+
+    // An internal request never carries it, even when enabled
+    responder = p.respond
+    await run({ ...p.overrides, req: { ...base, personalization: BOTH, purpose: 'search' } })
+    const internal = p.system(calls[0]?.body) ?? ''
+    ok(internal === plain, `${p.name}: purpose 'search' (semantic search) is untouched by personalization`)
   }
 }
 

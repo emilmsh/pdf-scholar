@@ -52,7 +52,16 @@ const app = launchApp({
         ai: {
           provider: 'compat',
           models: { compat: 'self/long-reasoning' },
-          compat: { baseUrl: fake.baseUrl }
+          compat: { baseUrl: fake.baseUrl },
+          // The reader's standing personalization, on from the first launch:
+          // the bubble's requests must carry it exactly as the panel's do
+          // (the shared core renders it; the bubble only forwards the config
+          // it read for its dead-man switch — asserted on the wire below)
+          personalization: {
+            enabled: true,
+            identity: 'QUICKIDENTITYMARKER clinician',
+            instructions: 'QUICKINSTRUCTIONSMARKER mechanisms first'
+          }
         }
       })
     )
@@ -151,6 +160,26 @@ try {
     PRELUDE
   )
   ok(/Kort svar til slutt/.test(answered.body), 'the answer arrives in the bubble')
+  // The bubble is a second AI surface with its own request building (no panel
+  // send(), no document for «Forklar») — the personalization seeded above must
+  // reach THIS request too, once, under the answer-language rule. Read back
+  // from what the fake endpoint received: the request the bubble just made is
+  // the last (and so far only) answer request.
+  const quickSystem = fake.lastSystem()
+  ok(
+    quickSystem.split('QUICKIDENTITYMARKER').length === 2 &&
+      quickSystem.split('QUICKINSTRUCTIONSMARKER').length === 2,
+    'the bubble’s request carries the reader’s personalization, once each'
+  )
+  const langRuleAt = quickSystem.search(/ANSWER LANGUAGE|SVARSPRÅK/)
+  ok(
+    langRuleAt > 0 && quickSystem.indexOf('QUICKINSTRUCTIONSMARKER') < langRuleAt,
+    'ahead of the answer-language rule (either UI language’s heading), as on the panel path'
+  )
+  ok(
+    fake.lastBody().split('QUICKIDENTITYMARKER').length === 2,
+    'and nowhere else in the bubble’s request'
+  )
   ok(!answered.note && !answered.thinking, 'counter and note disappear once the answer is there')
   ok(!answered.leaked, 'and the reasoning never appeared, start to finish')
 
