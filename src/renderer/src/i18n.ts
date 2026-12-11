@@ -1022,7 +1022,7 @@ const nb = {
   'ai.personalizationTitle': 'Personlig tilpasning',
   'ai.personalizationEnable': 'Bruk egne instruksjoner',
   'ai.personalizationHint':
-    'Teksten under sendes med som stående føringer i systeminstruksjonen – den gjelder for chat, forklaringer, forenklinger og øvrige svar. Den overstyrer ikke oppgaven, kildehenvisningene eller språket svaret gis på; de reglene vinner alltid. Slått av beholdes teksten, men sendes ikke.',
+    'Teksten under sendes med som brukerføringer i din egen melding – den gjelder for chat, forklaringer, forenklinger og øvrige svar. Appens oppgave-, kilde- og svarspråkregler ligger på systemnivå og har forrang; denne teksten ligger under dem og er ikke ment å erstatte dem. Slått av beholdes teksten, men sendes ikke.',
   'ai.personalizationIdentity': 'KI-identitet',
   'ai.personalizationIdentityPlaceholder':
     'Du er en akademisk assistent med spesialisering i medisinsk undervisning.',
@@ -2370,7 +2370,7 @@ const en: Dict = {
   'ai.personalizationTitle': 'Personalization',
   'ai.personalizationEnable': 'Enable custom instructions',
   'ai.personalizationHint':
-    'The text below is sent with every request as standing guidance in the system instructions — it applies to chat, explanations, simplifications and the other answers. It does not override the task, the source citations or the language of the answer; those rules always win. Switched off, the text is kept but not sent.',
+    'The text below is sent with every request as user-level guidance in your own message - it applies to chat, explanations, simplifications and the other answers. The app\'s task, citation and answer-language rules stay at system level and take precedence; this guidance sits below them and is not meant to replace them. Switched off, the text is kept but not sent.',
   'ai.personalizationIdentity': 'AI identity',
   'ai.personalizationIdentityPlaceholder':
     'You are an academic assistant specializing in medical education.',
@@ -2785,7 +2785,10 @@ const en: Dict = {
 const DICTIONARIES: Record<Lang, Dict> = { nb, en, zh, tr }
 
 export function resolveLanguage(pref: LanguagePreference): Lang {
-  if (pref !== 'auto') return pref
+  // A stored preference is untrusted like any other stored value: a newer
+  // build's code or a hand-edited state file must not index DICTIONARIES with
+  // a language we have no dictionary for. Anything unknown follows the system.
+  if (pref === 'nb' || pref === 'en' || pref === 'zh' || pref === 'tr') return pref
   const sys = (navigator.language || 'en').toLowerCase()
   if (sys.startsWith('nb') || sys.startsWith('nn') || sys.startsWith('no')) return 'nb'
   // Every Chinese locale gets the Simplified dictionary — it is the only one
@@ -2800,8 +2803,11 @@ let currentPreference: LanguagePreference = 'auto'
 const listeners = new Set<() => void>()
 
 export function setLanguage(pref: LanguagePreference): void {
-  currentPreference = pref
-  const next = resolveLanguage(pref)
+  currentPreference =
+    pref === 'auto' || pref === 'nb' || pref === 'en' || pref === 'zh' || pref === 'tr'
+      ? pref
+      : 'auto'
+  const next = resolveLanguage(currentPreference)
   const changedLang = next !== current
   current = next
   // Keep the document's language in step (screen readers, hyphenation):

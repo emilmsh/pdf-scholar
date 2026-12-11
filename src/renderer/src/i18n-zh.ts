@@ -904,7 +904,7 @@ export const zh: Dict = {
   'ai.personalizationTitle': '个性化',
   'ai.personalizationEnable': '启用自定义指令',
   'ai.personalizationHint':
-    '以下文本会随每个请求作为系统指令中的常设指引一同发送——适用于聊天、解释、简化及其他回答。它不会覆盖任务、来源引用或回答语言；这些规则始终优先。关闭后，文本会保留但不再发送。',
+    '以下文本会作为用户层指引随您自己的消息一同发送——适用于聊天、解释、简化及其他回答。应用的任务、来源引用和回答语言规则位于系统层并优先；此文本位于其下，不用于取代它们。关闭后，文本会保留但不再发送。',
   'ai.personalizationIdentity': 'AI 身份',
   'ai.personalizationIdentityPlaceholder': '您是一位专注于医学教育的学术助手。',
   'ai.personalizationInstructions': '回答指令',

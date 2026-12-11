@@ -111,7 +111,7 @@ await build({
   stdin: {
     contents: [
       `export * from './src/renderer/src/ai'`,
-      `export { setLanguage, getLanguage, setSystemLanguages, getSystemLanguages } from './src/renderer/src/i18n'`
+      `export { setLanguage, getLanguage, getLanguagePreference, resolveLanguage, setSystemLanguages, getSystemLanguages } from './src/renderer/src/i18n'`
     ].join('\n'),
     resolveDir: ROOT,
     loader: 'ts'
@@ -216,6 +216,15 @@ eq(A.getLanguage(), 'tr', 'a Turkish system gets the Turkish interface')
   for (const c of p.chips) ok(/in Turkish/.test(c), 'tr chip prompt asks for Turkish')
   ok(/otherwise write it in Turkish/.test(p.summary), 'tr summary: Turkish unless the reader wrote otherwise')
 }
+
+// A stored preference is untrusted: a code this build has no dictionary for
+// (a newer version's, or a hand-edited state file) follows the system instead
+// of reaching DICTIONARIES and throwing on the first t() call.
+A.setLanguage('de')
+eq(A.getLanguagePreference(), 'auto', 'an unknown stored preference is kept as auto, never as a broken code')
+eq(A.resolveLanguage('de'), 'tr', 'an unknown preference follows the system (still tr-TR here)')
+eq(A.getLanguage(), 'tr', 'and the interface stays usable instead of crashing')
+A.setLanguage('auto')
 
 // The renderer's own guard: an empty list never replaces a good one
 A.setSystemLanguages(['es-ES'])
