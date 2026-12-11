@@ -38,13 +38,19 @@ const ENGLISH_WORDS = /\b(?:the|of|and|that|with|this|from|which|are|have|been|t
  *  count is enough for choosing a voice, but Turkish needs a floor: its
  *  two-point diacritics (ç ş ğ ı) and the words above decide, and a sample
  *  must clear them clearly before it outranks Norwegian or English. */
-export function detectDocLanguage(texts: readonly Pick<PageText, 'text'>[]): ReadLanguage {
-  const sample = texts
+const sampleText = (texts: readonly Pick<PageText, 'text'>[]): string =>
+  texts
     .slice(0, 3)
     .map((p) => p.text)
     .join(' ')
-    .toLowerCase()
-    .slice(0, 4000)
+
+export function detectDocLanguage(texts: readonly Pick<PageText, 'text'>[]): ReadLanguage {
+  // Turkish casing: plain toLowerCase() turns İ into i + U+0307, so
+  // «BİR»/«GİBİ» never match the words below; drop the combining dot after
+  // the fold. The detector does not know the language yet, so it cannot use
+  // toLocaleLowerCase('tr') — this is the one Turkish-specific rule that does
+  // not mis-fold the other languages we compare against.
+  const sample = sampleText(texts).toLowerCase().replace(/\u0307/g, '').slice(0, 4000)
   const nbHits =
     (sample.match(NORWEGIAN_WORDS) ?? []).length +
     (sample.match(/[æøå]/g) ?? []).length * 2

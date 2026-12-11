@@ -26,6 +26,13 @@ import { getLanguage } from '../i18n'
 import { buildPageTexts, resolveMatchRects } from '../search'
 import type { PageText } from '../search'
 import { detectDocLanguage, voicePrefixes } from '../read-language'
+import {
+  beginReadRun,
+  invalidateReadRun,
+  readRunIsCurrent,
+  sameReadSession,
+  type ReadRunGate
+} from '../read-session'
 import type { RowLayout } from '../rotation'
 // Type-only, so no runtime cycle back into the component. Importing the alias
 // rather than restating `'a' | 'b'` keeps the two from drifting apart.
@@ -99,10 +106,10 @@ export function useReadAloud({
   /** Bumped by every start, stop and unmount. `startReadAloud` awaits text
    *  extraction; anything that happens in that gap (stop, tab switch, a new
    *  read, unmount) invalidates the token, so the late continuation cannot
-   *  create a session or start speaking for a reader who already moved on. */
-  const readStartTokenRef = useRef(0)
-  const activeRef = useRef(active)
-  activeRef.current = active
+   *  create a session or start speaking for a reader who already moved on.
+   *  The gate is a pure module so the race invariants have a test. */
+  const readRunRef = useRef<ReadRunGate>({ token: 0, active })
+  readRunRef.current.active = active
 
   useEffect(() => {
     const synth = window.speechSynthesis
@@ -151,7 +158,7 @@ export function useReadAloud({
    *  highlight into the session that replaced it. */
   const highlightSentence = useCallback(
     async (session: { stopped: boolean }, s: ReadSentence) => {
-      if (readSessionRef.current !== session || session.stopped) return
+      if (!sameReadSession(readSessionRef.current, session) || session.stopped) return
       const el = containerRef.current
       const lay = layoutRef.current
       const texts = pageTextsRef.current
@@ -162,7 +169,7 @@ export function useReadAloud({
         updateRange()
       }
       const pageEl = await waitForTextLayer('a', s.pageNumber)
-      if (!pageEl || readSessionRef.current !== session || session.stopped) return
+      if (!pageEl || !sameReadSession(readSessionRef.current, session) || session.stopped) return
       const rects = resolveMatchRects(
         pageEl,
         texts[s.pageNumber - 1],
@@ -201,14 +208,18 @@ export function useReadAloud({
       const voice = synth.getVoices().find((v) => v.voiceURI === readPrefsRef.current.voiceURI)
       if (voice) utterance.voice = voice
       utterance.onstart = () => {
-        if (readSessionRef.current === session && !session.stopped && session.index === index)
+        if (
+          sameReadSession(readSessionRef.current, session) &&
+          !session.stopped &&
+          session.index === index
+        )
           void highlightSentence(session, s)
       }
       utterance.onend = () => {
-        if (readSessionRef.current === session && !session.stopped) speakFrom(index + 1)
+        if (sameReadSession(readSessionRef.current, session) && !session.stopped) speakFrom(index + 1)
       }
       utterance.onerror = (event) => {
-        if (readSessionRef.current !== session || session.stopped) return
+        if (!sameReadSession(readSessionRef.current, session) || session.stopped) return
         // A stop/next action reports itself as interrupted or canceled; those
         // are not engine failures. Anything else (a voice that vanished, a
         // synthesis error) would otherwise race through the rest of the
@@ -251,7 +262,7 @@ export function useReadAloud({
 
   const stopReadAloud = useCallback(() => {
     // Invalidate any start still waiting for text, then stop the live session.
-    readStartTokenRef.current++
+    invalidateReadRun(readRunRef.current)
     const session = readSessionRef.current
     if (session) session.stopped = true
     readSessionRef.current = null
@@ -262,7 +273,7 @@ export function useReadAloud({
 
   const startReadAloud = useCallback(async () => {
     if (!pdf || !window.speechSynthesis) return
-    const token = ++readStartTokenRef.current
+    const token = beginReadRun(readRunRef.current)
     // A restart while a session is still speaking: mark the old one dead
     // BEFORE cancel(), so the cancellation's own onend cannot advance it
     // during the extraction below.
@@ -280,7 +291,7 @@ export function useReadAloud({
     }
     // Stop, a tab switch, a second start or unmount while extraction ran:
     // that reader is gone, so this continuation must not start a session.
-    if (token !== readStartTokenRef.current || !activeRef.current) return
+    if (!readRunIsCurrent(readRunRef.current, token)) return
     const sentences = buildSentences(texts, currentPage)
     if (sentences.length === 0) {
       // Nothing readable from this page (a scan before OCR has run, say):
@@ -321,7 +332,7 @@ export function useReadAloud({
   // start still waiting for text, which has no session to stop yet.
   useEffect(() => {
     if (active) return
-    readStartTokenRef.current++
+    invalidateReadRun(readRunRef.current)
     if (readSessionRef.current) stopReadAloud()
   }, [active, stopReadAloud])
   // Unmount: cancel speech AND mark the session dead, so a queued onend cannot
@@ -329,7 +340,7 @@ export function useReadAloud({
   // invalidated the same way.
   useEffect(
     () => () => {
-      readStartTokenRef.current++
+      invalidateReadRun(readRunRef.current)
       const session = readSessionRef.current
       if (session) session.stopped = true
       readSessionRef.current = null

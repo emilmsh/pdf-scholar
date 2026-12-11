@@ -1,19 +1,30 @@
-// The read-aloud language guess (src/renderer/src/read-language.ts): which
-// voice should read a document. Turkish shares «de»/«da» with Norwegian and
-// «her» with English, so the first version labelled Spanish, Dutch and
-// diacritic-less Norwegian papers Turkish whenever a Turkish voice existed.
-// This pins the stopword sets, the decision floor and the voice prefixes.
+// The read-aloud language guess (src/renderer/src/read-language.ts) and the
+// session gate (src/renderer/src/read-session.ts): which voice should read a
+// document, and which start/stop/tab-switch/unmount wins the race against the
+// awaited text extraction. Turkish shares «de»/«da» with Norwegian and «her»
+// with English, so the first detector labelled Spanish, Dutch and
+// diacritic-less Norwegian papers Turkish whenever a Turkish voice existed;
+// plain toLowerCase() also turns İ into i + U+0307, so «BİR»/«GİBİ» never
+// matched. Both are pinned here, along with the session-token invariants.
 // Run: node scripts/test-read-aloud.mjs
 import { build } from 'esbuild'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 
-const dir = mkdtempSync(join(tmpdir(), 'read-language-'))
-const out = join(dir, 'read-language.mjs')
+const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
+const dir = mkdtempSync(join(tmpdir(), 'read-aloud-'))
+const out = join(dir, 'read-aloud.mjs')
 await build({
-  entryPoints: [fileURLToPath(new URL('../src/renderer/src/read-language.ts', import.meta.url))],
+  stdin: {
+    contents: [
+      `export * from './src/renderer/src/read-language'`,
+      `export * from './src/renderer/src/read-session'`
+    ].join('\n'),
+    resolveDir: ROOT,
+    loader: 'ts'
+  },
   outfile: out,
   format: 'esm',
   platform: 'node',
@@ -27,6 +38,12 @@ const eq = (got, want, msg) => {
   if (got !== want) {
     failures++
     console.error(`  ✗ ${msg}\n      got  ${JSON.stringify(got)}\n      want ${JSON.stringify(want)}`)
+  }
+}
+const ok = (cond, msg) => {
+  if (!cond) {
+    failures++
+    console.error(`  ✗ ${msg}`)
   }
 }
 const texts = (s) => [{ text: s }]
@@ -60,6 +77,16 @@ eq(
   ),
   'tr',
   'upper-case Turkish is Turkish (the sample is lower-cased first)'
+)
+// The I/İ trap: toLowerCase() maps İ to i + U+0307, so these words never
+// match «bir»/«gibi» unless the combining dot is removed. With only those
+// signals (no ç/ş/ğ/ı), the old fold scored 4 and fell back to English.
+eq(
+  R.detectDocLanguage(
+    texts('BİR SONRA GİBİ KADAR OLARAK NEDEN.')
+  ),
+  'tr',
+  'BİR/GİBİ with İ still reads as Turkish after the I/İ fold'
 )
 
 // --- the shared stopwords no longer mislabel other languages ----------------
@@ -127,6 +154,55 @@ eq(R.voicePrefixes('nb').join(','), 'nb,no', 'Bokmål accepts nb and no voices')
 eq(R.voicePrefixes('tr').join(','), 'tr', 'Turkish asks for a tr voice')
 eq(R.voicePrefixes('en').join(','), 'en', 'English asks for an en voice')
 eq(R.voicePrefixes('zh').join(','), 'en', 'Chinese keeps the safe English fallback (no zh rule here)')
+
+// --- start/stop/unmount race gate -------------------------------------------
+// startReadAloud awaits buildPageTexts (OCR can take minutes). Every event in
+// that gap must make the late continuation a no-op:
+//   stop            -> begin, then invalidate
+//   tab switch      -> begin, active=false, invalidate
+//   second start    -> begin twice; only the last token is current
+//   unmount         -> begin, then invalidate
+//   stale callback  -> a session object is not the one the ref holds
+const gate = () => ({ token: 0, active: true })
+{
+  const g = gate()
+  const started = R.beginReadRun(g)
+  ok(R.readRunIsCurrent(g, started), 'a start is current until something invalidates it')
+  R.invalidateReadRun(g) // stopReadAloud
+  ok(!R.readRunIsCurrent(g, started), 'stop during extraction invalidates the start')
+}
+{
+  const g = gate()
+  const started = R.beginReadRun(g)
+  g.active = false // tab switched away
+  R.invalidateReadRun(g)
+  ok(!R.readRunIsCurrent(g, started), 'a tab switch during extraction invalidates the start')
+}
+{
+  const g = gate()
+  const first = R.beginReadRun(g)
+  const second = R.beginReadRun(g)
+  ok(!R.readRunIsCurrent(g, first), 'a second start invalidates the first extraction')
+  ok(R.readRunIsCurrent(g, second), 'the latest start stays current')
+}
+{
+  const g = gate()
+  const started = R.beginReadRun(g)
+  R.invalidateReadRun(g) // unmount cleanup
+  ok(!R.readRunIsCurrent(g, started), 'unmount during extraction invalidates the start')
+}
+{
+  const g = gate()
+  const started = R.beginReadRun(g)
+  g.active = false
+  ok(!R.readRunIsCurrent(g, started), 'a background tab never starts speaking, even before invalidate')
+}
+{
+  const session = { stopped: false }
+  ok(R.sameReadSession(session, session), 'a live session matches itself')
+  ok(!R.sameReadSession(session, { stopped: false }), 'a replacement session is a different object')
+  ok(!R.sameReadSession(null, session), 'a cleared session matches nothing')
+}
 
 if (failures) {
   console.error(`\nread-aloud: ${failures} failure(s)`)
