@@ -16,6 +16,7 @@ import { isMac } from '../platform'
 import { withShortcut } from '../keymap'
 import { IconChevronDown, IconPin } from './icons'
 import { useTabHoverCard } from './TabHoverCard'
+import { scrollIntoRow, useSideScroll } from '../side-scroll'
 
 export interface TabInfo {
   id: string
@@ -345,47 +346,7 @@ export default function TabBar({
   // same icon, so the name is all there is to read). No scrollbar in a strip
   // this tight: the edge that has more beyond it fades instead.
   const stripRef = useRef<HTMLDivElement>(null)
-  const [fade, setFade] = useState({ start: false, end: false })
-  const updateFade = (): void => {
-    const el = stripRef.current
-    if (!el) return
-    const start = el.scrollLeft > 1
-    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-    setFade((f) => (f.start === start && f.end === end ? f : { start, end }))
-  }
-  useLayoutEffect(updateFade)
-  useEffect(() => {
-    const el = stripRef.current
-    if (!el) return undefined
-    const observer = new ResizeObserver(updateFade)
-    observer.observe(el)
-    el.addEventListener('scroll', updateFade, { passive: true })
-    // A mouse wheel turns vertically; over the strip that means sideways. A
-    // gesture that is ALREADY sideways — a touchpad's two-finger pan, a tilt
-    // wheel, Shift+wheel — is left to the browser, which scrolls the strip
-    // natively (and a finger on a touch screen pans it the same way). Wheel
-    // notches glide to an accumulated target so a fast spin loses nothing;
-    // a touchpad's small vertical steps move the strip directly.
-    const wheel = { at: 0, target: 0 }
-    const onWheel = (e: WheelEvent): void => {
-      const room = el.scrollWidth - el.clientWidth
-      if (room <= 0 || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return
-      e.preventDefault()
-      const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * el.clientWidth : e.deltaY
-      const now = performance.now()
-      const base = now - wheel.at < 300 ? wheel.target : el.scrollLeft
-      wheel.target = Math.max(0, Math.min(room, base + px))
-      wheel.at = now
-      if (Math.abs(px) >= 40) el.scrollTo({ left: wheel.target, behavior: 'smooth' })
-      else el.scrollLeft = wheel.target
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => {
-      observer.disconnect()
-      el.removeEventListener('scroll', updateFade)
-      el.removeEventListener('wheel', onWheel)
-    }
-  }, [])
+  const fade = useSideScroll(stripRef)
   // The current tab is always in view, clear of the fades — clicked half-
   // hidden at an edge, reached by Ctrl+Tab, Ctrl+1–9 or the list
   const scrolledOnce = useRef(false)
@@ -395,10 +356,7 @@ export default function TabBar({
     if (!strip || !el) return
     const behavior: ScrollBehavior = scrolledOnce.current ? 'smooth' : 'auto'
     scrolledOnce.current = true
-    const left = el.offsetLeft - FADE_PX
-    const right = el.offsetLeft + el.offsetWidth + FADE_PX
-    if (left < strip.scrollLeft) strip.scrollTo({ left, behavior })
-    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollTo({ left: right - strip.clientWidth, behavior })
+    scrollIntoRow(strip, el, FADE_PX, behavior)
   }, [activeId, tabs.length])
 
   // The strip lives inside the frameless window's titlebar: the row is a

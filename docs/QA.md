@@ -330,8 +330,9 @@ siden av dem).
 
 **Dekket av maskin:** `test:library-folders` (reglene, CI) og
 `test:folders-desktop` (den ekte appen, ekte peker og taster). Håndsjekk:
-utvidelsen og berøring, at dra-og-slipp kjennes naturlig, og hvordan raden ser
-ut med MANGE mapper.
+utvidelsen og berøring (sveip raden sideveis med en finger og en styreplate),
+og at dra-og-slipp kjennes naturlig – også til en brikke som må rulles fram.
+Mange mapper er én rad som ruller sideveis (dekket av maskin).
 
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 

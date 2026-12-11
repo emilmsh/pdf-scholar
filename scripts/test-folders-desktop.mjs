@@ -254,11 +254,63 @@ async function run() {
     // ---------- 7. Many folders, the lowest row, and the grid ----------
     console.log('\n7. a long menu from the lowest row, and the grid')
     for (let i = 1; i <= 8; i++) {
-      await evaluate(send, `return window.api.libraryFolderOp({ kind: 'create', id: 'extra${i}', name: 'Emne ${i}' })`)
+      await evaluate(send, `return window.api.libraryFolderOp({ kind: 'create', id: 'extra${i}', name: 'Emne ${i} med et langt navn' })`)
     }
     await evaluate(send, `localStorage.removeItem('pdfx-library-folder'); location.reload()`)
     await waitFor(rows, (r) => r.length === 20, 'the list after a reload')
     check('folders made elsewhere show after the library is drawn again', (await chips()).length === 13, String((await chips()).length))
+    // ONE row that scrolls sideways, never a second line (Emil, 2026-12-11)
+    const rowGeo = () =>
+      evaluate(
+        send,
+        `const row = document.querySelector('.folder-row');
+         const tops = new Set([...row.querySelectorAll('.folder-chip')].map((c) => Math.round(c.getBoundingClientRect().top)));
+         const nw = document.querySelector('.folder-chip-new').getBoundingClientRect();
+         const hit = document.elementFromPoint(nw.left + nw.width / 2, nw.top + nw.height / 2);
+         return { lines: tops.size, overflow: row.scrollWidth > row.clientWidth + 1, left: row.scrollLeft,
+                  room: row.scrollWidth - row.clientWidth, fade: row.className,
+                  newReached: !!hit?.closest('.folder-chip-new'), newRight: nw.right, newOneLine: nw.height < 34, width: innerWidth }`
+      )
+    const g0 = await rowGeo()
+    check('thirteen folders stay on one line', g0.lines === 1, JSON.stringify(g0))
+    check('…which overflows and fades at its end only', g0.overflow && /fade-end/.test(g0.fade) && !/fade-start/.test(g0.fade), g0.fade)
+    check('«Ny mappe» stays in reach at the row\'s end, on one line', g0.newReached && g0.newOneLine && g0.newRight <= g0.width, JSON.stringify(g0))
+    const rowMid = await evaluate(send, `const r = document.querySelector('.folder-row').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`)
+    for (let i = 0; i < 6; i++) {
+      await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: rowMid.x, y: rowMid.y, deltaX: 0, deltaY: 120 })
+      await sleep(60)
+    }
+    const g1 = await waitFor(rowGeo, (g) => g.left > 0, 'the wheel to scroll the row')
+    check('a mouse wheel over the row scrolls it sideways', g1.left > 0, JSON.stringify(g1))
+    check('…and both edges fade, or the start alone at the end', /fade-start/.test(g1.fade), g1.fade)
+    // The chip half under the end fade, chosen by a real press on its
+    // visible part: it is scrolled clear of the fade with its options button
+    const last = await evaluate(
+      send,
+      `const row = document.querySelector('.folder-row').getBoundingClientRect();
+       const edge = row.right - 28;
+       const c = [...document.querySelectorAll('.folder-row .folder-chip')].find((x) => x.getBoundingClientRect().right > edge);
+       const r = c.getBoundingClientRect(); return { x: Math.min(r.left + 12, row.right - 6), y: r.top + r.height / 2 }`
+    )
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: last.x, y: last.y })
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: last.x, y: last.y, button: 'left', clickCount: 1 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: last.x, y: last.y, button: 'left', clickCount: 1 })
+    await sleep(400)
+    const g2 = await evaluate(
+      send,
+      `const row = document.querySelector('.folder-row').getBoundingClientRect();
+       const w = document.querySelector('.folder-row .folder-chip-wrap.is-active');
+       if (!w) return null;
+       const r = w.getBoundingClientRect();
+       const more = w.querySelector('.folder-chip-more').getBoundingClientRect();
+       const hit = document.elementFromPoint(more.left + more.width / 2, more.top + more.height / 2);
+       return { inside: r.left >= row.left + 20 && r.right <= row.right - 20, moreReached: !!hit?.closest('.folder-chip-more') }`
+    )
+    check('the chosen last folder is in view, clear of the fades', g2?.inside, JSON.stringify(g2))
+    check('…with its options button reachable', g2?.moreReached, JSON.stringify(g2))
+    await shot('library-folders-row.png')
+    await evaluate(send, `localStorage.removeItem('pdfx-library-folder'); location.reload()`)
+    await waitFor(rows, (r) => r.length === 20, 'the list after a reload')
     // The lowest row whose folder button is wholly inside the box
     const lowest = await evaluate(
       send,
