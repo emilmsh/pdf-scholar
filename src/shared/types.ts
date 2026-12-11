@@ -764,9 +764,10 @@ export interface AiConfig {
   thinking: ThinkingLevel
   /** The dead-man switch: 'on' | 'confirm' | 'off' (default 'on') */
   access: AiAccessMode
-  /** Standing user preferences appended to the system prompt (see
-   *  AiPersonalization). Absent in configs saved before the feature existed;
-   *  every load path fills it from the default (off, both texts empty). */
+  /** Standing user preferences appended to the reader's own user turn, below
+   *  the app's system-level rules (see AiPersonalization). Absent in configs
+   *  saved before the feature existed; every load path fills it from the
+   *  default (off, both texts empty). */
   personalization: AiPersonalization
 }
 
@@ -934,11 +935,10 @@ export interface AiChatRequest {
   languageRule?: string
   /** The reader's standing personalization (AiConfig.personalization), sent
    *  structured so the clause is rendered once, by shared/ai-personalization,
-   *  in shared/ai-chat. Appended right after `system` — before the web-search
-   *  hint, the quote contract and the languageRule, which stays last — and its
-   *  own heading says those instructions win. Internal requests
-   *  (purpose 'search') never carry it. Absent = the system prompt is exactly
-   *  what it was before the feature. */
+   *  in shared/ai-chat. Appended to the latest USER turn — below `system`, the
+   *  web-search hint, the quote contract and the languageRule, which stay at
+   *  system/developer authority. Internal requests (purpose 'search') never
+   *  carry it. Absent = the request is byte-identical to before the feature. */
   personalization?: AiPersonalization | undefined
   /** What the request is for, when it is not the chat panel. No provider ever
    *  sees this — it exists so the screenshot fixture layer (src/main/ai.ts)

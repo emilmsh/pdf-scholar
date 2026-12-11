@@ -11,10 +11,10 @@
 // the composer for the off notice, and 'confirm' must stage a send behind
 // the strip that names the receiving model. Last, the reader's personalization
 // (identity + response instructions) end to end against a recording endpoint:
-// saved through the settings form it reaches the panel's system prompt once,
-// under the citation/language rules; switched off it is kept but unsent,
-// re-enabled it rides again, reset empties it — and what was saved is what
-// the state file holds across a restart.
+// saved through the settings form it reaches the panel's latest user turn,
+// below the citation/language rules in the system prompt; switched off it is
+// kept but unsent, re-enabled it rides again, reset empties it — and what was
+// saved is what the state file holds across a restart.
 //
 // Last, the ACCOUNT QUOTA loop, which only exists as UI: a local server
 // refuses the first request the way OpenAI refuses one bigger than the whole
@@ -117,6 +117,23 @@ async function startRecordingServer() {
         const body = JSON.parse(bodies[n] ?? '{}')
         const first = (body.messages ?? [])[0]
         return typeof first?.content === 'string' ? first.content : ''
+      } catch {
+        return ''
+      }
+    },
+    /** The latest user turn's text of the n-th recorded chat request */
+    userAt: (n) => {
+      try {
+        const body = JSON.parse(bodies[n] ?? '{}')
+        const last = [...(body.messages ?? [])].reverse().find((m) => m.role === 'user')
+        const content = last?.content
+        if (typeof content === 'string') return content
+        if (Array.isArray(content))
+          return content
+            .filter((part) => typeof part?.text === 'string')
+            .map((part) => part.text)
+            .join('')
+        return ''
       } catch {
         return ''
       }
@@ -434,8 +451,9 @@ try {
   ok(effortMenu.limited, 'a model with the four displays High and hides both extra options')
   ok(effortMenu.restored === 'max', 'switching back to Astra restores Maximum')
 
-  // Back to the compat state the rest of the run expects — and the throwaway
-  // key out of the profile
+  // Back to the compat state the rest of the run expects. The blank key below
+  // is a documented "no change", not a deletion; the whole profile is a
+  // throwaway, so the typed key needs no cleanup.
   await evaluate(send, `
     await window.api.aiSetConfig({ provider: 'compat', keys: { openai: '' } })
     await sleep(200)
@@ -649,7 +667,8 @@ try {
   // state like the keys: Save sends, Cancel discards — and switching the
   // feature off must keep the texts while sending none of them). A recording
   // endpoint reads back what the panel really sent, so the clause's
-  // presence, singularity and position under the citation/language rules are
+  // presence, singularity and user-role placement below the citation/language
+  // rules are
   // proven on the wire, not assumed from the form.
   const recording = await startRecordingServer()
   const ID_TEXT = 'PERSIDENTITYMARKER academic clinician'
@@ -681,6 +700,7 @@ try {
     `, PRELUDE)
   }
   const lastSystem = () => recording.systemAt(recording.count() - 1)
+  const lastUser = () => recording.userAt(recording.count() - 1)
   const lastBody = () => recording.bodyAt(recording.count() - 1)
   try {
     // Point compat at the recording server and fill the personalization in
@@ -719,19 +739,21 @@ try {
 
     await sendQuestion('Personalization question one')
     const sys1 = lastSystem()
+    const user1 = lastUser()
     ok(
-      sys1.split('PERSIDENTITYMARKER').length === 2 && sys1.split('PERSINSTRUCTIONSMARKER').length === 2,
-      'both texts reach the panel request’s system prompt, once each'
-    )
-    ok(lastBody().split('PERSIDENTITYMARKER').length === 2, 'and nowhere else in the request (no copy in messages or document)')
-    const langAt1 = sys1.indexOf('ANSWER LANGUAGE')
-    ok(
-      sys1.indexOf('PERSIDENTITYMARKER') < langAt1 && sys1.indexOf('PERSINSTRUCTIONSMARKER') < langAt1,
-      'ahead of the answer-language rule, which still closes the prompt'
+      !sys1.includes('PERSIDENTITYMARKER') && !sys1.includes('PERSINSTRUCTIONSMARKER'),
+      'neither text is promoted into the system prompt'
     )
     ok(
-      sys1.indexOf('PERSINSTRUCTIONSMARKER') < sys1.indexOf('CITATION RULES'),
-      'and ahead of the citation rules, so neither outranks them'
+      user1.split('PERSIDENTITYMARKER').length === 2 &&
+        user1.split('PERSINSTRUCTIONSMARKER').length === 2,
+      'both texts reach the panel request’s latest user turn, once each'
+    )
+    ok(lastBody().split('PERSIDENTITYMARKER').length === 2, 'and nowhere else in the request (no copy in system or document)')
+    ok(user1.startsWith('Personalization question one'), 'appended after the reader’s own question')
+    ok(
+      /ANSWER LANGUAGE/.test(sys1) && /CITATION RULES/.test(sys1),
+      'the app’s answer-language and citation rules stay in the system prompt'
     )
 
     // A provider switch must not lose the texts (they live in the config, not
@@ -795,8 +817,8 @@ try {
     await closeSettingsBySave()
     await sendQuestion('Personalization question three')
     ok(
-      lastSystem().split('PERSIDENTITYMARKER').length === 2,
-      're-enabled, the identity is in the system prompt again'
+      lastUser().split('PERSIDENTITYMARKER').length === 2,
+      're-enabled, the identity is in the user turn again'
     )
 
     // Reset to default: draft emptied and switched off, saved as such
@@ -824,6 +846,27 @@ try {
     `, PRELUDE)
     await sendQuestion('Personalization question four')
     ok(!lastBody().includes('PERSIDENTITYMARKER'), 'and the next request is back to the unpersonalized prompt')
+
+    // Main is the source of truth for the stored personalization, exactly as
+    // it already is for the access switch: a stale renderer (another window,
+    // a panel opened before the settings changed) cannot send texts the
+    // settings no longer hold.
+    const staleAnswered = await evaluate(send, `
+      const r = await window.api.aiChat({
+        requestId: Date.now(),
+        system: 'STALE OVERRIDE TEST',
+        messages: [{ role: 'user', text: 'stale personalization' }],
+        document: null,
+        webSearch: 'off',
+        personalization: { enabled: true, identity: 'STALEMARKER', instructions: 'STALEINSTRUCTIONS' }
+      })
+      return r.ok === true
+    `, PRELUDE)
+    ok(staleAnswered, 'a direct request with a stale personalization is answered')
+    ok(
+      !lastBody().includes('STALEMARKER') && !lastBody().includes('STALEINSTRUCTIONS'),
+      'main ignores renderer-supplied personalization and uses the stored (off) setting'
+    )
   } finally {
     await recording.close()
   }

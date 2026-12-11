@@ -371,7 +371,7 @@ export function createExtensionAi(): Pick<
         access: patch.access ?? current.access,
         personalization: mergeAiPersonalization(current.personalization, patch.personalization)
       }
-      store.set(K_AI_CONFIG, next)
+      await store.set(K_AI_CONFIG, next)
       if (patch.keys) {
         // Empty/blank means "no change" — mirrors the Electron app so a blank
         // field never wipes a stored key by accident.
@@ -389,7 +389,7 @@ export function createExtensionAi(): Pick<
             delete keys[p]
           }
         }
-        store.set(K_AI_KEYS, keys)
+        await store.set(K_AI_KEYS, keys)
       }
       return toView(next, keys, catalog)
     },
@@ -428,6 +428,10 @@ export function createExtensionAi(): Pick<
       // Dead-man switch, checked before any key is unsealed or provider named —
       // same contract as the desktop's ai:chat handler.
       if (config.access === 'off') return AI_ERRORS.disabled
+      // The config just read is the source of truth, not the request's snapshot:
+      // two viewer tabs share chrome.storage, so one may have switched
+      // personalization off or edited the texts after the other's panel opened.
+      request = { ...request, personalization: config.personalization }
       if (config.provider === 'chatgpt') {
         if (!(await mayStartHost())) return AI_ERRORS.chatgptHostDenied
         const controller = new AbortController()
@@ -491,7 +495,7 @@ export function createExtensionAi(): Pick<
       if (typeof account !== 'string') return account
       const [current, keys, catalog] = await Promise.all([loadConfig(), store.get<Keys>(K_AI_KEYS, {}), loadCatalog()])
       const next: AiConfig = { ...current, provider: 'chatgpt' }
-      store.set(K_AI_CONFIG, next)
+      await store.set(K_AI_CONFIG, next)
       return { ok: true, config: await toView(next, keys, catalog) }
     },
 

@@ -162,19 +162,32 @@ try {
   ok(/Kort svar til slutt/.test(answered.body), 'the answer arrives in the bubble')
   // The bubble is a second AI surface with its own request building (no panel
   // send(), no document for «Forklar») — the personalization seeded above must
-  // reach THIS request too, once, under the answer-language rule. Read back
-  // from what the fake endpoint received: the request the bubble just made is
-  // the last (and so far only) answer request.
-  const quickSystem = fake.lastSystem()
+  // reach THIS request too, once, in the lower-authority user turn while the
+  // answer-language rule stays in the system prompt. Read back from what the
+  // fake endpoint received: the request the bubble just made is the last (and
+  // so far only) answer request.
+  const quickBody = JSON.parse(fake.lastBody() || '{}')
+  const quickSystem = (quickBody.messages ?? [])[0]?.content ?? ''
+  const quickUser = [...(quickBody.messages ?? [])].reverse().find((m) => m.role === 'user')
+  const quickUserText =
+    typeof quickUser?.content === 'string'
+      ? quickUser.content
+      : (quickUser?.content ?? [])
+          .filter((part) => typeof part?.text === 'string')
+          .map((part) => part.text)
+          .join('')
   ok(
-    quickSystem.split('QUICKIDENTITYMARKER').length === 2 &&
-      quickSystem.split('QUICKINSTRUCTIONSMARKER').length === 2,
-    'the bubble’s request carries the reader’s personalization, once each'
+    quickUserText.split('QUICKIDENTITYMARKER').length === 2 &&
+      quickUserText.split('QUICKINSTRUCTIONSMARKER').length === 2,
+    'the bubble’s request carries the reader’s personalization, once each, in the user turn'
   )
-  const langRuleAt = quickSystem.search(/ANSWER LANGUAGE|SVARSPRÅK/)
   ok(
-    langRuleAt > 0 && quickSystem.indexOf('QUICKINSTRUCTIONSMARKER') < langRuleAt,
-    'ahead of the answer-language rule (either UI language’s heading), as on the panel path'
+    !quickSystem.includes('QUICKIDENTITYMARKER') && !quickSystem.includes('QUICKINSTRUCTIONSMARKER'),
+    'never promoted into the system prompt'
+  )
+  ok(
+    /ANSWER LANGUAGE|SVARSPRÅK/.test(quickSystem),
+    'while the answer-language rule stays at system authority'
   )
   ok(
     fake.lastBody().split('QUICKIDENTITYMARKER').length === 2,

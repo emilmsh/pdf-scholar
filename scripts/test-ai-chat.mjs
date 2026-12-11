@@ -1620,18 +1620,18 @@ section('answer-language rule: last in the system prompt on every path')
   }
 }
 
-// ---------- the reader's personalization rides under the app's own rules ----------
+// ---------- the reader's personalization rides in the USER turn ----------
 //
 // AiConfig.personalization (shared/ai-personalization.ts) is sent structured
-// on the request and rendered by the shared core: appended right after the
-// request's system text — before the web-search hint, the quote contract and
-// the languageRule above, which stays last — with a heading that says those
-// instructions win. Off, both texts blank, or an internal request
-// (purpose 'search': the semantic-search shape) leaves the system prompt
-// byte for byte what it was. The clause's own rendering (cap, both-fields /
-// one-field shapes) is test-ai-personalization.mjs's.
+// on the request and rendered by the shared core into the latest USER message
+// — never the system/instructions slot, which keeps the app's task, citation,
+// web-search and answer-language rules at their higher authority. The clause
+// appears once, after the reader's own words. Off, both texts blank, or an
+// internal request (purpose 'search': the semantic-search shape) leaves the
+// whole request byte for byte what it was. The clause's own rendering (cap,
+// both-fields / one-field shapes) is test-ai-personalization.mjs's.
 
-section('personalization: after the system text, before every companion, once — or not at all')
+section('personalization: appended to the latest user turn, once — never the system prompt')
 {
   const RULE = '\n\nANSWER LANGUAGE\n- Answer in the language the user writes in; default Spanish.'
   const BOTH = { enabled: true, identity: 'IDENTITY-TEXT', instructions: 'INSTRUCTIONS-TEXT' }
@@ -1675,33 +1675,51 @@ section('personalization: after the system text, before every companion, once �
       system: (b) => b?.messages?.[0]?.content
     }
   ]
+  /** The last user-role turn's text on any of the five shapes: Messages
+   *  content blocks, Responses `input`, Chat Completions `messages`. */
+  const lastUserText = (body) => {
+    const list = body?.messages ?? body?.input ?? []
+    const last = [...list].reverse().find((m) => m.role === 'user')
+    const content = last?.content
+    if (typeof content === 'string') return content
+    if (Array.isArray(content))
+      return content
+        .filter((part) => typeof part?.text === 'string')
+        .map((part) => part.text)
+        .join('')
+    return ''
+  }
+  const lastAsked = (req) => [...req.messages].reverse().find((m) => m.role === 'user')?.text ?? ''
+
   for (const p of paths) {
     const base = { ...baseParams(p.overrides).req, languageRule: RULE }
+    const asked = lastAsked(base)
 
     responder = p.respond
     await run({ ...p.overrides, req: base })
-    const plain = p.system(calls[0]?.body) ?? ''
+    const plainSystem = p.system(calls[0]?.body) ?? ''
+    const plainUser = lastUserText(calls[0]?.body)
+    ok(plainSystem.startsWith('SYSTEM PROMPT'), `${p.name}: system opens with the request's system text`)
+    ok(plainUser === asked, `${p.name}: without personalization the user turn is exactly the question`)
 
-    // Enabled: exactly one clause, between the system text and every
-    // companion the path sends, with the language rule still last
+    // Enabled: the clause rides ONLY in the latest user turn, after the
+    // reader's words; the system/instructions text is byte-identical.
     responder = p.respond
     await run({ ...p.overrides, req: { ...base, personalization: BOTH } })
     const sys = p.system(calls[0]?.body) ?? ''
-    ok(sys.startsWith('SYSTEM PROMPT'), `${p.name}: still opens with the request's system text`)
-    ok(sys.split('USER PREFERENCES').length === 2, `${p.name}: the personalization clause is there once`)
-    ok(sys.split('IDENTITY-TEXT').length === 2 && sys.split('INSTRUCTIONS-TEXT').length === 2, `${p.name}: both texts ride verbatim, once each`)
-    const at = sys.indexOf('USER PREFERENCES')
-    const contract = sys.indexOf('CITATION RULES')
-    const web = sys.indexOf('WEB SEARCH')
+    const user = lastUserText(calls[0]?.body)
+    ok(sys === plainSystem, `${p.name}: the system prompt is untouched by personalization`)
+    ok(user.startsWith(asked), `${p.name}: the reader's question still opens the user turn`)
+    ok(user.split('USER PREFERENCES').length === 2, `${p.name}: the clause is appended to the user turn once`)
+    ok(user.split('IDENTITY-TEXT').length === 2 && user.split('INSTRUCTIONS-TEXT').length === 2, `${p.name}: both texts ride verbatim, once each`)
+    ok(!sys.includes('USER PREFERENCES'), `${p.name}: never promoted into system/instructions`)
     const rule = sys.indexOf('ANSWER LANGUAGE')
-    ok(at > 'SYSTEM PROMPT'.length, `${p.name}: after the system text`)
-    ok((contract === -1 || at < contract) && (web === -1 || at < web), `${p.name}: before the quote contract and the web hint (whichever the path sends)`)
-    ok(at < rule && sys.endsWith(RULE), `${p.name}: before the language rule, which is still the very last thing`)
-    // Nowhere else in the request (document hand-off, messages)
+    ok(rule > 0 && sys.endsWith(RULE), `${p.name}: the answer-language rule still closes the system prompt`)
+    // Nowhere else in the request (document hand-off, images, prior turns)
     const body = JSON.stringify(calls[0]?.body ?? {})
     ok(body.split('USER PREFERENCES').length === 2, `${p.name}: nowhere else in the request`)
 
-    // Off, blank and absent are all byte-identical to the plain prompt
+    // Off, blank and absent are all byte-identical to the plain request
     for (const [label, personalization] of [
       ['switched off', { ...BOTH, enabled: false }],
       ['enabled but blank', { enabled: true, identity: '  ', instructions: '\n\t' }],
@@ -1709,15 +1727,15 @@ section('personalization: after the system text, before every companion, once �
     ]) {
       responder = p.respond
       await run({ ...p.overrides, req: { ...base, personalization } })
-      const untouched = p.system(calls[0]?.body) ?? ''
-      ok(untouched === plain, `${p.name}: ${label} — the prompt is exactly what it was`)
+      ok(p.system(calls[0]?.body) === plainSystem, `${p.name}: ${label} — the system prompt is exactly what it was`)
+      ok(lastUserText(calls[0]?.body) === plainUser, `${p.name}: ${label} — the user turn is exactly what it was`)
     }
 
     // An internal request never carries it, even when enabled
     responder = p.respond
     await run({ ...p.overrides, req: { ...base, personalization: BOTH, purpose: 'search' } })
-    const internal = p.system(calls[0]?.body) ?? ''
-    ok(internal === plain, `${p.name}: purpose 'search' (semantic search) is untouched by personalization`)
+    ok(p.system(calls[0]?.body) === plainSystem, `${p.name}: purpose 'search' — system untouched by personalization`)
+    ok(lastUserText(calls[0]?.body) === plainUser, `${p.name}: purpose 'search' — user turn untouched by personalization`)
   }
 }
 

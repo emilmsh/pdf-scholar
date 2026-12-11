@@ -348,7 +348,7 @@ export function AiQuickPopover({
         // sends no words of the reader's, in the default one (ai.ts)
         languageRule: quickLanguageRule(state.mode),
         // Same standing preferences as the panel sends (shared core renders
-        // and places them); the kept conversation stores none of it
+        // them and appends them to the user turn); history stores none of it
         personalization: personalizationRef.current
       })
       if (stale) return

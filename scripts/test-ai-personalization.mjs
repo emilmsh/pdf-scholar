@@ -1,11 +1,11 @@
 // The reader's standing personalization (src/shared/ai-personalization.ts):
 // what a stored value may look like after cleaning, and the exact clause the
-// shared provider core appends to a system prompt. The clause's PLACEMENT on
-// every provider path (after the task system, before the web-search hint,
-// the quote contract and the languageRule that stays last; never on internal
-// requests; byte-identical prompt when off or blank) is proven in
-// test-ai-chat.mjs beside the answer-language section — this file owns the
-// shape and the rendering. Run: node scripts/test-ai-personalization.mjs
+// shared provider core appends to the latest USER turn — below the app's
+// system/instructions rules, never inside them. The clause's PLACEMENT on
+// every provider path (user role only, once; never on internal requests;
+// byte-identical request when off or blank) is proven in test-ai-chat.mjs —
+// this file owns the shape and the rendering.
+// Run: node scripts/test-ai-personalization.mjs
 import { build } from 'esbuild'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -75,6 +75,29 @@ eq(
   P.AI_PERSONALIZATION_INSTRUCTIONS_MAX,
   'instructions are capped at the settings field cap'
 )
+{
+  // U+1F600 is two UTF-16 units. A naive slice at the cap would keep only its
+  // high surrogate; the stored text must never end in half a character.
+  const emojiAtCap = P.normalizeAiPersonalization({
+    enabled: true,
+    identity: 'a'.repeat(P.AI_PERSONALIZATION_IDENTITY_MAX - 1) + '😀',
+    instructions: ''
+  }).identity
+  ok(
+    emojiAtCap.length <= P.AI_PERSONALIZATION_IDENTITY_MAX &&
+      !/[\uD800-\uDBFF]$/.test(emojiAtCap),
+    'a cap that lands inside an emoji drops the whole character, never half of it'
+  )
+  const lonesome = P.normalizeAiPersonalization({
+    enabled: true,
+    identity: 'a'.repeat(P.AI_PERSONALIZATION_IDENTITY_MAX - 1) + '😀',
+    instructions: ''
+  })
+  ok(
+    !P.buildPersonalizationClause(lonesome).includes('\uFFFD'),
+    'and the rendered clause carries no replacement character'
+  )
+}
 
 // --- merge: patch semantics like azure/compat ---------------------------------
 const base = { enabled: true, identity: 'Base id', instructions: 'Base rules' }
@@ -97,12 +120,17 @@ eq(
   'a patch is capped too, not only a load'
 )
 eq(
+  P.mergeAiPersonalization(base, { identity: undefined, enabled: undefined }),
+  base,
+  'an explicitly undefined field counts as unnamed and keeps the stored value'
+)
+eq(
   P.mergeAiPersonalization(undefined, { enabled: true, identity: 'Id', instructions: '' }),
   { enabled: true, identity: 'Id', instructions: '' },
   'a full patch on an absent base (the load merge of an old config) is that patch'
 )
 
-// --- the clause: rendered once, subordinate, absent when off/blank ------------
+// --- the clause: rendered once, absent when off/blank ------------------------
 eq(P.buildPersonalizationClause(undefined), '', 'no value, no clause')
 eq(P.buildPersonalizationClause(OFF), '', 'off, no clause')
 eq(

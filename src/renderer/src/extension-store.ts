@@ -15,9 +15,16 @@ export const store = {
       return fallback
     }
   },
-  set(key: string, value: unknown): void {
+  async set(key: string, value: unknown): Promise<void> {
     if (chrome?.storage) {
-      void chrome.storage.local.set({ [key]: value })
+      // Await the write: a caller that reads the store straight afterwards
+      // (the AI config save returns its view, another tab can reload at once)
+      // must not race a write still in flight.
+      try {
+        await chrome.storage.local.set({ [key]: value })
+      } catch {
+        /* ignore quota/serialization errors — parity with web fallback */
+      }
     } else {
       try {
         localStorage.setItem(key, JSON.stringify(value))

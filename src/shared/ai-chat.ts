@@ -270,19 +270,31 @@ function languageRule(req: AiChatRequest): string {
   return req.languageRule ?? ''
 }
 
-/** The reader's personalization clause (shared/ai-personalization.ts), placed
- *  right after the request's own system text on every path — before the
- *  web-search hint, the quote contract and the languageRule, so the ordering
- *  those companions keep is untouched and the languageRule still closes the
- *  prompt. Position and the clause's own heading both say the same thing:
- *  the reader's preferences apply only where they do not conflict with the
- *  task and citation rules. Built once per request here; the degrade retries
- *  below reuse the already-shaped body, so it can never be appended twice.
+/** The reader's personalization clause (shared/ai-personalization.ts).
  *  Internal requests (purpose 'search') are not the reader's conversation and
- *  never carry it; absent or blank = the system prompt is exactly as before. */
+ *  never carry it; absent or blank = nothing is appended anywhere. */
 function personalizationClause(req: AiChatRequest): string {
   if (req.purpose === 'search') return ''
   return buildPersonalizationClause(req.personalization)
+}
+
+/** Index of the reader's own latest turn — the only place the standing
+ *  preferences ride. They are user-authored text, so they belong in a user
+ *  message, BELOW the app's task/citation/language rules (which every provider
+ *  puts in its system/instructions slot and weights more heavily). Putting them
+ *  in the system prompt, as the first version did, promoted reader text to the
+ *  same authority as the app's own rules and left only wording to stop it
+ *  overriding them; a heading is not a hierarchy. -1 = no user turn (never true
+ *  for a real request) and then nothing is appended. */
+function lastUserTurn(req: AiChatRequest): number {
+  return req.messages.reduce((last, m, i) => (m.role === 'user' ? i : last), -1)
+}
+
+/** The reader's text with the clause appended, once, on their latest turn.
+ *  Degrade retries rebuild from the same req, so it cannot be appended twice. */
+function withPersonalization(text: string, req: AiChatRequest): string {
+  const clause = personalizationClause(req)
+  return clause ? text + clause : text
 }
 
 // ---------- Providers ----------
@@ -505,11 +517,13 @@ async function chatAnthropic(
         cache_control: { type: 'ephemeral' }
       }
 
+  const lastUser = lastUserTurn(req)
   const messages = req.messages.map((m, index) => {
     const images: ContentBlock[] = (m.images ?? []).map((img) => ({
       type: 'image' as const,
       source: { type: 'base64' as const, media_type: img.mediaType, data: img.dataBase64 }
     }))
+    const text = index === lastUser ? withPersonalization(m.text, req) : m.text
     if (index === 0 && m.role === 'user' && req.document) {
       const content: ContentBlock[] = [
         {
@@ -520,14 +534,14 @@ async function chatAnthropic(
           cache_control: { type: 'ephemeral' }
         },
         ...images,
-        { type: 'text', text: m.text }
+        { type: 'text', text }
       ]
       return { role: 'user' as const, content }
     }
     if (images.length > 0) {
-      return { role: m.role, content: [...images, { type: 'text' as const, text: m.text }] }
+      return { role: m.role, content: [...images, { type: 'text' as const, text }] }
     }
-    return { role: m.role, content: m.text }
+    return { role: m.role, content: text }
   })
 
   const tuning = anthropicThinking(model, thinking, caps)
@@ -547,7 +561,7 @@ async function chatAnthropic(
   const params: Record<string, unknown> = {
     model,
     max_tokens: tuning.maxTokens,
-    system: req.system + personalizationClause(req) + webSearchHint(req) + languageRule(req),
+    system: req.system + webSearchHint(req) + languageRule(req),
     messages
   }
   if (tuning.thinking) params.thinking = tuning.thinking
@@ -800,8 +814,10 @@ async function chatOpenAiResponses(
     })
     input.push({ role: 'assistant', content: DOC_ACK })
   }
-  for (const m of req.messages) {
+  const lastUser = lastUserTurn(req)
+  req.messages.forEach((m, index) => {
     const images = m.images ?? []
+    const text = index === lastUser ? withPersonalization(m.text, req) : m.text
     input.push({
       role: m.role,
       content:
@@ -811,20 +827,16 @@ async function chatOpenAiResponses(
                 type: 'input_image' as const,
                 image_url: `data:${img.mediaType};base64,${img.dataBase64}`
               })),
-              { type: 'input_text' as const, text: m.text }
+              { type: 'input_text' as const, text }
             ]
-          : m.text
+          : text
     })
-  }
+  })
 
   const body: Record<string, unknown> = {
     model,
     instructions:
-      req.system +
-      personalizationClause(req) +
-      webSearchHint(req) +
-      (req.document ? QUOTE_CONTRACT : '') +
-      languageRule(req),
+      req.system + webSearchHint(req) + (req.document ? QUOTE_CONTRACT : '') + languageRule(req),
     input,
     stream: true
   }
@@ -1016,11 +1028,7 @@ async function chatOpenAiCompatible(
   const messages: { role: string; content: string | OpenAiPart[] }[] = [
     {
       role: 'system',
-      content:
-        req.system +
-        personalizationClause(req) +
-        (req.document ? QUOTE_CONTRACT : '') +
-        languageRule(req)
+      content: req.system + (req.document ? QUOTE_CONTRACT : '') + languageRule(req)
     }
   ]
   if (req.document) {
@@ -1030,8 +1038,10 @@ async function chatOpenAiCompatible(
     })
     messages.push({ role: 'assistant', content: DOC_ACK })
   }
-  for (const m of req.messages) {
+  const lastUser = lastUserTurn(req)
+  req.messages.forEach((m, index) => {
     const images = m.images ?? []
+    const text = index === lastUser ? withPersonalization(m.text, req) : m.text
     messages.push({
       role: m.role,
       content:
@@ -1041,11 +1051,11 @@ async function chatOpenAiCompatible(
                 type: 'image_url' as const,
                 image_url: { url: `data:${img.mediaType};base64,${img.dataBase64}` }
               })),
-              { type: 'text' as const, text: m.text }
+              { type: 'text' as const, text }
             ]
-          : m.text
+          : text
     })
-  }
+  })
 
   const body: Record<string, unknown> = { messages, stream: true }
   if (model) body.model = model

@@ -7556,6 +7556,12 @@ button.bookmark-fold:hover {
   opacity: 0.55;
 }
 
+/* Off, the stored text stays readable and selectable (readOnly, not disabled):
+   hiding it behind a switch would make the setting impossible to review. */
+.ai-field textarea[readonly] {
+  opacity: 0.75;
+}
+
 /* In the settings' flex column a lone button would stretch the full width;
    the reset sits at the field's own size instead */
 .ai-personalization-reset {
@@ -7567,6 +7573,13 @@ button.bookmark-fold:hover {
 .ai-field textarea:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+/* Keyboard focus needs more than a border tint (WCAG 2.4.7), especially in
+   high-contrast themes. */
+.ai-field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .ai-field-group {

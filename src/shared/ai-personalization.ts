@@ -4,12 +4,13 @@
 // stores (desktop state file, extension chrome.storage, web localStorage) and
 // every provider path in shared/ai-chat.ts agree on the same text.
 //
-// The clause is subordinate by construction, twice over: shared/ai-chat.ts
-// appends it right after the request's own system text — before the
-// web-search hint, the quote contract and the languageRule that closes every
-// prompt — and the heading below says the task, citation, language and
-// grounding instructions win. A stored text can therefore steer tone and
-// approach but never outrank the rules the app itself stands behind.
+// The clause is subordinate by construction: shared/ai-chat.ts appends it to
+// the reader's own USER turn, never to the system/instructions slot where the
+// app's task, citation, language and grounding rules live. Providers weight
+// system/developer instructions above user text, so that role boundary — not
+// the wording below — is what keeps a stored text from outranking the rules
+// the app itself stands behind. The heading states the same intent for the
+// model's benefit; treat it as a hint, never as the safety mechanism.
 import type { AiPersonalization } from './types'
 
 /** Field caps, enforced on load and in the settings fields (maxLength). The
@@ -25,8 +26,15 @@ export const DEFAULT_AI_PERSONALIZATION: AiPersonalization = {
   instructions: ''
 }
 
-const cappedText = (value: unknown, max: number): string =>
-  typeof value === 'string' ? value.slice(0, max) : ''
+const cappedText = (value: unknown, max: number): string => {
+  if (typeof value !== 'string') return ''
+  if (value.length <= max) return value
+  const cut = value.slice(0, max)
+  // A UTF-16 slice can land between an emoji's two code units. Drop the lone
+  // high surrogate rather than store/send half a character; one unit under
+  // the cap is cheaper than an invalid string on the wire.
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut
+}
 
 /** A stored personalization is untrusted input like every other stored
  *  string: anything that is not exactly the expected shape (old config with
@@ -52,16 +60,24 @@ export function normalizeAiPersonalization(value: unknown): AiPersonalization {
 export function mergeAiPersonalization(base: unknown, patch: unknown): AiPersonalization {
   const current = normalizeAiPersonalization(base)
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) return current
-  return normalizeAiPersonalization({ ...current, ...patch })
+  const p = patch as Partial<AiPersonalization>
+  // An explicitly undefined field counts as "not named", not as "clear it":
+  // optional fields on an IPC/extension patch can arrive that way, and a
+  // provider switch must never erase the reader's texts.
+  return normalizeAiPersonalization({
+    enabled: p.enabled === undefined ? current.enabled : p.enabled,
+    identity: p.identity === undefined ? current.identity : p.identity,
+    instructions: p.instructions === undefined ? current.instructions : p.instructions
+  })
 }
 
-/** The clause shared/ai-chat.ts appends after the request's system text, or
+/** The clause shared/ai-chat.ts appends to the reader's latest user turn, or
  *  '' when there is nothing to say: personalization off, or both texts blank
  *  (whitespace counts as blank). One rendering for every provider, built
  *  here so the settings screen and the wire never drift apart. English on
- *  purpose, like the web-search hints and the quote contract beside it:
- *  model-facing instructions stay English for every UI language, and the
- *  reader's own texts ride along verbatim inside their headings. */
+ *  purpose, like the web-search hints and the quote contract: model-facing
+ *  instructions stay English for every UI language, and the reader's own
+ *  texts ride along verbatim inside their headings. */
 export function buildPersonalizationClause(value: unknown): string {
   const p = normalizeAiPersonalization(value)
   if (!p.enabled) return ''
