@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "PDF Scholar"
+  },
+  "appDescription": {
+    "message": "面向研究的阅读器和批注工具 — 接管浏览器中的 PDF 查看。"
+  },
+  "actionTitle": {
+    "message": "在 PDF Scholar 中打开 PDF"
+  }
+}

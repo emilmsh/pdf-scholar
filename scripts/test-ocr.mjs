@@ -129,6 +129,7 @@ const tsvRow = (level, block, par, line, word, left, top, width, height, conf, t
   check('a Norwegian interface reads with the Norwegian model first', M.ocrLanguages('nb').join() === 'nor,eng')
   check('English first otherwise, Norwegian beside it', M.ocrLanguages('en').join() === 'eng,nor')
   check('a Chinese interface reads simplified Chinese and English', M.ocrLanguages('zh').join() === 'chi_sim,eng')
+  check('a Turkish interface falls back to English and Norwegian (no tur model bundled)', M.ocrLanguages('tr').join() === 'eng,nor')
   const pgm = M.toPgm(new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]), 2, 1)
   const header = 'P5\n2 1\n255\n'
   check('PGM: header, then one grey byte per pixel', new TextDecoder().decode(pgm.slice(0, header.length)) === header && pgm[header.length] === 255 && pgm[header.length + 1] === 0)

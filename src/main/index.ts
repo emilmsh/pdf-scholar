@@ -269,6 +269,17 @@ function dialogStrings(): {
       saveFailedDetail: (names) => `无法保存 ${names}。更改已保留，文档仍处于打开状态。`
     }
   }
+  if (lang === 'tr') {
+    return {
+      buttons: ['Kaydet', 'Kaydetme', 'İptal'],
+      message: (name) => `“${name}” dosyasındaki değişiklikler kaydedilsin mi?`,
+      messageMany: (count) => `${count} belgedeki değişiklikler kaydedilsin mi?`,
+      detail: 'Kaydetmezseniz değişiklikleriniz kaybolur.',
+      saveFailedTitle: 'Kaydetme başarısız oldu',
+      saveFailedDetail: (names) =>
+        `${names} kaydedilemedi. Değişiklikleriniz korundu ve belge hâlâ açık.`
+    }
+  }
   return {
         buttons: ['Save', "Don't save", 'Cancel'],
         message: (name) => `Do you want to save the changes to “${name}”?`,
@@ -303,7 +314,14 @@ async function askExternalUpdateVerdict(
             message: `“${basename(path)}”已在应用外被修改`,
             detail: '旧版本中有未保存的标注。是否在加载新版本之前将其另存为副本？'
           }
-        : {
+        : lang === 'tr'
+          ? {
+              buttons: ['Kopyayı kaydet', 'Kaydetme', 'İptal'],
+              message: `“${basename(path)}”, uygulamanın dışında değiştirildi`,
+              detail:
+                'Eski sürümde kaydedilmemiş açıklamalarınız var. Yeni sürüm yüklenmeden önce bunları kopya olarak kaydetmek ister misiniz?'
+            }
+          : {
             buttons: ['Save a copy', "Don't save", 'Cancel'],
             message: `"${basename(path)}" has changed outside the app`,
             detail:

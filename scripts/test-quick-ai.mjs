@@ -52,7 +52,16 @@ const app = launchApp({
         ai: {
           provider: 'compat',
           models: { compat: 'self/long-reasoning' },
-          compat: { baseUrl: fake.baseUrl }
+          compat: { baseUrl: fake.baseUrl },
+          // The reader's standing personalization, on from the first launch:
+          // the bubble's requests must carry it exactly as the panel's do
+          // (the shared core renders it; the bubble only forwards the config
+          // it read for its dead-man switch — asserted on the wire below)
+          personalization: {
+            enabled: true,
+            identity: 'QUICKIDENTITYMARKER clinician',
+            instructions: 'QUICKINSTRUCTIONSMARKER mechanisms first'
+          }
         }
       })
     )
@@ -151,6 +160,39 @@ try {
     PRELUDE
   )
   ok(/Kort svar til slutt/.test(answered.body), 'the answer arrives in the bubble')
+  // The bubble is a second AI surface with its own request building (no panel
+  // send(), no document for «Forklar») — the personalization seeded above must
+  // reach THIS request too, once, in the lower-authority user turn while the
+  // answer-language rule stays in the system prompt. Read back from what the
+  // fake endpoint received: the request the bubble just made is the last (and
+  // so far only) answer request.
+  const quickBody = JSON.parse(fake.lastBody() || '{}')
+  const quickSystem = (quickBody.messages ?? [])[0]?.content ?? ''
+  const quickUser = [...(quickBody.messages ?? [])].reverse().find((m) => m.role === 'user')
+  const quickUserText =
+    typeof quickUser?.content === 'string'
+      ? quickUser.content
+      : (quickUser?.content ?? [])
+          .filter((part) => typeof part?.text === 'string')
+          .map((part) => part.text)
+          .join('')
+  ok(
+    quickUserText.split('QUICKIDENTITYMARKER').length === 2 &&
+      quickUserText.split('QUICKINSTRUCTIONSMARKER').length === 2,
+    'the bubble’s request carries the reader’s personalization, once each, in the user turn'
+  )
+  ok(
+    !quickSystem.includes('QUICKIDENTITYMARKER') && !quickSystem.includes('QUICKINSTRUCTIONSMARKER'),
+    'never promoted into the system prompt'
+  )
+  ok(
+    /ANSWER LANGUAGE|SVARSPRÅK/.test(quickSystem),
+    'while the answer-language rule stays at system authority'
+  )
+  ok(
+    fake.lastBody().split('QUICKIDENTITYMARKER').length === 2,
+    'and nowhere else in the bubble’s request'
+  )
   ok(!answered.note && !answered.thinking, 'counter and note disappear once the answer is there')
   ok(!answered.leaked, 'and the reasoning never appeared, start to finish')
 

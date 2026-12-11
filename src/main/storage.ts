@@ -24,6 +24,7 @@ import {
 } from '../shared/library-folders'
 import { sanitizeSession, type StoredSession } from '../shared/session'
 import { sanitizeFingerprints } from '../shared/doc-identity'
+import { DEFAULT_AI_PERSONALIZATION, mergeAiPersonalization } from '../shared/ai-personalization'
 import { seedAuthor } from '../shared/annot-author'
 export type { Settings }
 
@@ -85,6 +86,7 @@ const DEFAULT_AI: StoredAiConfig = {
   compat: { baseUrl: '' },
   thinking: 'medium',
   access: 'on',
+  personalization: { ...DEFAULT_AI_PERSONALIZATION },
   keys: {
     anthropic: '',
     openai: '',
@@ -135,6 +137,10 @@ export function mergeAiConfig(
     compat: { ...base.compat, ...patch.compat },
     thinking: patch.thinking ?? base.thinking,
     access: patch.access ?? base.access,
+    // Normalized here (the one funnel every save and the load merge pass
+    // through): a config saved before the field existed, or a patch carrying
+    // garbage, lands on the same capped, well-shaped value (ai-personalization)
+    personalization: mergeAiPersonalization(base.personalization, patch.personalization),
     keys: { ...base.keys, ...patch.keys }
   }
 }

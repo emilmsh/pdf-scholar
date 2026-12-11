@@ -1,11 +1,13 @@
-// Tiny hand-rolled i18n: flat key → string dictionaries for bokmål, English
-// and Simplified Chinese (i18n-zh.ts), a module-level store, and a hook so
-// components re-render on language change (several components are memoized —
-// prop cascades are not enough). Non-React modules (exports, prompts) call
-// t() at use time. `nb` is the master: `Dict` is its key set, so a string
-// added here without its English and Chinese lines fails typecheck.
+// Tiny hand-rolled i18n: flat key → string dictionaries for bokmål, English,
+// Simplified Chinese (i18n-zh.ts) and Turkish (i18n-tr.ts), a module-level
+// store, and a hook so components re-render on language change (several
+// components are memoized — prop cascades are not enough). Non-React modules
+// (exports, prompts) call t() at use time. `nb` is the master: `Dict` is its
+// key set, so a string added here without its English, Chinese and Turkish
+// lines fails typecheck.
 import { useSyncExternalStore } from 'react'
 import { zh } from './i18n-zh'
+import { tr } from './i18n-tr'
 
 import type {
   AiErrorCode,
@@ -19,7 +21,7 @@ import type {
 import type { FileIconErrorCode } from '../../shared/file-icon'
 import type { McpErrorCode } from '../../shared/mcp'
 
-export type Lang = 'nb' | 'en' | 'zh'
+export type Lang = 'nb' | 'en' | 'zh' | 'tr'
 /** User's choice — 'auto' follows the OS/browser language */
 export type LanguagePreference = Lang | 'auto'
 
@@ -1030,6 +1032,20 @@ const nb = {
   'ai.accessOff': 'Av',
   'ai.accessHint':
     'KI-handlinger sender innhold fra dokumentet til valgt leverandør – normalt hele dokumentteksten, for svært lange dokumenter et utdrag. «Bekreft før deling» spør første gang et dokument sendes til en leverandør i denne økten, og viser hva som legges ved; oppfølgingsspørsmål går uten spørsmål. «Av» garanterer at ingen forespørsel forlater maskinen.',
+  // Standing personalization (ai-personalization.ts): the reader's own
+  // identity + response instructions, sent in the system prompt under the
+  // app's own task/citation/language rules, which always win
+  'ai.personalizationTitle': 'Personlig tilpasning',
+  'ai.personalizationEnable': 'Bruk egne instruksjoner',
+  'ai.personalizationHint':
+    'Teksten under sendes med som brukerføringer i din egen melding – den gjelder for chat, forklaringer, forenklinger og øvrige svar. Appens oppgave-, kilde- og svarspråkregler ligger på systemnivå og har forrang; denne teksten ligger under dem og er ikke ment å erstatte dem. Slått av beholdes teksten, men sendes ikke.',
+  'ai.personalizationIdentity': 'KI-identitet',
+  'ai.personalizationIdentityPlaceholder':
+    'Du er en akademisk assistent med spesialisering i medisinsk undervisning.',
+  'ai.personalizationInstructions': 'Svarinstruksjoner',
+  'ai.personalizationInstructionsPlaceholder':
+    'Forklar begreper gjennom årsak og virkning. Fokuser på mekanismer, bruk klare begreper og fremhev viktige funn.',
+  'ai.personalizationReset': 'Tilbakestill til standard',
   'ai.offNotice': 'KI-funksjonene er slått av, så ingenting sendes til noen KI-leverandør.',
   'ai.openSettings': 'Åpne KI-innstillinger',
   'ai.confirmChat': 'Sender spørsmålet, samtalen og dokumentteksten til {name}.',
@@ -2383,6 +2399,17 @@ const en: Dict = {
   'ai.accessOff': 'Off',
   'ai.accessHint':
     'AI actions send content from the document to the chosen provider — normally the whole document text, an excerpt for very long documents. "Confirm before sharing" asks the first time a document is sent to a provider in this session, and shows what is attached; follow-up questions pass without asking. "Off" guarantees no request leaves the machine.',
+  'ai.personalizationTitle': 'Personalization',
+  'ai.personalizationEnable': 'Enable custom instructions',
+  'ai.personalizationHint':
+    'The text below is sent with every request as user-level guidance in your own message - it applies to chat, explanations, simplifications and the other answers. The app\'s task, citation and answer-language rules stay at system level and take precedence; this guidance sits below them and is not meant to replace them. Switched off, the text is kept but not sent.',
+  'ai.personalizationIdentity': 'AI identity',
+  'ai.personalizationIdentityPlaceholder':
+    'You are an academic assistant specializing in medical education.',
+  'ai.personalizationInstructions': 'Response instructions',
+  'ai.personalizationInstructionsPlaceholder':
+    'Explain concepts through cause-and-effect relationships. Focus on mechanisms, use clear terminology, and highlight important findings.',
+  'ai.personalizationReset': 'Reset to default',
   'ai.offNotice': 'AI features are switched off, so nothing is sent to any AI provider.',
   'ai.openSettings': 'Open AI settings',
   'ai.confirmChat': 'Sends the question, the conversation and the document text to {name}.',
@@ -2787,15 +2814,19 @@ const en: Dict = {
   'update.extDownload': 'Download'
 }
 
-const DICTIONARIES: Record<Lang, Dict> = { nb, en, zh }
+const DICTIONARIES: Record<Lang, Dict> = { nb, en, zh, tr }
 
 export function resolveLanguage(pref: LanguagePreference): Lang {
-  if (pref !== 'auto') return pref
+  // A stored preference is untrusted like any other stored value: a newer
+  // build's code or a hand-edited state file must not index DICTIONARIES with
+  // a language we have no dictionary for. Anything unknown follows the system.
+  if (pref === 'nb' || pref === 'en' || pref === 'zh' || pref === 'tr') return pref
   const sys = (navigator.language || 'en').toLowerCase()
   if (sys.startsWith('nb') || sys.startsWith('nn') || sys.startsWith('no')) return 'nb'
   // Every Chinese locale gets the Simplified dictionary — it is the only one
   // we have, and it reads for a Traditional-script user too
   if (sys.startsWith('zh')) return 'zh'
+  if (sys.startsWith('tr')) return 'tr'
   return 'en'
 }
 
@@ -2804,10 +2835,19 @@ let currentPreference: LanguagePreference = 'auto'
 const listeners = new Set<() => void>()
 
 export function setLanguage(pref: LanguagePreference): void {
-  currentPreference = pref
-  const next = resolveLanguage(pref)
-  if (next === current) return
+  currentPreference =
+    pref === 'auto' || pref === 'nb' || pref === 'en' || pref === 'zh' || pref === 'tr'
+      ? pref
+      : 'auto'
+  const next = resolveLanguage(currentPreference)
+  const changedLang = next !== current
   current = next
+  // Keep the document's language in step (screen readers, hyphenation):
+  // the static lang="no" in the HTML shells is only the pre-JS default.
+  // Synced even when the language is unchanged, so the first call after
+  // load corrects the shell's default too.
+  if (typeof document !== 'undefined') document.documentElement.lang = locale()
+  if (!changedLang) return
   for (const cb of listeners) cb()
 }
 
@@ -2869,7 +2909,13 @@ export function t(key: MsgKey, vars?: Record<string, string | number>): string {
 
 /** Locale for date formatting etc. */
 export function locale(): string {
-  return current === 'nb' ? 'nb-NO' : current === 'zh' ? 'zh-CN' : 'en-GB'
+  return current === 'nb'
+    ? 'nb-NO'
+    : current === 'zh'
+      ? 'zh-CN'
+      : current === 'tr'
+        ? 'tr-TR'
+        : 'en-GB'
 }
 
 /** The text to show for a failure that came back over IPC.

@@ -10,6 +10,10 @@
 //     named code;
 //   - the DEGRADE-ON-400 nets: a rejected parameter is stripped and retried
 //     once instead of surfacing a raw 400;
+//   - the reader's personalization clause (ai-personalization.ts): after the
+//     request's system text, before the web-search hint / quote contract /
+//     languageRule (which stays last), once per request, never on internal
+//     (purpose 'search') requests, byte-identical prompt when off or blank;
 //   - PROFILE agreement: what each path actually sends matches its row in
 //     PROVIDER_PROFILES (src/shared/ai-provider-profile.ts) — the table the UI
 //     gates affordances on. A lying profile fails here, not in front of a user.
@@ -1613,6 +1617,125 @@ section('answer-language rule: last in the system prompt on every path')
     const plain = p.system(calls[0]?.body) ?? ''
     ok(!/ANSWER LANGUAGE/.test(plain) && plain === sys.slice(0, sys.length - RULE.length),
       `${p.name}: without a rule the system text is exactly what it was`)
+  }
+}
+
+// ---------- the reader's personalization rides in the USER turn ----------
+//
+// AiConfig.personalization (shared/ai-personalization.ts) is sent structured
+// on the request and rendered by the shared core into the latest USER message
+// — never the system/instructions slot, which keeps the app's task, citation,
+// web-search and answer-language rules at their higher authority. The clause
+// appears once, after the reader's own words. Off, both texts blank, or an
+// internal request (purpose 'search': the semantic-search shape) leaves the
+// whole request byte for byte what it was. The clause's own rendering (cap,
+// both-fields / one-field shapes) is test-ai-personalization.mjs's.
+
+section('personalization: appended to the latest user turn, once — never the system prompt')
+{
+  const RULE = '\n\nANSWER LANGUAGE\n- Answer in the language the user writes in; default Spanish.'
+  const BOTH = { enabled: true, identity: 'IDENTITY-TEXT', instructions: 'INSTRUCTIONS-TEXT' }
+  const paths = [
+    {
+      name: 'anthropic',
+      overrides: {},
+      respond: () => anthropicSse({ deltas: ['Hola'] }),
+      system: (b) => b?.system
+    },
+    {
+      name: 'openai (Responses)',
+      overrides: { provider: 'openai' },
+      respond: () =>
+        openAiSse({
+          deltas: ['Hola'],
+          response: { model: 'gpt-6-sol', usage: { input_tokens: 1, output_tokens: 1 }, output: [] }
+        }),
+      system: (b) => b?.instructions
+    },
+    {
+      name: 'chatgpt (Responses)',
+      overrides: { provider: 'chatgpt', key: 'tok', chatgptAccountId: 'acct-1' },
+      respond: () =>
+        openAiSse({
+          deltas: ['Hola'],
+          response: { model: 'gpt-6-sol', usage: { input_tokens: 1, output_tokens: 1 }, output: [] }
+        }),
+      system: (b) => b?.instructions
+    },
+    {
+      name: 'azure (Chat Completions)',
+      overrides: { provider: 'azure' },
+      respond: () => chatCompletionsSse({ deltas: ['Hola'] }),
+      system: (b) => b?.messages?.[0]?.content
+    },
+    {
+      name: 'compat (Chat Completions)',
+      overrides: { provider: 'compat', key: '' },
+      respond: () => chatCompletionsSse({ deltas: ['Hola'] }),
+      system: (b) => b?.messages?.[0]?.content
+    }
+  ]
+  /** The last user-role turn's text on any of the five shapes: Messages
+   *  content blocks, Responses `input`, Chat Completions `messages`. */
+  const lastUserText = (body) => {
+    const list = body?.messages ?? body?.input ?? []
+    const last = [...list].reverse().find((m) => m.role === 'user')
+    const content = last?.content
+    if (typeof content === 'string') return content
+    if (Array.isArray(content))
+      return content
+        .filter((part) => typeof part?.text === 'string')
+        .map((part) => part.text)
+        .join('')
+    return ''
+  }
+  const lastAsked = (req) => [...req.messages].reverse().find((m) => m.role === 'user')?.text ?? ''
+
+  for (const p of paths) {
+    const base = { ...baseParams(p.overrides).req, languageRule: RULE }
+    const asked = lastAsked(base)
+
+    responder = p.respond
+    await run({ ...p.overrides, req: base })
+    const plainSystem = p.system(calls[0]?.body) ?? ''
+    const plainUser = lastUserText(calls[0]?.body)
+    ok(plainSystem.startsWith('SYSTEM PROMPT'), `${p.name}: system opens with the request's system text`)
+    ok(plainUser === asked, `${p.name}: without personalization the user turn is exactly the question`)
+
+    // Enabled: the clause rides ONLY in the latest user turn, after the
+    // reader's words; the system/instructions text is byte-identical.
+    responder = p.respond
+    await run({ ...p.overrides, req: { ...base, personalization: BOTH } })
+    const sys = p.system(calls[0]?.body) ?? ''
+    const user = lastUserText(calls[0]?.body)
+    ok(sys === plainSystem, `${p.name}: the system prompt is untouched by personalization`)
+    ok(user.startsWith(asked), `${p.name}: the reader's question still opens the user turn`)
+    ok(user.split('USER PREFERENCES').length === 2, `${p.name}: the clause is appended to the user turn once`)
+    ok(user.split('IDENTITY-TEXT').length === 2 && user.split('INSTRUCTIONS-TEXT').length === 2, `${p.name}: both texts ride verbatim, once each`)
+    ok(!sys.includes('USER PREFERENCES'), `${p.name}: never promoted into system/instructions`)
+    const rule = sys.indexOf('ANSWER LANGUAGE')
+    ok(rule > 0 && sys.endsWith(RULE), `${p.name}: the answer-language rule still closes the system prompt`)
+    // Nowhere else in the request (document hand-off, images, prior turns)
+    const body = JSON.stringify(calls[0]?.body ?? {})
+    ok(body.split('USER PREFERENCES').length === 2, `${p.name}: nowhere else in the request`)
+
+    // Off, blank and absent are all byte-identical to the plain request
+    for (const [label, personalization] of [
+      ['switched off', { ...BOTH, enabled: false }],
+      ['enabled but blank', { enabled: true, identity: '  ', instructions: '\n\t' }],
+      ['absent', undefined]
+    ]) {
+      responder = p.respond
+      await run({ ...p.overrides, req: { ...base, personalization } })
+      ok(p.system(calls[0]?.body) === plainSystem, `${p.name}: ${label} — the system prompt is exactly what it was`)
+      ok(lastUserText(calls[0]?.body) === plainUser, `${p.name}: ${label} — the user turn is exactly what it was`)
+    }
+
+    // An internal request never carries it, even when enabled
+    responder = p.respond
+    await run({ ...p.overrides, req: { ...base, personalization: BOTH, purpose: 'search' } })
+    ok(p.system(calls[0]?.body) === plainSystem, `${p.name}: purpose 'search' — system untouched by personalization`)
+    ok(lastUserText(calls[0]?.body) === plainUser, `${p.name}: purpose 'search' — user turn untouched by personalization`)
   }
 }
 

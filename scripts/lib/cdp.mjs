@@ -140,9 +140,22 @@ export function launchApp({ root, mainJs, args = [], port, prepareProfile, env }
     '--disable-renderer-backgrounding',
     '--disable-background-timer-throttling'
   ]
+  // The desktop tests click labels from the Norwegian UI (the maintainer's
+  // machine). On an English or Turkish OS the same buttons read differently
+  // and every text selector misses; use the language the tests are written
+  // for unless a test overrides it. The app still switches language itself
+  // when a test calls setSettings (test:ai-settings pins English).
+  const testLang = process.env.PDFX_TEST_LANG ?? 'nb-NO'
   const child = spawn(
     bin,
-    [mainJs, ...args, ...noThrottle, `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`],
+    [
+      mainJs,
+      ...args,
+      `--lang=${testLang}`,
+      ...noThrottle,
+      `--remote-debugging-port=${port}`,
+      `--user-data-dir=${profile}`
+    ],
     { cwd: root, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...(env ?? {}) } }
   )
   let out = ''

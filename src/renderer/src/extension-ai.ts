@@ -39,6 +39,11 @@ import { runProviderChat } from '../../shared/ai-chat'
 import { effectiveThinking, PROVIDER_PROFILES } from '../../shared/ai-provider-profile'
 import { AI_ERRORS } from '../../shared/engine-errors'
 import { CATALOG_PROVIDERS, refreshCatalog } from '../../shared/ai-model-catalog'
+import {
+  DEFAULT_AI_PERSONALIZATION,
+  mergeAiPersonalization,
+  normalizeAiPersonalization
+} from '../../shared/ai-personalization'
 import { store } from './extension-store'
 import { isSealed, seal, sealingAvailable, unseal } from './extension-key-crypto'
 import { DEFAULT_AI_MODELS } from '../../shared/defaults'
@@ -61,7 +66,8 @@ const DEFAULT_CONFIG: AiConfig = {
   azure: { endpoint: '', deployment: '', apiVersion: '' },
   compat: { baseUrl: '' },
   thinking: 'medium',
-  access: 'on'
+  access: 'on',
+  personalization: { ...DEFAULT_AI_PERSONALIZATION }
 }
 
 type Keys = Partial<Record<AiProviderId, string>>
@@ -86,7 +92,8 @@ async function loadConfig(): Promise<AiConfig> {
     ...stored,
     models: { ...DEFAULT_CONFIG.models, ...stored.models },
     azure: { ...DEFAULT_CONFIG.azure, ...stored.azure },
-    compat: { ...DEFAULT_CONFIG.compat, ...stored.compat }
+    compat: { ...DEFAULT_CONFIG.compat, ...stored.compat },
+    personalization: mergeAiPersonalization(DEFAULT_CONFIG.personalization, stored.personalization)
   }
 }
 
@@ -288,6 +295,7 @@ async function toView(config: AiConfig, keys: Keys, catalog: AiModelCatalog): Pr
     compat: { ...config.compat },
     thinking: config.thinking,
     access: config.access,
+    personalization: normalizeAiPersonalization(config.personalization),
     hasKey,
     keyStorage: (await sealingAvailable()) ? 'browser-nonextractable' : 'session-only',
     keysSupported: true,
@@ -360,9 +368,10 @@ export function createExtensionAi(): Pick<
         azure: { ...current.azure, ...patch.azure },
         compat: { ...current.compat, ...patch.compat },
         thinking: patch.thinking ?? current.thinking,
-        access: patch.access ?? current.access
+        access: patch.access ?? current.access,
+        personalization: mergeAiPersonalization(current.personalization, patch.personalization)
       }
-      store.set(K_AI_CONFIG, next)
+      await store.set(K_AI_CONFIG, next)
       if (patch.keys) {
         // Empty/blank means "no change" — mirrors the Electron app so a blank
         // field never wipes a stored key by accident.
@@ -380,7 +389,7 @@ export function createExtensionAi(): Pick<
             delete keys[p]
           }
         }
-        store.set(K_AI_KEYS, keys)
+        await store.set(K_AI_KEYS, keys)
       }
       return toView(next, keys, catalog)
     },
@@ -419,6 +428,10 @@ export function createExtensionAi(): Pick<
       // Dead-man switch, checked before any key is unsealed or provider named —
       // same contract as the desktop's ai:chat handler.
       if (config.access === 'off') return AI_ERRORS.disabled
+      // The config just read is the source of truth, not the request's snapshot:
+      // two viewer tabs share chrome.storage, so one may have switched
+      // personalization off or edited the texts after the other's panel opened.
+      request = { ...request, personalization: config.personalization }
       if (config.provider === 'chatgpt') {
         if (!(await mayStartHost())) return AI_ERRORS.chatgptHostDenied
         const controller = new AbortController()
@@ -482,7 +495,7 @@ export function createExtensionAi(): Pick<
       if (typeof account !== 'string') return account
       const [current, keys, catalog] = await Promise.all([loadConfig(), store.get<Keys>(K_AI_KEYS, {}), loadCatalog()])
       const next: AiConfig = { ...current, provider: 'chatgpt' }
-      store.set(K_AI_CONFIG, next)
+      await store.set(K_AI_CONFIG, next)
       return { ok: true, config: await toView(next, keys, catalog) }
     },
 

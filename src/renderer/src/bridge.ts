@@ -28,6 +28,10 @@ import {
   toMeta
 } from '../../shared/chat-history'
 import { AI_ERRORS, CHATGPT_LOGIN_ERRORS } from '../../shared/engine-errors'
+import {
+  DEFAULT_AI_PERSONALIZATION,
+  mergeAiPersonalization
+} from '../../shared/ai-personalization'
 import { partsAsDeltas } from '../../shared/ai-stream'
 import { createDoiClient, httpDoiFetch } from '../../shared/doi'
 import { createAbstractClient } from '../../shared/abstract'
@@ -378,7 +382,8 @@ export const webApi: PdfxApi = {
       azure: { ...current.azure, ...patch.azure },
       compat: { ...current.compat, ...patch.compat },
       thinking: patch.thinking ?? current.thinking,
-      access: patch.access ?? current.access
+      access: patch.access ?? current.access,
+      personalization: mergeAiPersonalization(current.personalization, patch.personalization)
     }
     localStorage.setItem('pdfx-web-ai', JSON.stringify(next))
     return {
@@ -563,7 +568,8 @@ function loadWebAiConfig(): AiConfig {
     azure: { endpoint: '', deployment: '', apiVersion: '' },
     compat: { baseUrl: '' },
     thinking: 'medium',
-    access: 'on'
+    access: 'on',
+    personalization: { ...DEFAULT_AI_PERSONALIZATION }
   }
   try {
     const parsed = JSON.parse(localStorage.getItem('pdfx-web-ai') ?? '{}')
@@ -572,7 +578,8 @@ function loadWebAiConfig(): AiConfig {
       ...parsed,
       models: { ...fallback.models, ...parsed.models },
       azure: { ...fallback.azure, ...parsed.azure },
-      compat: { ...fallback.compat, ...parsed.compat }
+      compat: { ...fallback.compat, ...parsed.compat },
+      personalization: mergeAiPersonalization(fallback.personalization, parsed.personalization)
     }
   } catch {
     return fallback

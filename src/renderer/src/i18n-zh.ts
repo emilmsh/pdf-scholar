@@ -917,6 +917,15 @@ export const zh: Dict = {
   'ai.accessOff': '关闭',
   'ai.accessHint':
     'AI 操作会将文档内容发送给所选服务商——通常是整个文档的文本，超长文档则发送节选。“分享前确认”会在本次会话中首次向某服务商发送文档时询问，并显示附加的内容；后续问题不再询问。“关闭”保证没有任何请求离开本机。',
+  'ai.personalizationTitle': '个性化',
+  'ai.personalizationEnable': '启用自定义指令',
+  'ai.personalizationHint':
+    '以下文本会作为用户层指引随您自己的消息一同发送——适用于聊天、解释、简化及其他回答。应用的任务、来源引用和回答语言规则位于系统层并优先；此文本位于其下，不用于取代它们。关闭后，文本会保留但不再发送。',
+  'ai.personalizationIdentity': 'AI 身份',
+  'ai.personalizationIdentityPlaceholder': '您是一位专注于医学教育的学术助手。',
+  'ai.personalizationInstructions': '回答指令',
+  'ai.personalizationInstructionsPlaceholder': '通过因果关系解释概念。聚焦机制，使用清晰的术语，并突出重要发现。',
+  'ai.personalizationReset': '恢复默认',
   'ai.offNotice': 'AI 功能已关闭，不会向任何 AI 服务商发送内容。',
   'ai.openSettings': '打开 AI 设置',
   'ai.confirmChat': '将问题、对话和文档文本发送给 {name}。',

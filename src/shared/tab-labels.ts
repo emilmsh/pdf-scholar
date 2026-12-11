@@ -16,6 +16,7 @@
 // Identity still compares the whole name.
 //
 // Pure, so test:tab-labels can hold the rules.
+import { foldForSearch } from './text-fold'
 
 export interface TabLabelInput {
   name: string
@@ -57,7 +58,7 @@ export function folderOf(path: string): string {
 }
 
 function fold(s: string): string {
-  return s.toLocaleLowerCase()
+  return foldForSearch(s)
 }
 
 /** A name as a tab shows it: without a trailing «.pdf», unless that is all

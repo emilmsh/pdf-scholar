@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "PDF Scholar",
-  "short_name": "PDF Scholar",
+  "default_locale": "no",
+  "name": "__MSG_appName__",
+  "short_name": "__MSG_appName__",
   "version": "0.11.1",
-  "description": "Leser og annotator for forskning — tar over PDF-visning i nettleseren.",
+  "description": "__MSG_appDescription__",
   "minimum_chrome_version": "120",
   "background": {
     "service_worker": "background.js",
@@ -16,7 +17,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "Åpne PDF i PDF Scholar",
+    "default_title": "__MSG_actionTitle__",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png",

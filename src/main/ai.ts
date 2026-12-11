@@ -30,6 +30,7 @@ import { freshChatgptTokens, storeChatgptLocked, type ChatgptTokens } from './ch
 import { chatgptIo, chatgptLockPath, loadChatgpt, migrateChatgptBundle } from './chatgpt-store'
 import { CATALOG_PROVIDERS, refreshCatalog } from '../shared/ai-model-catalog'
 import { getState, mergeAiConfig, saveState } from './storage'
+import { normalizeAiPersonalization } from '../shared/ai-personalization'
 
 const PROVIDERS: AiProviderId[] = [
   'anthropic',
@@ -259,6 +260,7 @@ function configView(): AiConfigView {
     compat: { ...ai.compat },
     thinking: ai.thinking,
     access: ai.access,
+    personalization: normalizeAiPersonalization(ai.personalization),
     hasKey,
     keyStorage: keyStorageMode(),
     keysSupported: true,
@@ -314,6 +316,7 @@ export function registerAiIpc(): void {
         compat: patch.compat,
         thinking: patch.thinking,
         access: patch.access,
+        personalization: patch.personalization,
         keys: encryptedKeys
       })
       saveState()
@@ -354,6 +357,13 @@ export function registerAiIpc(): void {
     // fixture replay): with access 'off' this handler is the guarantee that no
     // request leaves the machine, whatever the renderer thought it was doing.
     if (getState().ai.access === 'off') return AI_ERRORS.disabled
+    // The stored settings are the source of truth, exactly as `access` above:
+    // a renderer holds a snapshot from when its panel opened, so another
+    // window may have switched personalization off since. Replacing the field
+    // here means "off" is honoured even by a stale window, and an old renderer
+    // cannot send text the reader has since removed. Internal search requests
+    // still carry none: the shared core strips any purpose:'search' request.
+    req.personalization = getState().ai.personalization
     const sender = e.sender
     const controller = new AbortController()
     const requestKey = `${sender.id}:${req.requestId}`

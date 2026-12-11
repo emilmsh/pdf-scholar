@@ -485,6 +485,7 @@ const LANGUAGES: { id: LanguagePreference; label: string }[] = [
   // «简体中文», not «中文（简体）»: the same name, short enough to share one
   // row of the gear menu with the others
   { id: 'zh', label: '简体中文' },
+  { id: 'tr', label: 'Türkçe' },
   { id: 'auto', label: 'Auto' }
 ]
 

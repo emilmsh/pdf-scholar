@@ -29,8 +29,10 @@ import type {
   AiCitation,
   AiContentPart,
   AiImage,
+  AiPersonalization,
   AiProviderId
 } from '../../../shared/types'
+import { buildPersonalizationClause } from '../../../shared/ai-personalization'
 import { PROVIDER_PROFILES } from '../../../shared/ai-provider-profile'
 import type { ConversationOrigin, StoredConversation } from '../../../shared/chat-history'
 import { newConversationId } from '../chat-store'
@@ -209,6 +211,12 @@ export function AiQuickPopover({
    *  known even for the page-local actions that attach no document, and those
    *  are the ones most likely to teach us the ceiling cheaply. */
   const askedOfRef = useRef<{ provider: AiProviderId; model: string } | null>(null)
+  /** The reader's standing personalization as read with the config above:
+   *  the bubble's request carries the same preferences the panel would send,
+   *  rendered by the shared core — captured here because the page-local modes
+   *  never fetch a config of their own, and gating on this effect means it is
+   *  always set before a request fires. */
+  const personalizationRef = useRef<AiPersonalization | undefined>(undefined)
   /** What the confirm step names as the receiver: the model, or the provider */
   const [receiverName, setReceiverName] = useState('')
   useEffect(() => {
@@ -220,6 +228,7 @@ export function AiQuickPopover({
       setReceiverName(model || (providerLabels().find((p) => p.id === c.provider)?.label ?? c.provider))
       setProvider(c.provider)
       askedOfRef.current = { provider: c.provider, model: c.models[c.provider] ?? '' }
+      personalizationRef.current = c.personalization
       // Already shared with this provider in this window: no second asking
       if (c.access === 'confirm' && isSharedWith(state.docPath, c.provider)) setConfirmed(true)
       setAccess(c.access)
@@ -286,7 +295,8 @@ export function AiQuickPopover({
           config.provider,
           config.models[config.provider],
           [asked ?? '', state.selection].filter(Boolean).join('\n'),
-          config.catalog
+          config.catalog,
+          buildPersonalizationClause(personalizationRef.current).length
         )
       }
       if (stale) return
@@ -336,7 +346,10 @@ export function AiQuickPopover({
         webSearch: 'ask',
         // A typed «Spør …» question answers in its own language; a chip, which
         // sends no words of the reader's, in the default one (ai.ts)
-        languageRule: quickLanguageRule(state.mode)
+        languageRule: quickLanguageRule(state.mode),
+        // Same standing preferences as the panel sends (shared core renders
+        // them and appends them to the user turn); history stores none of it
+        personalization: personalizationRef.current
       })
       if (stale) return
       if (askedOf) rememberRequestTokenLimit(askedOf.provider, askedOf.model, result.tokenLimit)

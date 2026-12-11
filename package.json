@@ -64,6 +64,8 @@
     "test:ai-chat": "node scripts/test-ai-chat.mjs",
     "test:ai-markdown": "node scripts/test-ai-markdown.mjs",
     "test:answer-language": "node scripts/test-answer-language.mjs",
+    "test:read-aloud": "node scripts/test-read-aloud.mjs",
+    "test:ai-personalization": "node scripts/test-ai-personalization.mjs",
     "test:model-curation": "node scripts/test-model-curation.mjs",
     "test:typed-model": "node scripts/test-typed-model.mjs",
     "test:streams": "node scripts/test-stream-replay.mjs",

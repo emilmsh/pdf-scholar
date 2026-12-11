@@ -76,8 +76,10 @@ export function ocrScale(widthPt: number, heightPt: number): number {
 
 /** Tesseract's language codes for the reader's interface language, most
  *  likely first. English rides along everywhere — the academic default — and
- *  a Norwegian interface reads æ, ø and å with the Norwegian model. */
-export function ocrLanguages(ui: 'nb' | 'en' | 'zh'): string[] {
+ *  a Norwegian interface reads æ, ø and å with the Norwegian model. No
+ *  Turkish trained data is bundled, so a Turkish interface falls back to
+ *  the English/Norwegian pair below. */
+export function ocrLanguages(ui: 'nb' | 'en' | 'zh' | 'tr'): string[] {
   if (ui === 'nb') return ['nor', 'eng']
   if (ui === 'zh') return ['chi_sim', 'eng']
   return ['eng', 'nor']

@@ -123,7 +123,7 @@ type CallbackPage = 'cancelled' | 'invalid' | 'signedIn'
 
 /** The pages the browser lands on after the sign-in, in the app's language
  *  (the same setting main's native dialogs follow) */
-function callbackStrings(lang: 'nb' | 'en' | 'zh'): Record<CallbackPage, { title: string; body: string }> {
+function callbackStrings(lang: 'nb' | 'en' | 'zh' | 'tr'): Record<CallbackPage, { title: string; body: string }> {
   if (lang === 'nb') {
     return {
       cancelled: { title: 'Innloggingen ble avbrutt', body: 'Du kan lukke denne fanen og prøve igjen fra PDF Scholar.' },
@@ -138,6 +138,13 @@ function callbackStrings(lang: 'nb' | 'en' | 'zh'): Record<CallbackPage, { title
       signedIn: { title: '已登录', body: '您可以关闭此标签页并返回 PDF Scholar。' }
     }
   }
+  if (lang === 'tr') {
+    return {
+      cancelled: { title: 'Oturum açma iptal edildi', body: 'Bu sekmeyi kapatıp PDF Scholar’dan tekrar deneyebilirsiniz.' },
+      invalid: { title: 'Geçersiz oturum açma', body: 'OpenAI’dan gelen yanıt bu oturum açma işlemine ait değildi.' },
+      signedIn: { title: 'Oturum açıldı', body: 'Bu sekmeyi kapatıp PDF Scholar’a dönebilirsiniz.' }
+    }
+  }
   return {
     cancelled: { title: 'Sign-in cancelled', body: 'You can close this tab and try again from PDF Scholar.' },
     invalid: { title: 'Invalid sign-in', body: 'The response from OpenAI did not belong to this sign-in.' },
@@ -145,7 +152,7 @@ function callbackStrings(lang: 'nb' | 'en' | 'zh'): Record<CallbackPage, { title
   }
 }
 
-const HTML_LANG = { nb: 'nb', en: 'en', zh: 'zh-Hans' } as const
+const HTML_LANG = { nb: 'nb', en: 'en', zh: 'zh-Hans', tr: 'tr' } as const
 
 const page = (kind: CallbackPage): string => {
   const lang = dialogLanguage()

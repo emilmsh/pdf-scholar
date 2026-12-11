@@ -17,7 +17,7 @@ const SRC = fileURLToPath(new URL('../src/shared/tab-labels.ts', import.meta.url
 
 const dir = mkdtempSync(join(tmpdir(), 'tab-labels-'))
 const out = join(dir, 'tab-labels.mjs')
-await build({ entryPoints: [SRC], outfile: out, format: 'esm', bundle: false, logLevel: 'silent' })
+await build({ entryPoints: [SRC], outfile: out, format: 'esm', bundle: true, logLevel: 'silent' })
 const L = await import(pathToFileURL(out).href)
 
 let failures = 0
@@ -166,6 +166,11 @@ eq(L.matchesTabQuery(t1, 'SYV 2015'), true, 'every word, case-folded')
 eq(L.matchesTabQuery(t1, 'syv 2016'), false, 'every word must occur')
 eq(L.matchesTabQuery(t1, 'io'), true, 'the folder counts')
 eq(L.matchesTabQuery({ name: 'Økonomi.pdf', path: 'C:\\Økonomi.pdf' }, 'øko'), true, 'æøå fold')
+eq(
+  L.matchesTabQuery({ name: 'İÇİNDEKİLER.pdf', path: 'C:\\Kitaplar\\İÇİNDEKİLER.pdf' }, 'içindekiler'),
+  true,
+  'İ/ı fold: a Turkish capital matches a lower-case query'
+)
 eq(L.matchesTabQuery(t1, '.*'), false, 'regex characters are literal')
 
 if (failures > 0) {

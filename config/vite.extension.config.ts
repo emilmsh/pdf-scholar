@@ -14,10 +14,11 @@ import { pdfjsAssets } from './vite.pdfjs-assets'
 const extensionDir = resolve(__dirname, '../src/extension')
 const outDir = resolve(__dirname, '../dist-extension')
 
-// Copy the static manifest + the extension icons (icons/*.png, shared with the
-// desktop app — regenerate via scripts/render-extension-icons.cjs) into the
-// build output after the bundle is written. The manifest version is stamped
-// from package.json so the extension can never drift from the app version.
+// Copy the static manifest, its _locales and the extension icons
+// (icons/*.png, shared with the desktop app — regenerate via
+// scripts/render-extension-icons.cjs) into the build output after the
+// bundle is written. The manifest version is stamped from package.json so
+// the extension can never drift from the app version.
 function copyManifest(): Plugin {
   return {
     name: 'pdfx-copy-manifest',
@@ -33,6 +34,19 @@ function copyManifest(): Plugin {
       for (const file of readdirSync(iconsSrc)) {
         if (!/^icon-\d+\.png$/.test(file)) continue
         copyFileSync(resolve(iconsSrc, file), resolve(iconsOut, file))
+      }
+      // The manifest's __MSG_ strings, one messages.json per locale. `no` is
+      // the default_locale Chrome falls back to; zh_CN and tr ride alongside.
+      // Only folders are locales — a stray file here must not break the build.
+      const localesSrc = resolve(extensionDir, '_locales')
+      for (const entry of readdirSync(localesSrc, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const locOut = resolve(outDir, '_locales', entry.name)
+        mkdirSync(locOut, { recursive: true })
+        copyFileSync(
+          resolve(localesSrc, entry.name, 'messages.json'),
+          resolve(locOut, 'messages.json')
+        )
       }
     }
   }

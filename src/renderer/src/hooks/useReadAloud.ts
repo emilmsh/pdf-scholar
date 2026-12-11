@@ -25,6 +25,14 @@ import type { PageRect } from '../../../shared/types'
 import { getLanguage } from '../i18n'
 import { buildPageTexts, resolveMatchRects } from '../search'
 import type { PageText } from '../search'
+import { detectDocLanguage, voicePrefixes } from '../read-language'
+import {
+  beginReadRun,
+  invalidateReadRun,
+  readRunIsCurrent,
+  sameReadSession,
+  type ReadRunGate
+} from '../read-session'
 import type { RowLayout } from '../rotation'
 // Type-only, so no runtime cycle back into the component. Importing the alias
 // rather than restating `'a' | 'b'` keeps the two from drifting apart.
@@ -95,6 +103,13 @@ export function useReadAloud({
   } | null>(null)
   const readPrefsRef = useRef({ rate: 1, voiceURI: '' })
   readPrefsRef.current = { rate: readRate, voiceURI: readVoice }
+  /** Bumped by every start, stop and unmount. `startReadAloud` awaits text
+   *  extraction; anything that happens in that gap (stop, tab switch, a new
+   *  read, unmount) invalidates the token, so the late continuation cannot
+   *  create a session or start speaking for a reader who already moved on.
+   *  The gate is a pure module so the race invariants have a test. */
+  const readRunRef = useRef<ReadRunGate>({ token: 0, active })
+  readRunRef.current.active = active
 
   useEffect(() => {
     const synth = window.speechSynthesis
@@ -108,35 +123,26 @@ export function useReadAloud({
   // Default voice: match the app language when such a voice exists
   useEffect(() => {
     if (readVoice || voices.length === 0) return
-    const wanted = getLanguage() === 'nb' ? ['nb', 'no'] : ['en']
+    const wanted = voicePrefixes(getLanguage())
     const match = voices.find((v) => wanted.some((p) => v.lang.toLowerCase().startsWith(p)))
     setReadVoice((match ?? voices.find((v) => v.default) ?? voices[0]).voiceURI)
+  }, [voices, readVoice])
+
+  // A stored voiceURI the OS no longer offers (a removed language pack) would
+  // leave the picker blank and every utterance on the engine default. Clear it
+  // so the effect above can choose again.
+  useEffect(() => {
+    if (!readVoice || voices.length === 0) return
+    if (!voices.some((v) => v.voiceURI === readVoice)) setReadVoice('')
   }, [voices, readVoice])
 
   /** The user picked a voice by hand — stop auto-selecting per document */
   const voiceManualRef = useRef(false)
 
-  /** Crude but effective: is the document Norwegian or English? */
-  const detectDocLanguage = useCallback((texts: PageText[]): 'nb' | 'en' => {
-    const sample = texts
-      .slice(0, 3)
-      .map((p) => p.text)
-      .join(' ')
-      .toLowerCase()
-      .slice(0, 4000)
-    const nbHits =
-      ((sample.match(/\b(og|ikke|det|som|på|til|med|har|å|skal|kan|fra|ved|også|eller|være)\b/g) ??
-        []).length +
-        (sample.match(/[æøå]/g) ?? []).length * 2)
-    const enHits = (sample.match(/\b(the|of|and|that|with|this|from|which|are|have|been|their)\b/g) ??
-      []).length
-    return nbHits > enHits ? 'nb' : 'en'
-  }, [])
-
   /** Best available voice for a language ("Natural" Windows voices first) */
   const pickVoiceFor = useCallback(
-    (lang: 'nb' | 'en'): SpeechSynthesisVoice | null => {
-      const prefixes = lang === 'nb' ? ['nb', 'no'] : ['en']
+    (lang: 'nb' | 'en' | 'tr'): SpeechSynthesisVoice | null => {
+      const prefixes = voicePrefixes(lang)
       const candidates = voices.filter((v) =>
         prefixes.some((p) => v.lang.toLowerCase().startsWith(p))
       )
@@ -146,9 +152,13 @@ export function useReadAloud({
     [voices]
   )
 
-  /** Follow the spoken sentence: highlight it and keep it comfortably in view */
+  /** Follow the spoken sentence: highlight it and keep it comfortably in view.
+   *  Takes the session it belongs to, not just the sentence: a delayed text
+   *  layer can arrive after a stop or a new start, and must not scroll or
+   *  highlight into the session that replaced it. */
   const highlightSentence = useCallback(
-    async (s: ReadSentence) => {
+    async (session: { stopped: boolean }, s: ReadSentence) => {
+      if (!sameReadSession(readSessionRef.current, session) || session.stopped) return
       const el = containerRef.current
       const lay = layoutRef.current
       const texts = pageTextsRef.current
@@ -159,7 +169,7 @@ export function useReadAloud({
         updateRange()
       }
       const pageEl = await waitForTextLayer('a', s.pageNumber)
-      if (!pageEl || readSessionRef.current?.stopped !== false) return
+      if (!pageEl || !sameReadSession(readSessionRef.current, session) || session.stopped) return
       const rects = resolveMatchRects(
         pageEl,
         texts[s.pageNumber - 1],
@@ -197,12 +207,30 @@ export function useReadAloud({
       utterance.rate = readPrefsRef.current.rate
       const voice = synth.getVoices().find((v) => v.voiceURI === readPrefsRef.current.voiceURI)
       if (voice) utterance.voice = voice
-      utterance.onstart = () => void highlightSentence(s)
-      utterance.onend = () => {
-        if (readSessionRef.current === session && !session.stopped) speakFrom(index + 1)
+      utterance.onstart = () => {
+        if (
+          sameReadSession(readSessionRef.current, session) &&
+          !session.stopped &&
+          session.index === index
+        )
+          void highlightSentence(session, s)
       }
-      utterance.onerror = () => {
-        if (readSessionRef.current === session && !session.stopped) speakFrom(index + 1)
+      utterance.onend = () => {
+        if (sameReadSession(readSessionRef.current, session) && !session.stopped) speakFrom(index + 1)
+      }
+      utterance.onerror = (event) => {
+        if (!sameReadSession(readSessionRef.current, session) || session.stopped) return
+        // A stop/next action reports itself as interrupted or canceled; those
+        // are not engine failures. Anything else (a voice that vanished, a
+        // synthesis error) would otherwise race through the rest of the
+        // document in silence — stop and show the closed state instead.
+        const error = (event as SpeechSynthesisErrorEvent).error
+        if (error === 'interrupted' || error === 'canceled') return
+        session.stopped = true
+        readSessionRef.current = null
+        synth.cancel()
+        setReadAloud('closed')
+        setSearchHits(null)
       }
       synth.speak(utterance)
     },
@@ -233,6 +261,8 @@ export function useReadAloud({
   }, [])
 
   const stopReadAloud = useCallback(() => {
+    // Invalidate any start still waiting for text, then stop the live session.
+    invalidateReadRun(readRunRef.current)
     const session = readSessionRef.current
     if (session) session.stopped = true
     readSessionRef.current = null
@@ -243,10 +273,33 @@ export function useReadAloud({
 
   const startReadAloud = useCallback(async () => {
     if (!pdf || !window.speechSynthesis) return
+    const token = beginReadRun(readRunRef.current)
+    // A restart while a session is still speaking: mark the old one dead
+    // BEFORE cancel(), so the cancellation's own onend cannot advance it
+    // during the extraction below.
+    const previous = readSessionRef.current
+    if (previous) previous.stopped = true
+    readSessionRef.current = null
     window.speechSynthesis.cancel()
-    const texts = (pageTextsRef.current ??= await buildPageTexts(pdf))
+    let texts: PageText[]
+    try {
+      texts = (pageTextsRef.current ??= await buildPageTexts(pdf))
+    } catch {
+      // Extraction failed (a broken file): stay closed rather than start a
+      // session with no sentences and an unhandled rejection.
+      return
+    }
+    // Stop, a tab switch, a second start or unmount while extraction ran:
+    // that reader is gone, so this continuation must not start a session.
+    if (!readRunIsCurrent(readRunRef.current, token)) return
     const sentences = buildSentences(texts, currentPage)
-    if (sentences.length === 0) return
+    if (sentences.length === 0) {
+      // Nothing readable from this page (a scan before OCR has run, say):
+      // do not leave a playing bar with no session behind it.
+      setReadAloud('closed')
+      setSearchHits(null)
+      return
+    }
     // Read English papers with an English voice even when the UI is Norwegian
     // (and vice versa) — unless the user picked a voice themselves
     if (!voiceManualRef.current) {
@@ -259,29 +312,42 @@ export function useReadAloud({
     readSessionRef.current = { sentences, index: 0, stopped: false }
     setReadAloud('playing')
     speakFrom(0)
-  }, [pdf, currentPage, buildSentences, speakFrom, detectDocLanguage, pickVoiceFor])
+  }, [pdf, currentPage, buildSentences, speakFrom, pickVoiceFor])
 
   const toggleReadPause = useCallback(() => {
     const synth = window.speechSynthesis
     if (!synth) return
-    setReadAloud((state) => {
-      if (state === 'playing') {
-        synth.pause()
-        return 'paused'
-      }
-      if (state === 'paused') {
-        synth.resume()
-        return 'playing'
-      }
-      return state
-    })
-  }, [])
+    // Side effects stay outside the state updater: React may invoke an updater
+    // twice (StrictMode), which would call pause()/resume() twice.
+    if (readAloud === 'playing') {
+      synth.pause()
+      setReadAloud('paused')
+    } else if (readAloud === 'paused') {
+      synth.resume()
+      setReadAloud('playing')
+    }
+  }, [readAloud])
 
-  // Never keep speaking from a background tab / after close
+  // Never keep speaking from a background tab / after close — and invalidate a
+  // start still waiting for text, which has no session to stop yet.
   useEffect(() => {
-    if (!active && readSessionRef.current) stopReadAloud()
+    if (active) return
+    invalidateReadRun(readRunRef.current)
+    if (readSessionRef.current) stopReadAloud()
   }, [active, stopReadAloud])
-  useEffect(() => () => window.speechSynthesis?.cancel(), [])
+  // Unmount: cancel speech AND mark the session dead, so a queued onend cannot
+  // call speakFrom into an unmounted component. A start mid-extraction is
+  // invalidated the same way.
+  useEffect(
+    () => () => {
+      invalidateReadRun(readRunRef.current)
+      const session = readSessionRef.current
+      if (session) session.stopped = true
+      readSessionRef.current = null
+      window.speechSynthesis?.cancel()
+    },
+    []
+  )
 
   return {
     readAloud,

@@ -15,6 +15,7 @@
 // Everything takes effect at once; there is no Save.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FileError } from '../../../shared/types'
+import { foldForSearch } from '../../../shared/text-fold'
 import type { McpDocument, McpPolicy, McpStatus, McpTarget } from '../../../shared/mcp'
 import { sharesWithAny } from '../../../shared/mcp'
 import { docNameFromPath } from '../../../shared/chat-history'
@@ -93,10 +94,10 @@ export default function AiToolsDialog({
 
   const shown = useMemo(() => {
     if (!docs) return []
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    const words = foldForSearch(query).split(/\s+/).filter(Boolean)
     if (words.length === 0) return docs
     return docs.filter((d) => {
-      const hay = `${d.name} ${d.title ?? ''}`.toLowerCase()
+      const hay = foldForSearch(`${d.name} ${d.title ?? ''}`)
       return words.every((w) => hay.includes(w))
     })
   }, [docs, query])

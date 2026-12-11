@@ -43,6 +43,7 @@ import type { MessageStreamEvent } from '@anthropic-ai/sdk/resources/messages'
 import { parseQuoteContract, partsAsDeltas } from './ai-stream'
 import { DEFAULT_AZURE_API_VERSION } from './defaults'
 import { AI_ERRORS } from './engine-errors'
+import { buildPersonalizationClause } from './ai-personalization'
 
 // ---------- Reasoning-effort mapping (verified 2026-07, see docs/MODEL-UPDATE.md) ----------
 
@@ -269,6 +270,33 @@ function languageRule(req: AiChatRequest): string {
   return req.languageRule ?? ''
 }
 
+/** The reader's personalization clause (shared/ai-personalization.ts).
+ *  Internal requests (purpose 'search') are not the reader's conversation and
+ *  never carry it; absent or blank = nothing is appended anywhere. */
+function personalizationClause(req: AiChatRequest): string {
+  if (req.purpose === 'search') return ''
+  return buildPersonalizationClause(req.personalization)
+}
+
+/** Index of the reader's own latest turn — the only place the standing
+ *  preferences ride. They are user-authored text, so they belong in a user
+ *  message, BELOW the app's task/citation/language rules (which every provider
+ *  puts in its system/instructions slot and weights more heavily). Putting them
+ *  in the system prompt, as the first version did, promoted reader text to the
+ *  same authority as the app's own rules and left only wording to stop it
+ *  overriding them; a heading is not a hierarchy. -1 = no user turn (never true
+ *  for a real request) and then nothing is appended. */
+function lastUserTurn(req: AiChatRequest): number {
+  return req.messages.reduce((last, m, i) => (m.role === 'user' ? i : last), -1)
+}
+
+/** The reader's text with the clause appended, once, on their latest turn.
+ *  Degrade retries rebuild from the same req, so it cannot be appended twice. */
+function withPersonalization(text: string, req: AiChatRequest): string {
+  const clause = personalizationClause(req)
+  return clause ? text + clause : text
+}
+
 // ---------- Providers ----------
 
 // Request-too-big rejections, across provider phrasings (Anthropic "prompt is
@@ -489,11 +517,13 @@ async function chatAnthropic(
         cache_control: { type: 'ephemeral' }
       }
 
+  const lastUser = lastUserTurn(req)
   const messages = req.messages.map((m, index) => {
     const images: ContentBlock[] = (m.images ?? []).map((img) => ({
       type: 'image' as const,
       source: { type: 'base64' as const, media_type: img.mediaType, data: img.dataBase64 }
     }))
+    const text = index === lastUser ? withPersonalization(m.text, req) : m.text
     if (index === 0 && m.role === 'user' && req.document) {
       const content: ContentBlock[] = [
         {
@@ -504,14 +534,14 @@ async function chatAnthropic(
           cache_control: { type: 'ephemeral' }
         },
         ...images,
-        { type: 'text', text: m.text }
+        { type: 'text', text }
       ]
       return { role: 'user' as const, content }
     }
     if (images.length > 0) {
-      return { role: m.role, content: [...images, { type: 'text' as const, text: m.text }] }
+      return { role: m.role, content: [...images, { type: 'text' as const, text }] }
     }
-    return { role: m.role, content: m.text }
+    return { role: m.role, content: text }
   })
 
   const tuning = anthropicThinking(model, thinking, caps)
@@ -784,8 +814,10 @@ async function chatOpenAiResponses(
     })
     input.push({ role: 'assistant', content: DOC_ACK })
   }
-  for (const m of req.messages) {
+  const lastUser = lastUserTurn(req)
+  req.messages.forEach((m, index) => {
     const images = m.images ?? []
+    const text = index === lastUser ? withPersonalization(m.text, req) : m.text
     input.push({
       role: m.role,
       content:
@@ -795,11 +827,11 @@ async function chatOpenAiResponses(
                 type: 'input_image' as const,
                 image_url: `data:${img.mediaType};base64,${img.dataBase64}`
               })),
-              { type: 'input_text' as const, text: m.text }
+              { type: 'input_text' as const, text }
             ]
-          : m.text
+          : text
     })
-  }
+  })
 
   const body: Record<string, unknown> = {
     model,
@@ -1006,8 +1038,10 @@ async function chatOpenAiCompatible(
     })
     messages.push({ role: 'assistant', content: DOC_ACK })
   }
-  for (const m of req.messages) {
+  const lastUser = lastUserTurn(req)
+  req.messages.forEach((m, index) => {
     const images = m.images ?? []
+    const text = index === lastUser ? withPersonalization(m.text, req) : m.text
     messages.push({
       role: m.role,
       content:
@@ -1017,11 +1051,11 @@ async function chatOpenAiCompatible(
                 type: 'image_url' as const,
                 image_url: { url: `data:${img.mediaType};base64,${img.dataBase64}` }
               })),
-              { type: 'text' as const, text: m.text }
+              { type: 'text' as const, text }
             ]
-          : m.text
+          : text
     })
-  }
+  })
 
   const body: Record<string, unknown> = { messages, stream: true }
   if (model) body.model = model

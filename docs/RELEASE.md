@@ -188,10 +188,11 @@ refuses rather than let them drive each other's windows.
 npm run typecheck
 npm run test:engine      # annotation engine round-trip, verified with mupdf
 npm run test:appender    # incremental appender
-npm run build            # needed by the two below
+npm run build            # needed by the desktop-session tests below
 npm run test:windows     # two windows on one file, end to end
 npm run test:annot-edit  # a mark can be corrected: handles reachable AND working
 npm run test:quick-ai    # the selection bubble: no reasoning leak, the wait is visible
+npm run test:ai-settings # the AI settings flow, personalization save/reset included
 npm run test:listing     # the Store copy still parses out of the doc
 ```
 

@@ -12,6 +12,11 @@ import type { AiAccessMode, AiConfigView, AiProviderId, FileError } from '../../
 import { bridge } from '../bridge'
 import { errorText, t, useLang } from '../i18n'
 import { DEFAULT_AZURE_API_VERSION } from '../../../shared/defaults'
+import {
+  AI_PERSONALIZATION_IDENTITY_MAX,
+  AI_PERSONALIZATION_INSTRUCTIONS_MAX,
+  normalizeAiPersonalization
+} from '../../../shared/ai-personalization'
 
 /** The compat service menu's row for a URL that is no preset: a marker for
  *  the select, never stored */
@@ -71,7 +76,21 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   const [customPicked, setCustomPicked] = useState(false)
   const [compatModel, setCompatModel] = useState(config.models.compat)
   const [access, setAccess] = useState<AiAccessMode>(config.access)
+  // The standing personalization, as draft state like every other field here:
+  // edited locally, sent trimmed on Save, discarded by Cancel — and the caps
+  // are the same constants the load path enforces (shared/ai-personalization)
+  const [persEnabled, setPersEnabled] = useState(normalizeAiPersonalization(config.personalization).enabled)
+  const [persIdentity, setPersIdentity] = useState(normalizeAiPersonalization(config.personalization).identity)
+  const [persInstructions, setPersInstructions] = useState(
+    normalizeAiPersonalization(config.personalization).instructions
+  )
+  const resetPersonalization = (): void => {
+    setPersEnabled(false)
+    setPersIdentity('')
+    setPersInstructions('')
+  }
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [ollamaFound, setOllamaFound] = useState(false)
   // The ChatGPT row: the account as last known here (sign-out updates it in
   // place), the browser round-trip in flight, and a failure to show under it
@@ -115,6 +134,7 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
 
   const save = async (): Promise<void> => {
     setSaving(true)
+    setSaveError(null)
     const compatChanged =
       compatUrl.trim() !== config.compat.baseUrl || compatModel.trim() !== config.models.compat
     const patch: Parameters<typeof bridge.aiSetConfig>[0] = {
@@ -124,35 +144,66 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
       models: { ...config.models, compat: compatModel.trim() },
       access
     }
+    // Only send the personalization when THIS form changed it. The panel's
+    // config is a snapshot from when it opened; another window may have edited
+    // the texts since, and an unconditional full-object save would silently
+    // put the older draft back (or erase what the other window typed).
+    const storedPers = normalizeAiPersonalization(config.personalization)
+    const draftPers = {
+      enabled: persEnabled,
+      identity: persIdentity.trim(),
+      instructions: persInstructions.trim()
+    }
+    if (
+      draftPers.enabled !== storedPers.enabled ||
+      draftPers.identity !== storedPers.identity ||
+      draftPers.instructions !== storedPers.instructions
+    ) {
+      patch.personalization = draftPers
+    }
     for (const { id } of keyProviders()) {
       if (keys[id].trim()) (patch.keys ??= {})[id] = keys[id].trim()
     }
-    let next = await bridge.aiSetConfig(patch)
-    // If the active provider can't do real AI — it's the mock, or a real
-    // provider still without a key — switch to the first real provider that now
-    // has a key, so the chat is usable right after saving the very first key.
-    // (mock's hasKey is always true, so it must be handled explicitly here or
-    // saving a key while on the default mock provider would never switch away.
-    // compat's hasKey means "endpoint + model configured", so an unconfigured
-    // compat can never win this pick.)
-    if (next.provider === 'mock' || !next.hasKey[next.provider]) {
-      const first = keyProviders().find((p) => next.hasKey[p.id])?.id
-      if (first) {
-        next = await bridge.aiSetConfig({
-          provider: first,
-          models: { ...next.models, [first]: next.models[first] || DEFAULT_MODELS[first] || '' }
-        })
+    try {
+      let next = await bridge.aiSetConfig(patch)
+      // If the active provider can't do real AI — it's the mock, or a real
+      // provider still without a key — switch to the first real provider that now
+      // has a key, so the chat is usable right after saving the very first key.
+      // (mock's hasKey is always true, so it must be handled explicitly here or
+      // saving a key while on the default mock provider would never switch away.
+      // compat's hasKey means "endpoint + model configured", so an unconfigured
+      // compat can never win this pick.)
+      if (next.provider === 'mock' || !next.hasKey[next.provider]) {
+        const first = keyProviders().find((p) => next.hasKey[p.id])?.id
+        if (first) {
+          next = await bridge.aiSetConfig({
+            provider: first,
+            models: { ...next.models, [first]: next.models[first] || DEFAULT_MODELS[first] || '' }
+          })
+        }
       }
+      // A new key — or a changed compat endpoint — is the moment the live model
+      // list becomes fetchable — refresh now so the model menu is current the
+      // first time it opens. A failed listing is not a failed save: the config
+      // already landed, and the menu keeps its previous snapshot.
+      if (patch.keys || compatChanged) {
+        try {
+          next = await bridge.aiRefreshModels(true)
+        } catch {
+          /* the next menu open retries the listing */
+        }
+      }
+      // The viewer caches the access mode for its menus (the AI section of the
+      // selection menu, the snip shortcut) — tell it the config moved.
+      window.dispatchEvent(new CustomEvent('pdfx:ai-config'))
+      onSaved(next)
+    } catch (err) {
+      // A rejected IPC (or a failed model refresh) must not leave Save disabled
+      // forever with no explanation — and must not look saved when it was not.
+      setSaveError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
     }
-    // A new key — or a changed compat endpoint — is the moment the live model
-    // list becomes fetchable — refresh now so the model menu is current the
-    // first time it opens.
-    if (patch.keys || compatChanged) next = await bridge.aiRefreshModels(true)
-    setSaving(false)
-    // The viewer caches the access mode for its menus (the AI section of the
-    // selection menu, the snip shortcut) — tell it the config moved.
-    window.dispatchEvent(new CustomEvent('pdfx:ai-config'))
-    onSaved(next)
   }
 
   // Signing in IS the save for this provider: main has already switched to it,
@@ -221,6 +272,64 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
           </select>
         </label>
         <p className="ai-field-hint">{t('ai.accessHint')}</p>
+      </div>
+      {/* Standing personalization: the reader's own identity and response
+          instructions, sent as user-level guidance under the app's
+          system-level task, citation and language rules
+          (shared/ai-personalization). Off keeps the texts but sends none of
+          them; every field is ordinary draft state, so Save/Cancel behave
+          exactly as for the keys above. */}
+      <div className="ai-field-group">
+        <div className="ai-settings-heading" role="heading" aria-level={3}>
+          {t('ai.personalizationTitle')}
+        </div>
+        <label className="theme-menu-toggle">
+          <span>{t('ai.personalizationEnable')}</span>
+          <input
+            type="checkbox"
+            checked={persEnabled}
+            disabled={saving}
+            aria-describedby="ai-personalization-hint"
+            onChange={(e) => setPersEnabled(e.target.checked)}
+          />
+        </label>
+        <p className="ai-field-hint" id="ai-personalization-hint">
+          {t('ai.personalizationHint')}
+        </p>
+        <label className="ai-field">
+          <span>{t('ai.personalizationIdentity')}</span>
+          <textarea
+            value={persIdentity}
+            rows={3}
+            maxLength={AI_PERSONALIZATION_IDENTITY_MAX}
+            placeholder={t('ai.personalizationIdentityPlaceholder')}
+            readOnly={!persEnabled}
+            disabled={saving}
+            aria-describedby="ai-personalization-hint"
+            onChange={(e) => setPersIdentity(e.target.value)}
+          />
+        </label>
+        <label className="ai-field">
+          <span>{t('ai.personalizationInstructions')}</span>
+          <textarea
+            value={persInstructions}
+            rows={5}
+            maxLength={AI_PERSONALIZATION_INSTRUCTIONS_MAX}
+            placeholder={t('ai.personalizationInstructionsPlaceholder')}
+            readOnly={!persEnabled}
+            disabled={saving}
+            aria-describedby="ai-personalization-hint"
+            onChange={(e) => setPersInstructions(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn-secondary ai-personalization-reset"
+          disabled={saving}
+          onClick={resetPersonalization}
+        >
+          {t('ai.personalizationReset')}
+        </button>
       </div>
       <div className="ai-settings-heading">{t('ai.keysTitle')}</div>
       <p className="ai-field-hint">
@@ -498,6 +607,11 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
         {config.keyStorage === 'session-only' && <strong>{t('ai.keyStoreSession')}</strong>}
         {config.keyStorage === 'plaintext' && <strong>{t('ai.keyStorePlain')}</strong>}
       </p>
+      {saveError && (
+        <p className="ai-field-hint ai-field-error" role="alert">
+          {t('app.saveFailed', { error: saveError })}
+        </p>
+      )}
       <div className="ai-settings-actions">
         <button className="btn-secondary" onClick={onClose}>
           {t('app.cancel')}

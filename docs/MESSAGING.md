@@ -260,9 +260,9 @@ carries no picture of its own.)*
   browser extension attachments download instead of opening. *Supporting, not a
   headline (Emil's ask, 2026-10-02, after a filing whose nine spreadsheet
   exhibits the app did not show at all).*
-- Interface in Norwegian, English and Simplified Chinese; the choice also
-  applies to the AI prompts, exports and date formats. The Chinese is
-  machine-translated from the English (issue #32, 2026-10-13) — say so where
+- Interface in Norwegian, English, Simplified Chinese and Turkish; the choice also
+  applies to the AI prompts, exports and date formats. The Chinese and Turkish are
+  machine-translated from the English (Chinese: issue #32, 2026-10-13) — say so where
   the languages are listed, and that corrections are welcome as pull requests
 - A document that changes on disk while it is open — a LaTeX build, a sync
   client, another program's save — is reloaded in place when the tab has no
@@ -477,6 +477,11 @@ that.)*
   goes to the passage the claim came from
 - Structured article summaries — research question, method, data, findings,
   limitations
+- Make the assistant yours: an AI identity and response instructions (how deep,
+  how structured, which terms to prefer) ride along with the chat, explanations
+  and the other answers as user-level guidance below the app's system rules, so
+  the task, citations and answer language still win; switched off, the texts
+  are kept but not sent. *(README only; the AI settings form is its home)*
 - A figure or region can be cropped into the chat and asked about — staged in
   the composer until you press send. *(The quick «Forklar utsnitt» path is the
   exception: it sends the crop as soon as the region is drawn — the action IS

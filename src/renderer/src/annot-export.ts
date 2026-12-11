@@ -6,7 +6,7 @@ import type { PageRect } from '../../shared/types'
 import { annotTypeLabel } from './annotations'
 import { pageTextContent } from './search'
 import { docxParagraph, docxRun, makeDocx } from './docx'
-import { getLanguage, t } from './i18n'
+import { locale, t } from './i18n'
 import type { PageAnnotation } from './annotations'
 
 export interface ExportRow {
@@ -219,7 +219,7 @@ export function toHtml(rows: ExportRow[], meta: ExportMeta): string {
     body.push('</ul>')
   }
   return `<!doctype html>
-<html lang="${getLanguage() === 'nb' ? 'no' : 'en'}"><head><meta charset="utf-8"><title>${escapeHtml(t('export.title', { name: meta.fileName }))}</title>
+<html lang="${locale()}"><head><meta charset="utf-8"><title>${escapeHtml(t('export.title', { name: meta.fileName }))}</title>
 <style>
 body { font-family: 'Segoe UI', system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1d1d1f; line-height: 1.55; }
 h1 { font-size: 24px; } h2 { font-size: 15px; margin-top: 28px; color: #6e6e73; text-transform: uppercase; letter-spacing: .05em; }
