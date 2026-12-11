@@ -62,9 +62,9 @@ extractable text, or a text file as it is — capped in size and sent with every
 question in that conversation until you take it off; with "Confirm before
 sharing" on, the strip names each file before the first request carrying it
 leaves. When personalization is switched on in the AI settings, your AI identity
-and response instructions go with those requests too, in the system instructions
-under the app's own task, citation and language rules; switched off, they are
-kept on this machine and not sent. Note that some
+and response instructions go with those requests too, in your own message as
+user-level guidance below the app's system-level task, citation and language
+rules; switched off, they are kept on this machine and not sent. Note that some
 quick actions (Explain, Simplify, Critique, Find the reference,
 snip-to-explain) fire as soon as they are chosen — choosing the action **is**
 the request. The assistant labels what rides along (a "whole document" or

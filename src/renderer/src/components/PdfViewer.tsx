@@ -7155,7 +7155,8 @@ export default function PdfViewer({
     semanticReqRef.current = requestId
     // System + document block are byte-identical to the chat panel so the
     // Anthropic prompt cache is shared; the search instruction is in the user
-    // message only.
+    // message only. Personalization rides in the chat's user turn and never on
+    // this purpose:'search' request, so it cannot change the cached prefix.
     const result = await bridge.aiChat({
       requestId,
       system: chatSystem() + (prep.excerpt ? excerptSystemNote() : ''),

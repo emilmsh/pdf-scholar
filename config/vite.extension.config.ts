@@ -35,13 +35,18 @@ function copyManifest(): Plugin {
         if (!/^icon-\d+\.png$/.test(file)) continue
         copyFileSync(resolve(iconsSrc, file), resolve(iconsOut, file))
       }
-      // The manifest's __MSG_ strings, one messages.json per locale (nb is
-      // the default_locale the manifest falls back to).
+      // The manifest's __MSG_ strings, one messages.json per locale. `no` is
+      // the default_locale Chrome falls back to; zh_CN and tr ride alongside.
+      // Only folders are locales — a stray file here must not break the build.
       const localesSrc = resolve(extensionDir, '_locales')
-      for (const loc of readdirSync(localesSrc)) {
-        const locOut = resolve(outDir, '_locales', loc)
+      for (const entry of readdirSync(localesSrc, { withFileTypes: true })) {
+        if (!entry.isDirectory()) continue
+        const locOut = resolve(outDir, '_locales', entry.name)
         mkdirSync(locOut, { recursive: true })
-        copyFileSync(resolve(localesSrc, loc, 'messages.json'), resolve(locOut, 'messages.json'))
+        copyFileSync(
+          resolve(localesSrc, entry.name, 'messages.json'),
+          resolve(locOut, 'messages.json')
+        )
       }
     }
   }

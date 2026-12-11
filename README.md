@@ -270,9 +270,9 @@ the claim came from.
   limitations. The selection menu adds explain, simplify, critique and a free question
 - Make the assistant yours in the AI settings: an AI identity and response instructions
   (how deep, how structured, which terms to prefer) that ride along with the chat,
-  explanations and the other answers — under the app's own rules, so the task, the
-  citations and the answer's language still win. Switched off, the texts are kept but
-  not sent
+  explanations and the other answers — as user-level guidance below the app's own
+  system rules, so the task, the citations and the answer's language still win.
+  Switched off, the texts are kept but not sent
 - An answer from the selection menu can be saved as a comment on the passage, with its
   sources: a page marker where each one stood and the cited words under the answer. Other
   PDF readers show that as plain text; in PDF Scholar each marker opens the passage

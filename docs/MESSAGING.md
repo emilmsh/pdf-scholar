@@ -477,6 +477,11 @@ that.)*
   goes to the passage the claim came from
 - Structured article summaries — research question, method, data, findings,
   limitations
+- Make the assistant yours: an AI identity and response instructions (how deep,
+  how structured, which terms to prefer) ride along with the chat, explanations
+  and the other answers as user-level guidance below the app's system rules, so
+  the task, citations and answer language still win; switched off, the texts
+  are kept but not sent. *(README only; the AI settings form is its home)*
 - A figure or region can be cropped into the chat and asked about — staged in
   the composer until you press send. *(The quick «Forklar utsnitt» path is the
   exception: it sends the crop as soon as the region is drawn — the action IS
