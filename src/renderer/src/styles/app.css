@@ -1259,7 +1259,8 @@ html.touch-ui .tab:not(.pinned) .tab-label {
 }
 
 .recent-item:hover .recent-actions,
-.recent-item:focus-within .recent-actions {
+.recent-item:focus-within .recent-actions,
+.recent-actions.is-open {
   opacity: 1;
   pointer-events: auto;
 }
@@ -1305,6 +1306,200 @@ html.touch-ui .tab:not(.pinned) .tab-label {
 
 .recents-grid .recent-action {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+/* ---------- Folders and search in the library ----------
+   The search sits with the head's other controls, a quiet field that widens
+   while it is used. The folders are a row of chips between the head and the
+   box: the library's own folders, never the disk's. */
+.recents-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+}
+
+.recents-search:focus-within {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.recents-search input {
+  width: 150px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  transition: width 0.15s ease;
+}
+
+.recents-search:focus-within input,
+.recents-search input:not(:placeholder-shown) {
+  width: 210px;
+}
+
+.library-folders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0 4px 0 8px;
+}
+
+.folder-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 8px;
+}
+
+.folder-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.folder-chip:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.folder-chip.is-active {
+  background: var(--active);
+  color: var(--text);
+}
+
+.folder-chip-wrap.is-active {
+  background: var(--active);
+}
+
+.folder-chip-wrap.is-active .folder-chip {
+  background: transparent;
+  padding-right: 4px;
+}
+
+.folder-chip-wrap.is-drop {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.folder-chip-name {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-chip-count {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+.folder-chip-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+
+.folder-chip-more:hover,
+.folder-chip-more[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.folder-chip-new {
+  border: 1px dashed var(--border);
+}
+
+.folder-chip.is-editing {
+  padding-right: 4px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  color: var(--text);
+}
+
+.folder-name-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-name-field input {
+  width: 160px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.folder-name-field input.is-taken {
+  color: var(--danger, #c0392b);
+}
+
+.folder-name-taken {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.folder-menu {
+  min-width: 200px;
+  max-height: min(420px, 70vh);
+  overflow-y: auto;
+}
+
+.tab-menu .folder-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-menu-check {
+  width: 12px;
+  flex: none;
+  font-size: 12px;
+  color: var(--wc-teal);
+}
+
+.folder-menu-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-menu-new {
+  padding: 5px 10px;
+}
+
+.folder-menu-new .folder-name-field {
+  flex-wrap: wrap;
+}
+
+.recents-empty {
+  padding: 22px 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: center;
 }
 
 /* ---------- «Samtaler» in the library (issue #46) ----------

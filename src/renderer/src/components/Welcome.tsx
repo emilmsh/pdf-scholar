@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AiConfigView,
+  LibraryFolder,
+  LibraryFolderOp,
   RecentFile,
   RecentsGridSize,
   Settings,
@@ -10,6 +12,14 @@ import type {
 import { BREW_UPGRADE_COMMAND } from '../../../shared/update-channel'
 import { readingProgress } from '../../../shared/recent-thumbs'
 import { recentsGridSizeOrDefault, splitRecents, stepRecentsGridSize } from '../../../shared/recents'
+import {
+  folderCounts,
+  folderEntries,
+  recentView,
+  searchRecents,
+  sortFolders
+} from '../../../shared/library-folders'
+import { ENTRY_DRAG_MIME, EntryFolderMenu, FolderBar } from './LibraryFolders'
 import { bridge, isElectron } from '../bridge'
 import { locale, t, useLang } from '../i18n'
 import {
@@ -17,6 +27,7 @@ import {
   IconArrowLeft,
   IconComment,
   IconDocument,
+  IconFolder,
   IconFolderOpen,
   IconGrid,
   IconHeart,
@@ -25,6 +36,7 @@ import {
   IconMinus,
   IconPin,
   IconPlus,
+  IconSearch,
   IconSparkle
 } from './icons'
 import { AiSettings } from './AiPanel'
@@ -46,6 +58,28 @@ function loadLibraryTab(): LibraryTab {
     return localStorage.getItem(LIBRARY_TAB_KEY) === 'conversations' ? 'conversations' : 'recents'
   } catch {
     return 'recents'
+  }
+}
+
+const LIBRARY_FOLDER_KEY = 'pdfx-library-folder'
+
+/** The folder the reader last had open, per viewer like the tab; a folder
+ *  since deleted reads as none */
+function loadLibraryFolder(): string | null {
+  try {
+    return localStorage.getItem(LIBRARY_FOLDER_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** A new folder's id. randomUUID needs a secure context, which every page of
+ *  ours is; the fallback is for a page that somehow is not. */
+function newFolderId(): string {
+  try {
+    return crypto.randomUUID()
+  } catch {
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
   }
 }
 
@@ -123,7 +157,74 @@ export default function Welcome({
   useLang()
   const thumbs = useRecentThumbs(recents, recentsView === 'grid')
   const gridSize = recentsGridSizeOrDefault(recentsGridSize)
-  const { pinned, recent } = splitRecents(recents)
+
+  // ---------- Folders and search ----------
+  const [folders, setFolders] = useState<LibraryFolder[]>([])
+  useEffect(() => {
+    void bridge.getLibraryFolders().then(setFolders)
+  }, [])
+  const sortedFolders = useMemo(() => sortFolders(folders), [folders])
+  const counts = useMemo(() => folderCounts(recents), [recents])
+  const [folderChoice, setFolderChoice] = useState<string | null>(loadLibraryFolder)
+  const chooseFolder = (id: string | null): void => {
+    setFolderChoice(id)
+    try {
+      if (id === null) localStorage.removeItem(LIBRARY_FOLDER_KEY)
+      else localStorage.setItem(LIBRARY_FOLDER_KEY, id)
+    } catch {
+      /* remembered for this visit only */
+    }
+  }
+  const currentFolder = folders.find((f) => f.id === folderChoice) ?? null
+  const [query, setQuery] = useState('')
+  const q = query.trim()
+  // «Nylige» with nothing typed is the list as it always was; a search in it
+  // covers the whole library, documents kept only in a folder included
+  const scope = currentFolder ? folderEntries(recents, currentFolder.id) : q ? recents : recentView(recents)
+  const shown = q ? searchRecents(scope, q) : scope
+  const { pinned, recent } = splitRecents(shown)
+
+  /** The entry whose folder menu is open, and where */
+  const [entryMenu, setEntryMenu] = useState<{ path: string; x: number; y: number } | null>(null)
+  const menuEntry = entryMenu ? recents.find((r) => r.path === entryMenu.path) : undefined
+
+  const folderOp = useCallback(
+    (op: LibraryFolderOp): Promise<void> =>
+      bridge.libraryFolderOp(op).then((next) => {
+        setFolders(next.folders)
+        onRecentsChange(next.recents)
+      }),
+    [onRecentsChange]
+  )
+  const createFolder = (name: string, paths: string[] = []): void => {
+    const id = newFolderId()
+    void folderOp({ kind: 'create', id, name, paths })
+  }
+
+  /** The last folder deleted, while its «Angre» is on offer — with the
+   *  documents that were in it, so the undo puts them back */
+  const [deletedFolder, setDeletedFolder] = useState<{ folder: LibraryFolder; paths: string[] } | null>(null)
+  const deletedTimerRef = useRef<number | null>(null)
+  useEffect(
+    () => () => {
+      if (deletedTimerRef.current !== null) window.clearTimeout(deletedTimerRef.current)
+    },
+    []
+  )
+  const deleteFolder = (folder: LibraryFolder): void => {
+    const paths = folderEntries(recents, folder.id).map((r) => r.path)
+    if (folderChoice === folder.id) chooseFolder(null)
+    void folderOp({ kind: 'delete', id: folder.id })
+    if (deletedTimerRef.current !== null) window.clearTimeout(deletedTimerRef.current)
+    setDeletedFolder({ folder, paths })
+    deletedTimerRef.current = window.setTimeout(() => setDeletedFolder(null), 6000)
+  }
+  const undoDeleteFolder = (): void => {
+    if (!deletedFolder) return
+    const { folder, paths } = deletedFolder
+    void folderOp({ kind: 'create', id: folder.id, name: folder.name, paths })
+    setDeletedFolder(null)
+  }
 
   // ---------- «Samtaler» (issue #46) ----------
   const [conversations, setConversations] = useState<ConversationMeta[]>([])
@@ -191,8 +292,15 @@ export default function Welcome({
     const isPinned = r.pinnedAt !== undefined
     const pinLabel = t(isPinned ? 'welcome.recentsUnpin' : 'welcome.recentsPin')
     const convs = convCounts.get(r.path) ?? 0
+    const filed = (r.folders?.length ?? 0) > 0
+    const menuOpen = entryMenu?.path === r.path
+    // In a folder the cross takes the document out of that folder; elsewhere
+    // it takes it out of the library
+    const removeLabel = currentFolder
+      ? t('folders.takeOut', { name: currentFolder.name })
+      : t('welcome.recentsRemove')
     return (
-      <span className="recent-actions">
+      <span className={`recent-actions${menuOpen ? ' is-open' : ''}`}>
         {convs > 0 && (
           <button
             className="recent-action"
@@ -207,6 +315,20 @@ export default function Welcome({
           </button>
         )}
         <button
+          className={`recent-action${filed ? ' is-on' : ''}`}
+          title={t('folders.entry')}
+          aria-label={t('folders.entry')}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={(e) => {
+            if (menuOpen) return setEntryMenu(null)
+            const b = e.currentTarget.getBoundingClientRect()
+            setEntryMenu({ path: r.path, x: b.left, y: b.bottom + 4 })
+          }}
+        >
+          <IconFolder size={14} />
+        </button>
+        <button
           className={`recent-action${isPinned ? ' is-on' : ''}`}
           title={pinLabel}
           aria-label={pinLabel}
@@ -218,19 +340,28 @@ export default function Welcome({
         </button>
         <button
           className="recent-action"
-          title={t('welcome.recentsRemove')}
-          aria-label={t('welcome.recentsRemove')}
-          onClick={() => removeEntry(r)}
+          title={removeLabel}
+          aria-label={removeLabel}
+          onClick={() => removeOrTakeOut(r)}
         >
           ✕
         </button>
       </span>
     )
   }
+  const removeOrTakeOut = (r: RecentFile): void => {
+    if (currentFolder) void folderOp({ kind: 'file', id: currentFolder.id, path: r.path, member: false })
+    else removeEntry(r)
+  }
   const onEntryKey = (e: React.KeyboardEvent, r: RecentFile): void => {
     if (e.key !== 'Delete') return
     e.preventDefault()
-    removeEntry(r)
+    removeOrTakeOut(r)
+  }
+  /** An entry dragged onto a folder chip goes into that folder */
+  const onEntryDragStart = (e: React.DragEvent, r: RecentFile): void => {
+    e.dataTransfer.setData(ENTRY_DRAG_MIME, r.path)
+    e.dataTransfer.effectAllowed = 'copy'
   }
 
   /** A quiet mark on an entry that has conversations — the count beside a
@@ -263,6 +394,8 @@ export default function Welcome({
           className="recent-card"
           onClick={() => onOpenRecent(r.path)}
           onKeyDown={(e) => onEntryKey(e, r)}
+          draggable
+          onDragStart={(e) => onEntryDragStart(e, r)}
           title={[recentLocation(r.path), formatDate(r.lastOpened)].join('\n')}
         >
           {/* A fixed frame whatever arrives in it, so a picture drawn late
@@ -299,6 +432,8 @@ export default function Welcome({
         className="recent-row"
         onClick={() => onOpenRecent(r.path)}
         onKeyDown={(e) => onEntryKey(e, r)}
+        draggable
+        onDragStart={(e) => onEntryDragStart(e, r)}
         title={r.path.startsWith('fsa:') ? undefined : r.path}
       >
         <IconDocument />
@@ -461,6 +596,29 @@ export default function Welcome({
                 )
               ) : (
               <div className="recents-tools">
+                {/* The library's search: name and path, every word, as the
+                    «Alle faner» search reads them */}
+                <label className="recents-search">
+                  <IconSearch size={14} />
+                  <input
+                    type="search"
+                    value={query}
+                    placeholder={
+                      currentFolder ? t('lib.searchIn', { name: currentFolder.name }) : t('lib.search')
+                    }
+                    aria-label={
+                      currentFolder ? t('lib.searchIn', { name: currentFolder.name }) : t('lib.search')
+                    }
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Escape' && query !== '') {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setQuery('')
+                      }
+                    }}
+                  />
+                </label>
                 {/* Three fixed sizes — presets, not a slider — and only while
                     there are first pages to size */}
                 {recentsView === 'grid' && (
@@ -519,7 +677,23 @@ export default function Welcome({
                 onReadingChange={setReading}
               />
             ) : (
+            <>
+            <FolderBar
+              folders={sortedFolders}
+              counts={counts}
+              current={currentFolder?.id ?? null}
+              onSelect={chooseFolder}
+              onCreate={(name) => createFolder(name)}
+              onRename={(id, name) => void folderOp({ kind: 'rename', id, name })}
+              onDelete={deleteFolder}
+              onDropEntry={(id, path) => void folderOp({ kind: 'file', id, path, member: true })}
+            />
             <div className="recents-box">
+              {shown.length === 0 && (
+                <p className="recents-empty">
+                  {q ? t('lib.searchNone', { query: q }) : t('folders.empty')}
+                </p>
+              )}
               {/* One box, one scroll: «Festet» on top under its own label,
                   then the rest below a hairline. With nothing pinned there is
                   no label, and the box is the list it always was. */}
@@ -535,6 +709,7 @@ export default function Welcome({
                 </section>
               )}
             </div>
+            </>
             )}
           </div>
         )}
@@ -579,6 +754,27 @@ export default function Welcome({
             {t('welcome.recentsUndo')}
           </button>
         </div>
+      )}
+
+      {deletedFolder && (
+        <div className="toast app-toast recents-undo" role="status">
+          <span>{t('folders.deleted', { name: deletedFolder.folder.name })}</span>
+          <button className="toast-action" onClick={undoDeleteFolder}>
+            {t('welcome.recentsUndo')}
+          </button>
+        </div>
+      )}
+
+      {entryMenu && menuEntry && (
+        <EntryFolderMenu
+          folders={sortedFolders}
+          entryFolders={menuEntry.folders ?? []}
+          x={entryMenu.x}
+          y={entryMenu.y}
+          onToggle={(id, member) => void folderOp({ kind: 'file', id, path: menuEntry.path, member })}
+          onCreate={(name) => createFolder(name, [menuEntry.path])}
+          onClose={() => setEntryMenu(null)}
+        />
       )}
 
       {showAiSetup && config && (

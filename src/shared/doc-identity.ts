@@ -131,9 +131,12 @@ export interface IdentityStores {
     set(path: string, name: string, list: StoredConversation[]): Promise<void>
   }
   recents: {
-    /** Take the entry (and its picture) out; says whether it was pinned */
-    takeOut(path: string): Promise<{ pinned: boolean }>
+    /** Take the entry (and its picture) out; says whether it was pinned and
+     *  which library folders it was in */
+    takeOut(path: string): Promise<{ pinned: boolean; folders?: string[] }>
     pin(path: string): Promise<void>
+    /** Put the entry into these library folders as well */
+    file(path: string, folders: string[]): Promise<void>
   }
 }
 
@@ -195,14 +198,18 @@ export async function rebindIdentity(
     }
   }
 
-  // The recents entry of a gone file is a dead entry; a pin follows the file
+  // The recents entry of a gone file is a dead entry; a pin and the library
+  // folders it was in follow the file
   let pinned = false
+  const folders = new Set<string>()
   for (const other of gone) {
     const taken = await stores.recents.takeOut(other)
     pinned = pinned || taken.pinned
+    for (const id of taken.folders ?? []) folders.add(id)
     delete next[other]
   }
   if (pinned) await stores.recents.pin(path)
+  if (folders.size > 0) await stores.recents.file(path, [...folders])
 
   return { map: next, from: gone }
 }

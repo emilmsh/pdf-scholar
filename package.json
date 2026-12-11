@@ -40,6 +40,8 @@
     "test:reading-font": "node scripts/test-reading-font.mjs",
     "test:file-icon": "node scripts/test-file-icon.mjs",
     "test:recent-thumbs": "node scripts/test-recent-thumbs.mjs",
+    "test:library-folders": "node scripts/test-library-folders.mjs",
+    "test:folders-desktop": "node scripts/test-folders-desktop.mjs",
     "test:session": "node scripts/test-session.mjs",
     "test:chat-history": "node scripts/test-chat-history.mjs",
     "test:research-notes": "node scripts/test-research-notes.mjs",
