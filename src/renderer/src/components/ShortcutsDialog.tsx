@@ -29,7 +29,8 @@ import {
   subscribeKeymap
 } from '../keymap'
 import type { CommandId, KeymapOverrides } from '../keymap'
-import { locale, t, useLang } from '../i18n'
+import { t, useLang } from '../i18n'
+import { foldForSearch } from '../../../shared/text-fold'
 import type { MsgKey } from '../i18n'
 import { isMac } from '../platform'
 import { IconPlus, IconReset } from './icons'
@@ -185,18 +186,16 @@ export default function ShortcutsDialog({ onChange, onClose }: Props): React.JSX
   }, [recording, conflict, onClose])
 
   const commands = useMemo(() => {
-    // Turkish casing is locale-specific: a plain toLowerCase() turns «İ» into
-    // «i̇» (i + combining dot), so typing «içindekiler» never matched
-    // «İçindekiler». Fold both sides with the interface locale.
-    const q = query.trim().toLocaleLowerCase(locale())
+    // Locale-independent fold: «İ» -> i + combining dot is neutralized, while
+    // ASCII «IO» still folds to «io» on a Turkish machine (toLocaleLowerCase
+    // there gives «ıo»). Both sides go through the same rule.
+    const q = foldForSearch(query.trim())
     if (!q) return COMMANDS
     return COMMANDS.filter((c) => {
-      if (commandLabel(c).toLocaleLowerCase(locale()).includes(q)) return true
-      if (t(CATEGORY_LABELS[c.category]).toLocaleLowerCase(locale()).includes(q)) return true
+      if (foldForSearch(commandLabel(c)).includes(q)) return true
+      if (foldForSearch(t(CATEGORY_LABELS[c.category])).includes(q)) return true
       // Searching for the KEY is the other way in: "what does F11 do?"
-      return bindingsFor(c.id).some((chord) =>
-        formatChord(chord).toLocaleLowerCase(locale()).includes(q)
-      )
+      return bindingsFor(c.id).some((chord) => foldForSearch(formatChord(chord)).includes(q))
     })
   }, [query])
 

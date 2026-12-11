@@ -13,7 +13,8 @@ import type { DocBookmark } from '../../../shared/types'
 import { bookmarkRows, indentBookmark } from '../../../shared/bookmarks'
 import type { DocAttachment } from '../attachments'
 import { attachmentExtension, canOpenAttachment, isPdfAttachment } from '../../../shared/attachments'
-import { locale, t, useLang } from '../i18n'
+import { t, useLang } from '../i18n'
+import { foldForSearch } from '../../../shared/text-fold'
 import { shortcutLabel } from '../keymap'
 import { bridge, isElectron } from '../bridge'
 import {
@@ -793,9 +794,9 @@ function AnnotationList({
   }, [docAuthors, authorFilter])
 
   const filtered = useMemo(() => {
-    // Locale-aware fold: Turkish «İ»/«I» do not lowercase to plain i, so a
-    // plain toLowerCase() made «ileri» miss «İleri».
-    const needle = query.trim().toLocaleLowerCase(locale())
+    // Locale-independent fold: «İ» -> i + combining dot is neutralized, while
+    // ASCII «IO» still folds to «io» on a Turkish machine.
+    const needle = foldForSearch(query.trim())
     const typeGroup = TYPE_FILTERS.find((g) => g.key === typeFilter)
     return flat.filter(({ record }) => {
       if (colorFilter && colorDistance(record.color, colorFilter) > 0.06) return false
@@ -803,9 +804,9 @@ function AnnotationList({
       if (withComment !== null && !!(record.contents ?? '').trim() !== withComment) return false
       if (authorFilter !== null && (record.author ?? '').trim() !== authorFilter) return false
       if (!needle) return true
-      const haystack = `${record.contents ?? ''} ${excerpts.get(record.id) ?? ''} ${
-        record.author ?? ''
-      }`.toLocaleLowerCase(locale())
+      const haystack = foldForSearch(
+        `${record.contents ?? ''} ${excerpts.get(record.id) ?? ''} ${record.author ?? ''}`
+      )
       return haystack.includes(needle)
     })
   }, [flat, query, colorFilter, typeFilter, withComment, authorFilter, excerpts])

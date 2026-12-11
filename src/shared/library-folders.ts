@@ -12,6 +12,7 @@
 import type { LibraryFolder, LibraryFolderOp, RecentFile } from './types'
 import { RECENTS_MAX } from './defaults'
 import { matchesTabQuery } from './tab-labels'
+import { foldForSearch } from './text-fold'
 
 /** More than anyone sorts a library into, few enough that a runaway list
  *  cannot bloat the state file */
@@ -37,7 +38,7 @@ export function cleanFolderName(raw: unknown): string | null {
   return [...name].slice(0, FOLDER_NAME_MAX).join('').trim()
 }
 
-const fold = (s: string): string => s.toLocaleLowerCase()
+const fold = (s: string): string => foldForSearch(s)
 
 /** Another folder already has this name (case-folded) */
 export function folderNameTaken(folders: readonly LibraryFolder[], name: string, except?: string): boolean {
