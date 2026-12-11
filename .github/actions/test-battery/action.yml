@@ -221,6 +221,12 @@ runs:
     # puts the entry back where it was
     - run: npm run test:recent-thumbs
       shell: bash
+    # The library's folders and search (shared/library-folders.ts): a document
+    # in a folder outlives the cap, opening, pinning and a move keep its
+    # folders, «Nylige» shows exactly the list it did before, stored folders
+    # and every change from a renderer are untrusted input
+    - run: npm run test:library-folders
+      shell: bash
     # The desktop session (issue #29): a stored session is untrusted input,
     # pinned tabs come back even with restore off, a missing file is left out
     - run: npm run test:session

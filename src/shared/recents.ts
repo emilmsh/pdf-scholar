@@ -9,6 +9,7 @@
 // scripts/test-recent-thumbs.mjs runs them as they are.
 import type { RecentFile, RecentsGridSize } from './types'
 import { RECENTS_MAX } from './defaults'
+import { normalizeEntryFolders, withFolders } from './library-folders'
 
 /** The stored list, shape-checked. A hand-edited or version-skewed state file
  *  can hold anything there; an entry that is not a path with a name and a date
@@ -19,39 +20,44 @@ export function normalizeRecents(raw: unknown): RecentFile[] {
   const out: RecentFile[] = []
   for (const r of raw) {
     if (!r || typeof r !== 'object') continue
-    const { path, name, lastOpened, pinnedAt } = r as Record<string, unknown>
+    const { path, name, lastOpened, pinnedAt, folders } = r as Record<string, unknown>
     if (typeof path !== 'string' || path === '' || seen.has(path)) continue
     if (typeof name !== 'string') continue
     if (typeof lastOpened !== 'number' || !Number.isFinite(lastOpened)) continue
     seen.add(path)
-    out.push(
+    const entry: RecentFile =
       typeof pinnedAt === 'number' && Number.isFinite(pinnedAt)
         ? { path, name, lastOpened, pinnedAt }
         : { path, name, lastOpened }
-    )
+    out.push(withFolders(entry, normalizeEntryFolders(folders)))
   }
   return out
 }
 
-/** Pinned entries all stay; the unpinned ones keep their order and the
- *  RECENTS_MAX newest of them. The cap therefore means «twenty recent files
- *  besides the ones you chose to keep», which is what a reader expects of it. */
+/** Kept whatever the cap says: pinned, or in a library folder */
+const kept = (r: RecentFile): boolean => r.pinnedAt !== undefined || (r.folders?.length ?? 0) > 0
+
+/** Pinned entries and entries in a folder all stay; the rest keep their order
+ *  and the RECENTS_MAX newest of them. The cap therefore means «twenty recent
+ *  files besides the ones you chose to keep», which is what a reader expects
+ *  of it. */
 export function trimRecents(list: RecentFile[]): RecentFile[] {
-  let unpinned = 0
-  return list.filter((r) => r.pinnedAt !== undefined || ++unpinned <= RECENTS_MAX)
+  let loose = 0
+  return list.filter((r) => kept(r) || ++loose <= RECENTS_MAX)
 }
 
-/** The file was just opened: it goes to the top, keeping its pin. */
+/** The file was just opened: it goes to the top, keeping its pin and folders. */
 export function recordRecent(
   list: RecentFile[],
   path: string,
   name: string,
   now: number
 ): RecentFile[] {
-  const pinnedAt = list.find((r) => r.path === path)?.pinnedAt
-  const entry: RecentFile = pinnedAt === undefined
+  const prev = list.find((r) => r.path === path)
+  const base: RecentFile = prev?.pinnedAt === undefined
     ? { path, name, lastOpened: now }
-    : { path, name, lastOpened: now, pinnedAt }
+    : { path, name, lastOpened: now, pinnedAt: prev.pinnedAt }
+  const entry = withFolders(base, prev?.folders ?? [])
   return trimRecents([entry, ...list.filter((r) => r.path !== path)])
 }
 
@@ -81,7 +87,7 @@ export function pinRecent(
     if (r.path !== path) return r
     if (pinned) return r.pinnedAt === undefined ? { ...r, pinnedAt: now } : r
     if (r.pinnedAt === undefined) return r
-    return { path: r.path, name: r.name, lastOpened: r.lastOpened }
+    return withFolders({ path: r.path, name: r.name, lastOpened: r.lastOpened }, r.folders ?? [])
   })
 }
 

@@ -25,6 +25,7 @@ import type {
   GoneDocument,
   PdfxApi,
   ReadingPosition,
+  LibraryFolder,
   RecentFile,
   RecentThumbView,
   Settings
@@ -73,6 +74,13 @@ import {
   restoreRecent,
   trimRecents
 } from '../../shared/recents'
+import {
+  addToFolders,
+  applyFolderOp,
+  normalizeFolders,
+  pruneFolderRefs,
+  sanitizeFolderOp
+} from '../../shared/library-folders'
 
 /** True when running inside a WebExtension page (has a runtime id). */
 export function isExtensionContext(): boolean {
@@ -83,6 +91,8 @@ const K_SETTINGS = 'pdfx-settings'
 const K_POSITIONS = 'pdfx-positions'
 const K_BOOKMARKS = 'pdfx-bookmarks'
 const K_RECENTS = 'pdfx-recents'
+/** The library's folders (shared/library-folders.ts); membership is on the recents */
+const K_LIBRARY_FOLDERS = 'pdfx-library-folders'
 /** Each opened document's /ID[0] by path (shared/doc-identity.ts, issue #46) */
 const K_FINGERPRINTS = 'pdfx-fingerprints'
 /** Why the last document was handed to the browser's own reader — the only trace
@@ -137,9 +147,16 @@ function viewerUrl(path: string): string {
   return buildViewerUrl(chrome?.runtime?.getURL('viewer.html') ?? 'viewer.html', path)
 }
 
-/** The stored recents, shape-checked (shared/recents.ts) */
+/** The stored folders, shape-checked (shared/library-folders.ts) */
+async function loadFolders(): Promise<LibraryFolder[]> {
+  return normalizeFolders(await store.get<unknown>(K_LIBRARY_FOLDERS, []))
+}
+
+/** The stored recents, shape-checked (shared/recents.ts), with no entry
+ *  naming a folder that is not there */
 async function loadRecents(): Promise<RecentFile[]> {
-  return normalizeRecents(await store.get<unknown>(K_RECENTS, []))
+  const [raw, folders] = await Promise.all([store.get<unknown>(K_RECENTS, []), loadFolders()])
+  return pruneFolderRefs(normalizeRecents(raw), folders)
 }
 
 /** Read-modify-write of the recents through one of the shared rules; returns
@@ -407,10 +424,13 @@ export function createExtensionApi(base: PdfxApi): PdfxApi {
             if (!entry) return { pinned: false }
             await updateRecents((list) => removeRecent(list, p))
             await forgetRecentThumbs([p])
-            return { pinned: entry.pinnedAt !== undefined }
+            return { pinned: entry.pinnedAt !== undefined, folders: entry.folders ?? [] }
           },
           pin: async (p) => {
             await updateRecents((list) => pinRecent(list, p, true, Date.now()))
+          },
+          file: async (p, ids) => {
+            await updateRecents((list) => addToFolders(list, p, ids))
           }
         }
       })
@@ -485,6 +505,16 @@ export function createExtensionApi(base: PdfxApi): PdfxApi {
       return clean ? updateRecents((list) => restoreRecent(list, clean, index)) : loadRecents()
     },
     pinRecent: (path, pinned) => updateRecents((list) => pinRecent(list, path, pinned, Date.now())),
+    getLibraryFolders: loadFolders,
+    libraryFolderOp: async (op) => {
+      const [folders, recents] = await Promise.all([loadFolders(), loadRecents()])
+      const clean = sanitizeFolderOp(op)
+      if (!clean) return { folders, recents }
+      const next = applyFolderOp({ folders, recents }, clean, Date.now())
+      if (next.folders !== folders) store.set(K_LIBRARY_FOLDERS, next.folders)
+      if (next.recents !== recents) store.set(K_RECENTS, next.recents)
+      return next
+    },
 
     // The library's grid pictures (issue #28) — IndexedDB, see
     // extension-recent-thumbs.ts. Same contract as desktop's main process:

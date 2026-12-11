@@ -261,6 +261,7 @@ Grunnprinsipp — tre lag som fanger hverandres hull:
 ## Fase 8 — Filhåndtering + sky (utgår for nå — Emils beslutning 2026-08-02)
 Synkmapper (OneDrive/Dropbox) dekker skybehovet implisitt allerede, og hjemskjerm/innholdssøk tas ikke opp igjen før appen har fått modne i drift. Punktene under står som tankegods, ikke plan.
 - Hjemskjerm: Nylige (20) + Favoritter med egendefinert rekkefølge og fargeetiketter
+  - [x] **Mapper og søk i biblioteket** (Emil, 2026-12-11, etter en lesers ønske om å sortere PDF-ene i Matte, Fysikk, Informatikk): bibliotekets egne mapper som et skall over Nylig lest, slik «Festet» er — aldri mappene på disken. Et dokument kan ligge i flere, og et dokument i en mappe faller ikke ut av 20-grensen. Søkefelt over navn og sti med «Alle faner»-regelen. `src/shared/library-folders.ts`, `test:library-folders`, `test:folders-desktop`. Markdown-notater ved siden av PDF-en ble vurdert og avslått: to vinduer side om side dekker det, og en redigerer er utenfor formålet
 - Innholdssøk på tvers av filer i valgt mappe
 - Sky: primært via synkmapper (OneDrive/Dropbox) + filovervåking; API-integrasjon bare hvis nødvendig
 - **Beslutningsport for distribusjon**: mupdf AGPL-avklaring, kodesignering, auto-oppdatering

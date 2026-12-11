@@ -8,6 +8,7 @@ import type {
   AiProviderId,
   AnnotateRequest,
   DeleteAnnotationRequest,
+  LibraryFolderOp,
   ManualUpdateChannel,
   ModifyAnnotationRequest,
   PdfxApi,
@@ -37,6 +38,8 @@ const api: PdfxApi = {
   restoreRecent: (entry: RecentFile, index: number) =>
     ipcRenderer.invoke('recents:restore', entry, index),
   pinRecent: (path: string, pinned: boolean) => ipcRenderer.invoke('recents:pin', path, pinned),
+  getLibraryFolders: () => ipcRenderer.invoke('library-folders:get'),
+  libraryFolderOp: (op: LibraryFolderOp) => ipcRenderer.invoke('library-folders:op', op),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   getPosition: (path: string) => ipcRenderer.invoke('position:get', path),
   getBookmarks: (path: string) => ipcRenderer.invoke('bookmarks:get', path),
