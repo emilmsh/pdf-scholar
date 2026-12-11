@@ -10,10 +10,14 @@ import type { LibraryFolder } from '../../../shared/types'
 import { cleanFolderName, folderNameTaken } from '../../../shared/library-folders'
 import { t } from '../i18n'
 import { IconFolder, IconMore, IconPlus } from './icons'
+import { scrollIntoRow, useSideScroll } from '../side-scroll'
 
 /** The MIME an entry carries when dragged onto a folder chip — ours alone, so
  *  nothing is pasted into a text field and the window's file drop ignores it */
 export const ENTRY_DRAG_MIME = 'application/x-pdfx-library-entry'
+
+/** How far the folder row's edges fade — the tab strip's measure */
+const ROW_FADE_PX = 28
 
 /** Closes on a press outside `ref` or on Esc. A press on `opener` (the button
  *  that opened the menu) is left to that button, which closes it itself —
@@ -126,6 +130,21 @@ export function FolderBar({
   const menuRef = useRef<HTMLDivElement>(null)
   useDismiss(menuRef, menu !== null, () => setMenu(null), '.folder-chip-more')
 
+  // One row that scrolls sideways, never wrapping onto a second (Emil,
+  // 2026-12-11: many folders over several rows read badly) — the tab strip's
+  // way, with «Ny mappe» kept in view at its end. The chosen folder and a
+  // name being edited are scrolled clear of the fades.
+  const rowRef = useRef<HTMLDivElement>(null)
+  const fade = useSideScroll(rowRef)
+  const scrolledOnce = useRef(false)
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    const el = row?.querySelector<HTMLElement>('.folder-chip.is-editing, .folder-chip-wrap.is-active, .folder-chip.is-active')
+    if (!row || !el) return
+    scrollIntoRow(row, el, ROW_FADE_PX, scrolledOnce.current ? 'smooth' : 'auto')
+    scrolledOnce.current = true
+  }, [current, renaming, folders.length])
+
   const openMenu = (id: string, el: HTMLElement): void => {
     const r = el.getBoundingClientRect()
     setMenu({ id, x: Math.min(r.left, window.innerWidth - 200), y: r.bottom + 4 })
@@ -152,6 +171,12 @@ export function FolderBar({
 
   return (
     <div className="library-folders" role="toolbar" aria-label={t('folders.bar')}>
+      <div
+        ref={rowRef}
+        className={`folder-row${fade.start ? ' fade-start' : ''}${fade.end ? ' fade-end' : ''}`}
+        // The options menu is placed from its chip; a scroll would leave it behind
+        onScroll={() => setMenu(null)}
+      >
       {folders.length > 0 && (
         <button
           className={`folder-chip${current === null ? ' is-active' : ''}`}
@@ -213,6 +238,7 @@ export function FolderBar({
           </span>
         )
       )}
+      </div>
       {creating ? (
         <span className="folder-chip is-editing">
           <IconFolder size={14} />

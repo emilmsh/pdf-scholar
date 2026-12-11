@@ -1367,11 +1367,57 @@ html.touch-ui .tab:not(.pinned) .tab-label {
 
 .library-folders {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin: 0 0 10px;
   padding: 0 4px 0 8px;
+}
+
+/* The folders scroll sideways in one row, as the tab strip does, and «Ny
+   mappe» stays at its end. The block padding keeps a chip's focus ring and
+   the drop outline inside the scroller, which would clip them. */
+.folder-row {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 3px;
+  margin: -3px 0 -3px -3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  --fade-start: 0px;
+  --fade-end: 0px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+
+.folder-row:empty {
+  display: none;
+}
+
+.folder-row::-webkit-scrollbar {
+  display: none;
+}
+
+.folder-row.fade-start {
+  --fade-start: 28px;
+}
+
+.folder-row.fade-end {
+  --fade-end: 28px;
+}
+
+.folder-row > * {
+  flex: none;
 }
 
 .folder-chip-wrap {
@@ -1446,10 +1492,13 @@ html.touch-ui .tab:not(.pinned) .tab-label {
 }
 
 .folder-chip-new {
+  flex: none;
+  white-space: nowrap;
   border: 1px dashed var(--border);
 }
 
 .folder-chip.is-editing {
+  flex: none;
   padding-right: 4px;
   background: var(--bg-elevated);
   border: 1px solid var(--accent);
