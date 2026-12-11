@@ -88,15 +88,50 @@ function readerWindow(): BrowserWindow | null {
   return wins.find((w) => w.webContents.id === lastFocused) ?? wins[0] ?? null
 }
 
+/** Requests in flight per window, so throttling comes back with the last */
+const inFlight = new Map<number, number>()
+
+/** A window behind others, or minimized, is one Chromium backgrounds: its
+ *  renderer then took SECONDS to take a request off IPC at zero CPU, and
+ *  pdf.js in it as long to read a file (measured 2026-12-11 with
+ *  scripts/probe-bridge-latency.mjs: 8 ms in front; minimized, «what is
+ *  open» 1–5 s and often past its 5 s, a passage in a file no tab held
+ *  17–21 s; Emil's citations from Claude Code timed out eight in a row while
+ *  he worked in Word). Every desktop test turns that backgrounding off for
+ *  the whole run, which is why none saw it. So for the moment a tool waits on
+ *  a window, the window is not throttled — and is again after, since a
+ *  reader's background PDF app should cost nothing. */
+function unthrottled(win: BrowserWindow): () => void {
+  const wc = win.webContents
+  const id = wc.id
+  inFlight.set(id, (inFlight.get(id) ?? 0) + 1)
+  wc.setBackgroundThrottling(false)
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    const left = (inFlight.get(id) ?? 1) - 1
+    if (left > 0) {
+      inFlight.set(id, left)
+      return
+    }
+    inFlight.delete(id)
+    if (!wc.isDestroyed()) wc.setBackgroundThrottling(true)
+  }
+}
+
 function ask(win: BrowserWindow, req: ViewRequest, timeoutMs: number): Promise<ViewReply> {
   return new Promise((done) => {
     const id = ++askSeq
+    const release = unthrottled(win)
     const timer = setTimeout(() => {
       pending.delete(id)
-      done({ ok: false, error: 'no-window' })
+      release()
+      done({ ok: false, error: 'timeout' })
     }, timeoutMs)
     pending.set(id, (reply) => {
       clearTimeout(timer)
+      release()
       done(reply)
     })
     win.webContents.send('tool-bridge:request', id, req)

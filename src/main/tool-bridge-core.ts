@@ -294,6 +294,9 @@ export function createBridgeHandler(deps: BridgeDeps): (line: string) => Promise
 
   async function context(env: BridgeEnvelope, policy: McpPolicy): Promise<BridgeReply> {
     const answer = await deps.view({ op: 'context' })
+    // No viewer window at all is «nothing open»; a window that did not answer
+    // in time is not (2026-12-11: a covered window, slow to answer, had a
+    // tool told no document was in front while one was)
     if (!answer.ok) return answer.error === 'no-window' ? { ok: true, op: 'context', open: null } : fail(answer.error)
     if (answer.op !== 'context') return fail('no-window')
     const open = answer.open
