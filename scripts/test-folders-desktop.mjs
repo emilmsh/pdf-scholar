@@ -23,7 +23,7 @@ import { cdp, openSocket, waitForPageTargets, launchApp, evaluate, sleep } from 
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
-const PORT = 9347
+const PORT = 9373
 
 let failures = 0
 const check = (label, cond, detail = '') => {
@@ -250,6 +250,60 @@ async function run() {
     await realClick(`document.querySelector('.recents-undo .toast-action')`, '«Angre»')
     await waitFor(() => Promise.resolve(state().libraryFolders.some((f) => f.id === fysikkId)), (v) => v, 'the undo')
     check('«Angre» brings the folder back with its document', state().recents.find((r) => r.name === 'paper-5.pdf').folders?.includes(fysikkId))
+
+    // ---------- 7. Many folders, the lowest row, and the grid ----------
+    console.log('\n7. a long menu from the lowest row, and the grid')
+    for (let i = 1; i <= 8; i++) {
+      await evaluate(send, `return window.api.libraryFolderOp({ kind: 'create', id: 'extra${i}', name: 'Emne ${i}' })`)
+    }
+    await evaluate(send, `localStorage.removeItem('pdfx-library-folder'); location.reload()`)
+    await waitFor(rows, (r) => r.length === 20, 'the list after a reload')
+    check('folders made elsewhere show after the library is drawn again', (await chips()).length === 13, String((await chips()).length))
+    // The lowest row whose folder button is wholly inside the box
+    const lowest = await evaluate(
+      send,
+      `const box = document.querySelector('.recents-box').getBoundingClientRect();
+       const items = [...document.querySelectorAll('.recent-item')].filter((li) => li.getBoundingClientRect().bottom <= box.bottom);
+       return items[items.length - 1].querySelector('.recent-name').textContent`
+    )
+    const lowRow = rowSel(lowest)
+    const rowAt = await evaluate(send, `const r = ${lowRow}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`)
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rowAt.x, y: rowAt.y })
+    await sleep(80)
+    const btn = await evaluate(send, `const r = ${lowRow}.querySelector('.recent-action[aria-label="Legg i mappe"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`)
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: btn.x, y: btn.y, button: 'left', clickCount: 1 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: btn.x, y: btn.y, button: 'left', clickCount: 1 })
+    const placed = await waitFor(
+      () => evaluate(send, `const m = document.querySelector('.folder-menu'); if (!m || m.style.visibility === 'hidden') return null;
+        const r = m.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, h: innerHeight, items: m.querySelectorAll('.folder-menu-item').length }`),
+      (m) => m !== null,
+      'the menu from the lowest row'
+    )
+    check('the lowest row’s menu lies wholly inside the window', placed.top >= 0 && placed.bottom <= placed.h, JSON.stringify(placed))
+    check('…with every folder in it and «Ny mappe …»', placed.items === 12, String(placed.items))
+    await key('Escape', 'Escape')
+
+    await realClick(`document.querySelector('.recents-view button[aria-label="Vis forsidene"]')`, 'the first-pages view')
+    await waitFor(() => evaluate(send, `return !!document.querySelector('.recents-grid')`), (v) => v, 'the grid')
+    await realClick(`document.querySelector('.recents-size button[aria-label="Mindre forsider"]')`, '«Mindre forsider»')
+    const card = await evaluate(send, `const r = document.querySelector('.recents-grid .recent-card').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }`)
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: card.x, y: card.y })
+    await sleep(250)
+    const fits = await evaluate(
+      send,
+      `const li = document.querySelector('.recents-grid .recent-item');
+       const bs = [...li.querySelectorAll('.recent-action')].map((b) => b.getBoundingClientRect());
+       const c = li.querySelector('.recent-cover').getBoundingClientRect();
+       const left = Math.min(...bs.map((b) => b.left)), right = Math.max(...bs.map((b) => b.right));
+       // A point on the cover's top strip beside the buttons still opens the document
+       const strip = li.querySelector('.recent-actions').getBoundingClientRect();
+       const beside = document.elementFromPoint(c.left + 4, strip.top + 4);
+       return { inside: left >= c.left - 1 && right <= c.right + 1, left: Math.round(left), right: Math.round(right),
+                cl: Math.round(c.left), cr: Math.round(c.right), beside: !!beside?.closest('.recent-card') }`
+    )
+    check('at the smallest size a card’s actions stay inside its cover', fits.inside, JSON.stringify(fits))
+    check('…and a press beside them on the cover still reaches the card', fits.beside, JSON.stringify(fits))
+    await shot('library-grid-small.png')
   } finally {
     await app.cleanup()
     rmSync(dir, { recursive: true, force: true })

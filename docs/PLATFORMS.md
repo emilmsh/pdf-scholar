@@ -618,7 +618,11 @@ regressions are treated as bugs, not as acceptable platform lag.
     and three grid sizes are identical everywhere (`src/shared/recents.ts`), with
     one desktop footnote: removing an entry leaves the OS's own recent-documents
     list (the Windows Jump List, the macOS Dock menu) alone, because Electron can
-    only clear that list whole. «Bla side for side» is renderer-only and
+    only clear that list whole. The library's folders and search (2026-12-11,
+    `src/shared/library-folders.ts`) are identical everywhere too: the folders
+    live in the state file on the desktop and in `chrome.storage` in the
+    extension, and both stores apply every change through the same rule.
+    «Bla side for side» is renderer-only and
     identical everywhere. The strip's own ways in (2026-10-28) are the
     desktop's for the same reason: the sideways-scrolling strip, «Alle faner»
     with its search on Ctrl+Shift+A and Ctrl+1–9 — the browser has its own tab

@@ -155,14 +155,22 @@ export default function Welcome({
   resume
 }: Props): React.JSX.Element {
   useLang()
-  const thumbs = useRecentThumbs(recents, recentsView === 'grid')
   const gridSize = recentsGridSizeOrDefault(recentsGridSize)
 
   // ---------- Folders and search ----------
   const [folders, setFolders] = useState<LibraryFolder[]>([])
+  // Read again whenever the recents are: the app refreshes those each time
+  // the library comes into view, and a folder made in another window must
+  // show up here as its documents do
   useEffect(() => {
-    void bridge.getLibraryFolders().then(setFolders)
-  }, [])
+    let stale = false
+    void bridge.getLibraryFolders().then((f) => {
+      if (!stale) setFolders(f)
+    })
+    return () => {
+      stale = true
+    }
+  }, [recents])
   const sortedFolders = useMemo(() => sortFolders(folders), [folders])
   const counts = useMemo(() => folderCounts(recents), [recents])
   const [folderChoice, setFolderChoice] = useState<string | null>(loadLibraryFolder)
@@ -180,12 +188,19 @@ export default function Welcome({
   const q = query.trim()
   // «Nylige» with nothing typed is the list as it always was; a search in it
   // covers the whole library, documents kept only in a folder included
-  const scope = currentFolder ? folderEntries(recents, currentFolder.id) : q ? recents : recentView(recents)
-  const shown = q ? searchRecents(scope, q) : scope
+  const currentId = currentFolder?.id ?? null
+  const shown = useMemo(() => {
+    const scope = currentId ? folderEntries(recents, currentId) : q ? recents : recentView(recents)
+    return q ? searchRecents(scope, q) : scope
+  }, [recents, currentId, q])
   const { pinned, recent } = splitRecents(shown)
+  // The grid pictures what it SHOWS: with folders the stored list is no
+  // longer bounded by the cap, and a first page drawn for every document ever
+  // filed would read every one of those files on the first look at the grid
+  const thumbs = useRecentThumbs(shown, recentsView === 'grid')
 
   /** The entry whose folder menu is open, and where */
-  const [entryMenu, setEntryMenu] = useState<{ path: string; x: number; y: number } | null>(null)
+  const [entryMenu, setEntryMenu] = useState<{ path: string; anchor: { left: number; top: number; bottom: number } } | null>(null)
   const menuEntry = entryMenu ? recents.find((r) => r.path === entryMenu.path) : undefined
 
   const folderOp = useCallback(
@@ -216,6 +231,8 @@ export default function Welcome({
     if (folderChoice === folder.id) chooseFolder(null)
     void folderOp({ kind: 'delete', id: folder.id })
     if (deletedTimerRef.current !== null) window.clearTimeout(deletedTimerRef.current)
+    // One «Angre» on offer at a time: this one replaces a removal's
+    setRemoved(null)
     setDeletedFolder({ folder, paths })
     deletedTimerRef.current = window.setTimeout(() => setDeletedFolder(null), 6000)
   }
@@ -270,6 +287,7 @@ export default function Welcome({
       const index = recents.findIndex((r) => r.path === entry.path)
       void bridge.removeRecent(entry.path).then(onRecentsChange)
       clearRemovedTimer()
+      setDeletedFolder(null)
       setRemoved({ entry, index: Math.max(0, index) })
       removedTimerRef.current = window.setTimeout(() => setRemoved(null), 6000)
     },
@@ -323,7 +341,7 @@ export default function Welcome({
           onClick={(e) => {
             if (menuOpen) return setEntryMenu(null)
             const b = e.currentTarget.getBoundingClientRect()
-            setEntryMenu({ path: r.path, x: b.left, y: b.bottom + 4 })
+            setEntryMenu({ path: r.path, anchor: { left: b.left, top: b.top, bottom: b.bottom } })
           }}
         >
           <IconFolder size={14} />
@@ -769,8 +787,7 @@ export default function Welcome({
         <EntryFolderMenu
           folders={sortedFolders}
           entryFolders={menuEntry.folders ?? []}
-          x={entryMenu.x}
-          y={entryMenu.y}
+          anchor={entryMenu.anchor}
           onToggle={(id, member) => void folderOp({ kind: 'file', id, path: menuEntry.path, member })}
           onCreate={(name) => createFolder(name, [menuEntry.path])}
           onClose={() => setEntryMenu(null)}

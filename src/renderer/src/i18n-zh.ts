@@ -174,6 +174,7 @@ export const zh: Dict = {
   'lib.search': '搜索文库',
   'lib.searchIn': '在“{name}”中搜索',
   'lib.searchNone': '没有与“{query}”匹配的文档',
+  'folders.bar': '文库文件夹',
   'folders.recent': '最近',
   'folders.new': '新建文件夹',
   'folders.newMenu': '新建文件夹…',

@@ -5,7 +5,7 @@
 // Every control here is a button that works the same by touch; dragging an
 // entry onto a chip is a shortcut on top, never the only way (feedback:
 // discoverability, touch parity).
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { LibraryFolder } from '../../../shared/types'
 import { cleanFolderName, folderNameTaken } from '../../../shared/library-folders'
 import { t } from '../i18n'
@@ -151,7 +151,7 @@ export function FolderBar({
   const menuFolder = menu ? folders.find((f) => f.id === menu.id) : undefined
 
   return (
-    <div className="library-folders" role="toolbar" aria-label={t('folders.entry')}>
+    <div className="library-folders" role="toolbar" aria-label={t('folders.bar')}>
       {folders.length > 0 && (
         <button
           className={`folder-chip${current === null ? ' is-active' : ''}`}
@@ -267,29 +267,43 @@ export function FolderBar({
 export function EntryFolderMenu({
   folders,
   entryFolders,
-  x,
-  y,
+  anchor,
   onToggle,
   onCreate,
   onClose
 }: {
   folders: readonly LibraryFolder[]
   entryFolders: readonly string[]
-  x: number
-  y: number
+  /** The button's box: the menu opens under it, or over it when there is no
+   *  room below (a low row in the list, which does not scroll the page) */
+  anchor: { left: number; top: number; bottom: number }
   onToggle(id: string, member: boolean): void
   onCreate(name: string): void
   onClose(): void
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const [creating, setCreating] = useState(folders.length === 0)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
   useDismiss(ref, true, onClose, '.recent-actions.is-open .recent-action[aria-haspopup]')
+  // Measured before paint, and again when the name field changes its height
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const { width, height } = el.getBoundingClientRect()
+    const below = anchor.bottom + 4
+    const top =
+      below + height <= window.innerHeight - 8
+        ? below
+        : Math.max(8, Math.min(anchor.top - 4 - height, window.innerHeight - 8 - height))
+    const left = Math.max(8, Math.min(anchor.left, window.innerWidth - 8 - width))
+    setPos((p) => (p && p.left === left && p.top === top ? p : { left, top }))
+  }, [anchor.left, anchor.top, anchor.bottom, creating, folders.length])
   return (
     <div
       ref={ref}
       className="tab-menu folder-menu"
       role="menu"
-      style={{ left: Math.min(x, window.innerWidth - 230), top: Math.min(y, window.innerHeight - 60) }}
+      style={pos ?? { left: anchor.left, top: anchor.bottom + 4, visibility: 'hidden' }}
     >
       {folders.map((f) => {
         const member = entryFolders.includes(f.id)

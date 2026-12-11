@@ -1302,6 +1302,26 @@ html.touch-ui .tab:not(.pinned) .tab-label {
 .recents-grid .recent-actions {
   top: 12px;
   right: 12px;
+  /* Held to the cover's width: at the smallest size a cover is ~78 px, and
+     with the folder and the conversation buttons a row of five would reach
+     past its left edge — they wrap onto a second row instead */
+  left: 12px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* …so the strip itself is as wide as the cover: only its buttons take a
+   press, and a press beside them still opens the document */
+.recents-grid .recent-item:hover .recent-actions,
+.recents-grid .recent-item:focus-within .recent-actions,
+.recents-grid .recent-actions.is-open {
+  pointer-events: none;
+}
+
+.recents-grid .recent-item:hover .recent-action,
+.recents-grid .recent-item:focus-within .recent-action,
+.recents-grid .recent-actions.is-open .recent-action {
+  pointer-events: auto;
 }
 
 .recents-grid .recent-action {
@@ -10846,8 +10866,19 @@ html.touch-ui .recent-action {
   height: 32px;
 }
 
+/* In the grid the strip spans the cover (it wraps there): only the buttons
+   take a tap, so the rest of the cover still opens the document */
+html.touch-ui .recents-grid .recent-actions {
+  pointer-events: none;
+}
+
+html.touch-ui .recents-grid .recent-action {
+  pointer-events: auto;
+}
+
+/* Room for folder, pin and remove — and «Vis samtaler» when there is one */
 html.touch-ui .recents-list .recent-row {
-  padding-right: 86px;
+  padding-right: 150px;
 }
 
 html.touch-ui .recents-list .recent-item:hover .recent-date,
