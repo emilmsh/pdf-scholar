@@ -6,6 +6,7 @@ import type {
   AiModelCatalog,
   AiProviderId,
   DocBookmark,
+  LibraryFolder,
   Patch,
   ReadingPosition,
   RecentFile,
@@ -14,6 +15,13 @@ import type {
 import { DEFAULT_AI_MODELS, DEFAULT_SETTINGS } from '../shared/defaults'
 import { sanitizeMcpPolicy, type McpPolicy } from '../shared/mcp'
 import { normalizeRecents, pinRecent, recordRecent, removeRecent, restoreRecent } from '../shared/recents'
+import {
+  addToFolders,
+  applyFolderOp,
+  normalizeFolders,
+  pruneFolderRefs,
+  sanitizeFolderOp
+} from '../shared/library-folders'
 import { sanitizeSession, type StoredSession } from '../shared/session'
 import { sanitizeFingerprints } from '../shared/doc-identity'
 import { DEFAULT_AI_PERSONALIZATION, mergeAiPersonalization } from '../shared/ai-personalization'
@@ -35,6 +43,9 @@ export interface WindowState {
 
 export interface AppState {
   recents: RecentFile[]
+  /** The library's folders (shared/library-folders.ts); what is in each is
+   *  recorded on the recents entries */
+  libraryFolders: LibraryFolder[]
   positions: Record<string, ReadingPosition>
   /** Per-file page bookmarks, keyed by the same path as `positions` */
   bookmarks: Record<string, DocBookmark[]>
@@ -94,6 +105,7 @@ const DEFAULT_AI: StoredAiConfig = {
 
 const DEFAULTS: AppState = {
   recents: [],
+  libraryFolders: [],
   positions: {},
   bookmarks: {},
   fingerprints: {},
@@ -146,10 +158,12 @@ export function getState(): AppState {
   let loaded: AppState
   try {
     const parsed = JSON.parse(readFileSync(stateFile(), 'utf-8'))
+    const libraryFolders = normalizeFolders(parsed.libraryFolders)
     loaded = {
       ...DEFAULTS,
       ...parsed,
-      recents: normalizeRecents(parsed.recents),
+      libraryFolders,
+      recents: pruneFolderRefs(normalizeRecents(parsed.recents), libraryFolders),
       fingerprints: sanitizeFingerprints(parsed.fingerprints),
       session: sanitizeSession(parsed.session),
       settings: mergeSettings(DEFAULTS.settings, parsed.settings ?? {}),
@@ -206,7 +220,10 @@ export function restoreRecentEntry(entry: RecentFile, index: number): RecentFile
   const state = getState()
   // Through the same shape check as a loaded file: this arrives over IPC
   const [clean] = normalizeRecents([entry])
-  if (clean) state.recents = restoreRecent(state.recents, clean, index)
+  if (clean) {
+    // …and its folders against the ones that still exist
+    state.recents = pruneFolderRefs(restoreRecent(state.recents, clean, index), state.libraryFolders)
+  }
   saveState()
   return state.recents
 }
@@ -216,6 +233,34 @@ export function pinRecentEntry(path: string, pinned: boolean): RecentFile[] {
   state.recents = pinRecent(state.recents, path, pinned, Date.now())
   saveState()
   return state.recents
+}
+
+/** The library's folders (shared/library-folders.ts). `op` arrives over IPC
+ *  and is shape-checked here; a change that cannot be made changes nothing. */
+export function libraryFolderChange(op: unknown): { folders: LibraryFolder[]; recents: RecentFile[] } {
+  const state = getState()
+  const clean = sanitizeFolderOp(op)
+  if (clean) {
+    const next = applyFolderOp(
+      { folders: state.libraryFolders, recents: state.recents },
+      clean,
+      Date.now()
+    )
+    if (next.folders !== state.libraryFolders || next.recents !== state.recents) {
+      state.libraryFolders = next.folders
+      state.recents = next.recents
+      saveState()
+    }
+  }
+  return { folders: state.libraryFolders, recents: state.recents }
+}
+
+/** A moved file's entry taking its old entry's folders along */
+export function fileRecentEntry(path: string, ids: string[]): void {
+  const state = getState()
+  const known = new Set(state.libraryFolders.map((f) => f.id))
+  state.recents = addToFolders(state.recents, path, ids.filter((id) => known.has(id)))
+  saveState()
 }
 
 export function setPosition(path: string, pos: ReadingPosition): void {

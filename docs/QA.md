@@ -317,6 +317,23 @@ dokumentet, og at kortene i PDF Scholars liste har samme nummer og ligger i
 én liste (pluginens egne tester, `claude plugin test .` i
 show-your-work-repoet, dekker tegningen og trykket, ikke en ekte sesjon).
 
+## 16. Mapper og søk i biblioteket (2026-12-11)
+
+**Gjør:** I biblioteket: «Ny mappe», skriv «Matte», Enter. Pek på et dokument
+og trykk mappeknappen: hak av «Matte» og lag «Fysikk» med «Ny mappe …» i samme
+meny. Dra et annet dokument til «Matte»-brikken. Velg «Matte»: bare dens
+dokumenter, krysset sier «Ta ut av «Matte»». Skriv i søkefeltet (navn eller en
+mappe i stien), Esc tømmer. Gi nytt navn og slett med «…» på den valgte
+brikken, «Angre» henter den tilbake. Gjør det samme i utvidelsen, og med
+berøring (knappene står alltid fram, forsiden åpner fortsatt ved trykk ved
+siden av dem).
+
+**Dekket av maskin:** `test:library-folders` (reglene, CI) og
+`test:folders-desktop` (den ekte appen, ekte peker og taster). Håndsjekk:
+utvidelsen og berøring (sveip raden sideveis med en finger og en styreplate),
+og at dra-og-slipp kjennes naturlig – også til en brikke som må rulles fram.
+Mange mapper er én rad som ruller sideveis (dekket av maskin).
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).

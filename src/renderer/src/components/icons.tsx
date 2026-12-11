@@ -93,7 +93,14 @@ export const IconFolderOpen = (p: IconProps): React.JSX.Element => (
   </Svg>
 )
 
-export const IconTextSettings = (p: IconProps): React.JSX.Element => (
+/** A closed folder — the library's folders (not the file system's) */
+export const IconFolder = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+  </Svg>
+)
+
+export const IconTextSettings =(p: IconProps): React.JSX.Element => (
   <Svg {...p}>
     <path d="M4 18L10.5 5h1L18 18M6.5 13.5h9" />
   </Svg>

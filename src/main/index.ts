@@ -78,8 +78,10 @@ import {
 } from './drafts'
 import {
   addRecent,
+  fileRecentEntry,
   getBookmarks,
   getState,
+  libraryFolderChange,
   mergeSettings,
   pinRecentEntry,
   removeRecentEntry,
@@ -1246,6 +1248,9 @@ function registerIpc(): void {
   ipcMain.handle('recents:pin', (_e, path: unknown, pinned: unknown): RecentFile[] =>
     typeof path === 'string' ? pinRecentEntry(path, pinned === true) : getState().recents
   )
+  // The library's folders (shared/library-folders.ts) — the op is checked there
+  ipcMain.handle('library-folders:get', () => getState().libraryFolders)
+  ipcMain.handle('library-folders:op', (_e, op: unknown) => libraryFolderChange(op))
 
   ipcMain.on('recent-thumbs:set', (_e, path: unknown, thumb: RecentThumb) => {
     if (!isRecent(path)) return
@@ -1476,10 +1481,13 @@ function registerIpc(): void {
             if (!entry) return { pinned: false }
             removeRecentEntry(p)
             await recentThumbs.forget(p)
-            return { pinned: entry.pinnedAt !== undefined }
+            return { pinned: entry.pinnedAt !== undefined, folders: entry.folders ?? [] }
           },
           pin: async (p) => {
             pinRecentEntry(p, true)
+          },
+          file: async (p, ids) => {
+            fileRecentEntry(p, ids)
           }
         }
       })

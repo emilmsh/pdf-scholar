@@ -192,7 +192,29 @@ export interface RecentFile {
    *  off the RECENTS_MAX cap, and the group lists them in pinning order, so a
    *  shelf of favourites stays where it was put. */
   pinnedAt?: number
+  /** The library folders the entry is in (their ids; shared/library-folders.ts)
+   *  — absent for an entry in none. Like a pin, a folder keeps the entry past
+   *  the RECENTS_MAX cap. */
+  folders?: string[]
 }
+
+/** A folder in the library: a name the reader sorts documents under. Not a
+ *  folder on disk — what is in it is recorded on the recents entries. */
+export interface LibraryFolder {
+  id: string
+  name: string
+  createdAt: number
+}
+
+/** One change to the library's folders (applyFolderOp in
+ *  shared/library-folders.ts). `create` with `paths` puts those documents in
+ *  the new folder at once — the entry menu's «Ny mappe …», and the undo of a
+ *  deletion. */
+export type LibraryFolderOp =
+  | { kind: 'create'; id: string; name: string; paths?: string[] }
+  | { kind: 'rename'; id: string; name: string }
+  | { kind: 'delete'; id: string }
+  | { kind: 'file'; id: string; path: string; member: boolean }
 
 /** What one recents entry shows in the library's grid view (issue #28). Taken
  *  from the open document while the grid is the chosen view, or — for an entry
@@ -1088,6 +1110,11 @@ export interface PdfxApi {
   restoreRecent(entry: RecentFile, index: number): Promise<RecentFile[]>
   /** Pin the entry into the «Festet» group, or let it go back among the rest */
   pinRecent(path: string, pinned: boolean): Promise<RecentFile[]>
+  /** The library's folders (shared/library-folders.ts) */
+  getLibraryFolders(): Promise<LibraryFolder[]>
+  /** Make, rename or delete a folder, or put a document in or out of one;
+   *  answers with both lists as they now stand */
+  libraryFolderOp(op: LibraryFolderOp): Promise<{ folders: LibraryFolder[]; recents: RecentFile[] }>
   getSettings(): Promise<Settings>
   getPosition(path: string): Promise<ReadingPosition | null>
   getPendingPath(): Promise<string | null>

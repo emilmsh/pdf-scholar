@@ -85,9 +85,12 @@ function memoryStores(present) {
       takeOut: async (p) => {
         const e = db.recents.find((r) => r.path === p)
         db.recents = db.recents.filter((r) => r.path !== p)
-        return { pinned: !!e?.pinnedAt }
+        return { pinned: !!e?.pinnedAt, folders: e?.folders }
       },
-      pin: async (p) => { db.recents = db.recents.map((r) => (r.path === p ? { ...r, pinnedAt: 1 } : r)) }
+      pin: async (p) => { db.recents = db.recents.map((r) => (r.path === p ? { ...r, pinnedAt: 1 } : r)) },
+      file: async (p, ids) => {
+        db.recents = db.recents.map((r) => (r.path === p ? { ...r, folders: [...new Set([...(r.folders ?? []), ...ids])] } : r))
+      }
     }
   }
   return { db, stores }
@@ -103,13 +106,14 @@ console.log('\n3. the rule: records follow a moved file')
   db.positions[OLD] = { page: 6, zoom: 1.25 }
   db.bookmarks[OLD] = [{ page: 3, title: 'Method' }]
   db.chats[OLD] = [conv('c1', 100)]
-  db.recents = [{ path: OLD, name: 'paper.pdf', lastOpened: 1, pinnedAt: 5 }, { path: NEW, name: 'Vaswani 2017.pdf', lastOpened: 2 }]
+  db.recents = [{ path: OLD, name: 'paper.pdf', lastOpened: 1, pinnedAt: 5, folders: ['math'] }, { path: NEW, name: 'Vaswani 2017.pdf', lastOpened: 2 }]
   const res = await I.rebindIdentity(NEW, 'Vaswani 2017.pdf', FP, { [OLD]: FP }, stores)
   check('the gone path is named', JSON.stringify(res.from) === JSON.stringify([OLD]))
   check('the position followed', db.positions[NEW]?.page === 6 && !(OLD in db.positions))
   check('the bookmarks followed', db.bookmarks[NEW]?.[0]?.title === 'Method' && !(OLD in db.bookmarks))
   check('the conversations followed', db.chats[NEW]?.[0]?.id === 'c1' && !(OLD in db.chats))
   check('the dead recents entry went, its pin came along', db.recents.length === 1 && db.recents[0].path === NEW && db.recents[0].pinnedAt === 1)
+  check('…and so did the library folders it was in', JSON.stringify(db.recents[0].folders) === JSON.stringify(['math']))
   check('the map holds the new path only', JSON.stringify(res.map) === JSON.stringify({ [NEW]: FP }), JSON.stringify(res.map))
 }
 

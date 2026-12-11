@@ -258,7 +258,9 @@ export type ViewRequest =
   | { op: 'holds'; path: string }
 
 export type ViewReply =
-  | { ok: false; error: 'locked' | 'unreadable' | 'no-window' }
+  // `timeout`: the window is there and did not answer in time — never read
+  // as «no window», which for «what is open» says no document is
+  | { ok: false; error: 'locked' | 'unreadable' | 'no-window' | 'timeout' }
   | { ok: true; op: 'holds'; holds: boolean }
   | { ok: true; op: 'cite'; found: boolean; whole: boolean; page: number; pageCount: number; hasText: boolean }
   | ReadReply
