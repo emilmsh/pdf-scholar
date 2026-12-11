@@ -364,6 +364,12 @@ console.log('\n9. reading, and what the reader has open')
   check('nothing in front', (await w.ask({ op: 'context' })).open === null)
   const none = world({ view: async () => ({ ok: false, error: 'no-window' }) })
   check('no window at all is «nothing in front», not an error', (await none.ask({ op: 'context' })).open === null)
+  // 2026-12-11: a covered window, slow to answer, had a tool told nothing
+  // was open while a document was
+  const late = world({ view: async () => ({ ok: false, error: 'timeout' }) })
+  const lateCtx = await late.ask({ op: 'context' })
+  check('a window that did not answer in time is NOT «nothing in front»: named as a timeout', lateCtx.ok === false && lateCtx.error === 'timeout')
+  check('…and nothing is listed for it', (await late.store.all()).length === 0)
 }
 
 // ---------- the MCP server's three tools, over a REAL pipe ----------
