@@ -231,6 +231,9 @@ const nb = {
   'folders.deleted': 'Mappen «{name}» er slettet – dokumentene er der fortsatt',
   'folders.entry': 'Legg i mappe',
   'folders.takeOut': 'Ta ut av «{name}»',
+  'folders.all': 'Alle mapper',
+  'folders.search': 'Søk i mapper',
+  'folders.searchNone': 'Ingen mapper passer',
   'folders.empty': 'Mappen er tom. Legg et dokument i den med mappeknappen på dokumentet, eller dra dokumentet til mappen.',
   'welcome.logoCredit': 'Logo av Elisabeth Walle',
 
@@ -1635,6 +1638,9 @@ const en: Dict = {
   'folders.deleted': 'Folder “{name}” deleted — the documents are still there',
   'folders.entry': 'Add to folder',
   'folders.takeOut': 'Remove from “{name}”',
+  'folders.all': 'All folders',
+  'folders.search': 'Search folders',
+  'folders.searchNone': 'No folders match',
   'folders.empty': 'This folder is empty. Add a document with the folder button on it, or drag the document onto the folder.',
   'welcome.logoCredit': 'Logo by Elisabeth Walle',
 
