@@ -777,7 +777,24 @@ try {
     const CUSTOM = 'Du er en kortfattet assistent for samfunnsøkonomer. Svar i punktform.'
     await hoodOpen()
     await navTo('Chat')
+    // Esc in the editor cancels THAT draft and nothing else: a real key press,
+    // since the dialog's own Esc listener runs first in the capture phase
     await clickReal('.hood-block[data-prompt="chat"] [data-action="edit"]', '«Rediger» on the chat\'s instructions')
+    await send('Input.insertText', { text: ' kladd' })
+    for (const type of ['rawKeyDown', 'keyUp'])
+      await send('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 })
+    await new Promise((r) => setTimeout(r, 200))
+    const escaped = await evaluate(send, `
+      return {
+        dialog: !!document.querySelector('.hood-dialog'),
+        editor: !!document.querySelector('.hood-block[data-prompt="chat"] textarea'),
+        shown: document.querySelector('.hood-block[data-prompt="chat"] .hood-text')?.textContent ?? '',
+        stored: localStorage.getItem('pdfx.aiPrompts')
+      }
+    `, PRELUDE)
+    ok(escaped.dialog && !escaped.editor, 'Esc in the editor closes the editor and leaves the dialog open')
+    ok(escaped.shown.startsWith('Du er forskningsassistenten') && !escaped.shown.includes('kladd') && escaped.stored === null, 'the draft is dropped and nothing is kept')
+    await clickReal('.hood-block[data-prompt="chat"] [data-action="edit"]', '«Rediger» again')
     const editing = await evaluate(send, `
       const ta = document.querySelector('.hood-block[data-prompt="chat"] textarea.hood-edit')
       return { open: !!ta, focused: document.activeElement === ta, prefilled: ta?.value.startsWith('Du er forskningsassistenten') }

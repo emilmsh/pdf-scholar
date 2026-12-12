@@ -63,7 +63,7 @@ CITATION RULES (important):
 export const OWN_HEADER = `
 
 THE READER'S OWN INSTRUCTIONS
-The reader wrote these in the app's settings and they apply to every request. Follow them, unless they conflict with the rules below about web search, citations or the answer language — those always apply.
+The reader wrote these in the app's settings and they apply to every request. Follow them, unless they conflict with the app's own rules in these instructions — about web search, citations, attached material and the answer language, before or after this section — which always apply.
 ---
 `
 

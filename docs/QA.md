@@ -334,6 +334,22 @@ utvidelsen og berøring (sveip raden sideveis med en finger og en styreplate),
 og at dra-og-slipp kjennes naturlig – også til en brikke som må rulles fram.
 Mange mapper er én rad som ruller sideveis, med «Alle mapper» (pilen) for en søkbar liste (dekket av maskin).
 
+## 17. Under panseret – se og endre det KI-funksjonene sender (2026-12-12)
+
+**Gjør:** KI-innstillingene → «Åpne Under panseret». Bla gjennom funksjonene
+med Anthropic, OpenAI og en kompatibel leverandør valgt: de faste reglene
+skal følge leverandøren. Endre chattens instruksjoner, lagre, still et
+spørsmål og se «Siste forespørsel». Skriv egne instruksjoner, slå dem av og
+på. Åpne det løsrevne assistentvinduet eller et vindu til og still et
+spørsmål der: endringen skal gjelde der også uten omstart. Tilbakestill én,
+så «Tilbakestill alt». Gjør det samme i utvidelsen.
+
+**Dekket av maskin:** `test:ai-prompts` (reglene, CI) og `test:ai-settings`
+(den ekte appen mot det serveren mottok, kompatibel leverandør). Håndsjekk:
+Anthropic og OpenAI i den ekte appen, utvidelsen, et andre vindu og det
+løsrevne assistentvinduet, og om svarene faktisk følger egne instruksjoner
+(ingen test kan se det).
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).

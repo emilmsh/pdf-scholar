@@ -4,7 +4,7 @@
 // is ai-under-the-hood.ts; the reader's own versions of the texts are
 // shared/ai-prompts.ts, kept by ai-prompts-store.ts. Only a function's own
 // text can be changed — the rules the app reads its answers by stay fixed.
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import type { AiConfigView } from '../../../shared/types'
 import { effectiveThinking } from '../../../shared/ai-provider-profile'
@@ -74,14 +74,20 @@ function EditableBlock({
   id,
   label,
   text,
-  prompts
+  prompts,
+  onDraft
 }: {
   id: PromptId
   label: string
   text: string
   prompts: AiPrompts
+  onDraft(open: boolean): void
 }): React.JSX.Element {
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraftState] = useState<string | null>(null)
+  const setDraft = (v: string | null): void => {
+    setDraftState(v)
+    onDraft(v !== null)
+  }
   const [showDefault, setShowDefault] = useState(false)
   const override = prompts.overrides[id]
   const lang = getLanguage()
@@ -144,8 +150,7 @@ function EditableBlock({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Escape') {
-                e.stopPropagation()
-                e.nativeEvent.stopImmediatePropagation()
+                e.preventDefault()
                 setDraft(null)
               } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault()
@@ -166,8 +171,12 @@ function EditableBlock({
   )
 }
 
-function OwnView({ prompts }: { prompts: AiPrompts }): React.JSX.Element {
-  const [draft, setDraft] = useState<string | null>(null)
+function OwnView({ prompts, onDraft }: { prompts: AiPrompts; onDraft(open: boolean): void }): React.JSX.Element {
+  const [draft, setDraftState] = useState<string | null>(null)
+  const setDraft = (v: string | null): void => {
+    setDraftState(v)
+    onDraft(v !== null)
+  }
   const text = draft ?? prompts.own.text
   const on = prompts.own.on
   const save = (): void => {
@@ -199,7 +208,10 @@ function OwnView({ prompts }: { prompts: AiPrompts }): React.JSX.Element {
         placeholder={t('hood.ownPlaceholder')}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          if (e.key === 'Escape' && draft !== null) {
+            e.preventDefault()
+            setDraft(null)
+          } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
             e.preventDefault()
             save()
           }
@@ -229,11 +241,13 @@ function OwnView({ prompts }: { prompts: AiPrompts }): React.JSX.Element {
 function EntryView({
   entry,
   config,
-  prompts
+  prompts,
+  onDraft
 }: {
   entry: HoodEntry
   config: AiConfigView
   prompts: AiPrompts
+  onDraft(open: boolean): void
 }): React.JSX.Element {
   const path = promptPath(config.provider)
   const pieces = entryPieces(entry, path)
@@ -259,7 +273,7 @@ function EntryView({
       <h3 className="keys-group-title">{t('hood.system')}</h3>
       {pieces.map((p) =>
         p.kind === 'request' && entry.edit?.where === 'system' ? (
-          <EditableBlock key={p.kind} id={entry.edit.id} label={t(PIECE_LABEL[p.kind])} text={p.text} prompts={prompts} />
+          <EditableBlock key={p.kind} id={entry.edit.id} label={t(PIECE_LABEL[p.kind])} text={p.text} prompts={prompts} onDraft={onDraft} />
         ) : (
           <Block
             key={p.kind}
@@ -289,7 +303,7 @@ function EntryView({
       )}
       {entry.document === 'whole' && path === 'anthropic' && <p className="hood-note">{t('hood.docAnthropic')}</p>}
       {entry.user !== null && entry.edit?.where === 'user' ? (
-        <EditableBlock id={entry.edit.id} label={t('hood.messageApp')} text={entry.user} prompts={prompts} />
+        <EditableBlock id={entry.edit.id} label={t('hood.messageApp')} text={entry.user} prompts={prompts} onDraft={onDraft} />
       ) : entry.user !== null ? (
         <Block label={t('hood.messageApp')} text={entry.user} />
       ) : (
@@ -374,6 +388,19 @@ export default function AiUnderTheHood({ onClose }: { onClose(): void }): React.
   const [config, setConfig] = useState<AiConfigView | null>(null)
   const prompts = useSyncExternalStore(onAiPromptsChange, readAiPrompts)
   const [confirmReset, setConfirmReset] = useState(false)
+  // A text being edited is never thrown away by a stray click: leaving it
+  // (another function, the ✕, Esc outside the editor) asks first, and a
+  // click beside the dialog does nothing while it is open
+  const drafting = useRef(false)
+  const onDraft = useCallback((open: boolean) => {
+    drafting.current = open
+  }, [])
+  const mayLeave = (): boolean => !drafting.current || window.confirm(t('hood.discardDraft'))
+  const close = (): void => {
+    if (!mayLeave()) return
+    drafting.current = false
+    onClose()
+  }
   useEffect(() => {
     let live = true
     void bridge.aiGetConfig().then((c) => live && setConfig(c))
@@ -384,13 +411,17 @@ export default function AiUnderTheHood({ onClose }: { onClose(): void }): React.
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== 'Escape') return
+      // Inside an editor Esc belongs to the editor: it cancels that draft
+      if (e.target instanceof Element && e.target.closest('.hood-edit')) return
       e.preventDefault()
       e.stopPropagation()
-      onClose()
+      closeRef.current()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onClose])
+  }, [])
+  const closeRef = useRef(close)
+  closeRef.current = close
   // The texts follow the interface language (and the answer language it names)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const entries = useMemo(() => hoodEntries(), [config, lang, prompts])
@@ -406,7 +437,11 @@ export default function AiUnderTheHood({ onClose }: { onClose(): void }): React.
       type="button"
       className={`hood-nav-item${section === id ? ' is-active' : ''}`}
       aria-current={section === id ? 'true' : undefined}
-      onClick={() => setSection(id)}
+      onClick={() => {
+        if (id === section || !mayLeave()) return
+        drafting.current = false
+        setSection(id)
+      }}
     >
       {label}
       {mark(id) && <span className="hood-nav-mark">{mark(id)}</span>}
@@ -416,14 +451,14 @@ export default function AiUnderTheHood({ onClose }: { onClose(): void }): React.
     <div
       className="confirm-overlay"
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose()
+        if (e.target === e.currentTarget && !drafting.current) onClose()
       }}
     >
       <div className="shortcuts-dialog hood-dialog" role="dialog" aria-modal="true" aria-label={t('hood.title')}>
         <div className="shortcuts-head">
           <div className="shortcuts-title-row">
             <h2 className="shortcuts-title">{t('hood.title')}</h2>
-            <button className="shortcuts-close" onClick={onClose} aria-label={t('app.close')}>
+            <button className="shortcuts-close" onClick={close} aria-label={t('app.close')}>
               ✕
             </button>
           </div>
@@ -480,9 +515,9 @@ export default function AiUnderTheHood({ onClose }: { onClose(): void }): React.
               // rather than a moment of another provider's rules
               <p className="hood-note">…</p>
             ) : entry ? (
-              <EntryView key={entry.id} entry={entry} config={config} prompts={prompts} />
+              <EntryView key={entry.id} entry={entry} config={config} prompts={prompts} onDraft={onDraft} />
             ) : section === 'own' ? (
-              <OwnView prompts={prompts} />
+              <OwnView prompts={prompts} onDraft={onDraft} />
             ) : section === 'settings' ? (
               <SettingsView config={config} />
             ) : (
