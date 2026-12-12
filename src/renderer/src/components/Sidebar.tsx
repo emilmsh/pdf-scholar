@@ -11,10 +11,10 @@ import {
 import type { PageAnnotation } from '../annotations'
 import type { DocBookmark } from '../../../shared/types'
 import { bookmarkRows, indentBookmark } from '../../../shared/bookmarks'
+import { foldForSearch } from '../../../shared/text-fold'
 import type { DocAttachment } from '../attachments'
 import { attachmentExtension, canOpenAttachment, isPdfAttachment } from '../../../shared/attachments'
 import { t, useLang } from '../i18n'
-import { foldForSearch } from '../../../shared/text-fold'
 import { shortcutLabel } from '../keymap'
 import { bridge, isElectron } from '../bridge'
 import {
@@ -794,8 +794,6 @@ function AnnotationList({
   }, [docAuthors, authorFilter])
 
   const filtered = useMemo(() => {
-    // Locale-independent fold: «İ» -> i + combining dot is neutralized, while
-    // ASCII «IO» still folds to «io» on a Turkish machine.
     const needle = foldForSearch(query.trim())
     const typeGroup = TYPE_FILTERS.find((g) => g.key === typeFilter)
     return flat.filter(({ record }) => {
@@ -804,9 +802,8 @@ function AnnotationList({
       if (withComment !== null && !!(record.contents ?? '').trim() !== withComment) return false
       if (authorFilter !== null && (record.author ?? '').trim() !== authorFilter) return false
       if (!needle) return true
-      const haystack = foldForSearch(
-        `${record.contents ?? ''} ${excerpts.get(record.id) ?? ''} ${record.author ?? ''}`
-      )
+      const haystack =
+        foldForSearch(`${record.contents ?? ''} ${excerpts.get(record.id) ?? ''} ${record.author ?? ''}`)
       return haystack.includes(needle)
     })
   }, [flat, query, colorFilter, typeFilter, withComment, authorFilter, excerpts])

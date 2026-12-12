@@ -1491,6 +1491,53 @@ html.touch-ui .tab:not(.pinned) .tab-label {
   color: var(--text);
 }
 
+.folder-all {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+}
+
+.folder-all:hover,
+.folder-all.is-open {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Placed from its button (fixed), not the tab bar's corner */
+.tab-all-menu.folder-all-menu {
+  position: fixed;
+  width: 280px;
+  z-index: 70;
+}
+
+.folder-all-menu .menu-item.folder-all-item {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-all-spacer {
+  flex: none;
+  width: 14px;
+}
+
+.folder-all-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-all-menu .menu-item.is-active .folder-all-name {
+  color: var(--accent);
+}
+
 .folder-chip-new {
   flex: none;
   white-space: nowrap;

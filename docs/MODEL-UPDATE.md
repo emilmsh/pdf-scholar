@@ -190,7 +190,8 @@ The agent's run:
    - Anthropic: https://docs.anthropic.com/en/docs/about-claude/models
    - OpenAI: https://platform.openai.com/docs/models
    - Gemini: https://ai.google.dev/gemini-api/docs/models (ids) and /pricing
-   - xAI: https://docs.x.ai/developers/models
+   - xAI: https://docs.grok.com/developers/models (docs.x.ai redirects here
+     as of 2026-12-07)
    - Mistral: https://docs.mistral.ai/getting-started/models
    - Groq: https://console.groq.com/docs/models (production tier only) and
      /docs/deprecations

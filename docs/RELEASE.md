@@ -194,7 +194,15 @@ npm run test:annot-edit  # a mark can be corrected: handles reachable AND workin
 npm run test:quick-ai    # the selection bubble: no reasoning leak, the wait is visible
 npm run test:ai-settings # the AI settings flow, personalization save/reset included
 npm run test:listing     # the Store copy still parses out of the doc
+npm run check:i18n       # strings the added languages (zh) still read in English
 ```
+
+**Fill the added languages' gaps.** A string is written in nb + en alone; the
+added languages (Chinese today) read it in English until it is translated
+(src/renderer/src/i18n.ts, the two tiers). `check:i18n` lists each missing key
+with its English text — translate them all in one change before the tag, so a
+release does not show English inside a Chinese interface for longer than one
+version. A release with gaps left is allowed (Emil, 2026-12-12), not the aim.
 
 **And the one that needs your keys** — CI cannot run it, and it is the only
 check that asks the providers whether the models we ship still work:

@@ -258,7 +258,9 @@ async function run() {
     }
     await evaluate(send, `localStorage.removeItem('pdfx-library-folder'); location.reload()`)
     await waitFor(rows, (r) => r.length === 20, 'the list after a reload')
-    check('folders made elsewhere show after the library is drawn again', (await chips()).length === 13, String((await chips()).length))
+    // The folders arrive a moment after the recents
+    const drawn = await waitFor(chips, (c) => c.length === 13, 'the folder chips after a reload').catch(() => null)
+    check('folders made elsewhere show after the library is drawn again', drawn?.length === 13, String(drawn?.length))
     // ONE row that scrolls sideways, never a second line (Emil, 2026-12-11)
     const rowGeo = () =>
       evaluate(
@@ -309,6 +311,50 @@ async function run() {
     check('the chosen last folder is in view, clear of the fades', g2?.inside, JSON.stringify(g2))
     check('…with its options button reachable', g2?.moreReached, JSON.stringify(g2))
     await shot('library-folders-row.png')
+    // «Alle mapper»: every folder in one list, searchable (Emil, 2026-12-12)
+    const allAt = await evaluate(
+      send,
+      `const b = document.querySelector('.folder-all'); if (!b) return null;
+       const r = b.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2;
+       return { x, y, reached: !!document.elementFromPoint(x, y)?.closest('.folder-all') }`
+    )
+    check('the row offers «Alle mapper», reachable by a real pointer', allAt?.reached, JSON.stringify(allAt))
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: allAt.x, y: allAt.y })
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: allAt.x, y: allAt.y, button: 'left', clickCount: 1 })
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: allAt.x, y: allAt.y, button: 'left', clickCount: 1 })
+    const list = await waitFor(
+      () =>
+        evaluate(
+          send,
+          `const m = document.querySelector('.folder-all-menu'); if (!m) return null;
+           const r = m.getBoundingClientRect();
+           return { names: [...m.querySelectorAll('.folder-all-name')].map((n) => n.textContent),
+                    focused: document.activeElement?.classList.contains('tab-all-search'),
+                    inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }`
+        ),
+      (v) => v !== null,
+      'the folder list'
+    )
+    check('it lists «Nylige» and every folder', list.names.length === 12 && list.names[0] === 'Nylige', JSON.stringify(list.names))
+    check('…inside the window, with the caret in its search field', list.inside && list.focused, JSON.stringify(list))
+    await shot('library-folders-all.png')
+    await type('emne 2')
+    const filtered = await evaluate(send, `return [...document.querySelectorAll('.folder-all-menu .folder-all-name')].map((n) => n.textContent)`)
+    check('typing narrows the list to the folders that match', filtered.length === 1 && /^Emne 2 /.test(filtered[0]), JSON.stringify(filtered))
+    await key('Enter', 'Enter')
+    const chosen = await waitFor(
+      () =>
+        evaluate(
+          send,
+          `const w = document.querySelector('.folder-row .folder-chip-wrap.is-active'); if (!w) return null;
+           const row = document.querySelector('.folder-row').getBoundingClientRect(), r = w.getBoundingClientRect();
+           return { name: w.textContent, open: !!document.querySelector('.folder-all-menu'),
+                    inside: r.left >= row.left + 20 && r.right <= row.right - 20 }`
+        ),
+      (v) => v !== null && /Emne 2 /.test(v.name) && v.inside,
+      'Enter to choose the folder'
+    )
+    check('Enter chooses it, closes the list and scrolls its chip into view', !chosen.open && chosen.inside, JSON.stringify(chosen))
     await evaluate(send, `localStorage.removeItem('pdfx-library-folder'); location.reload()`)
     await waitFor(rows, (r) => r.length === 20, 'the list after a reload')
     // The lowest row whose folder button is wholly inside the box

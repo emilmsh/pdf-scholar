@@ -7,6 +7,7 @@
 // Recording is the whole trick: while this dialog listens for a chord it takes
 // the keyboard away from the app (keymap.ts's capture flag), because otherwise
 // binding 'T' would also toggle the panel behind the dialog.
+import { foldForSearch } from '../../../shared/text-fold'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   assignBinding,
@@ -30,7 +31,6 @@ import {
 } from '../keymap'
 import type { CommandId, KeymapOverrides } from '../keymap'
 import { t, useLang } from '../i18n'
-import { foldForSearch } from '../../../shared/text-fold'
 import type { MsgKey } from '../i18n'
 import { isMac } from '../platform'
 import { IconPlus, IconReset } from './icons'
@@ -186,9 +186,6 @@ export default function ShortcutsDialog({ onChange, onClose }: Props): React.JSX
   }, [recording, conflict, onClose])
 
   const commands = useMemo(() => {
-    // Locale-independent fold: «İ» -> i + combining dot is neutralized, while
-    // ASCII «IO» still folds to «io» on a Turkish machine (toLocaleLowerCase
-    // there gives «ıo»). Both sides go through the same rule.
     const q = foldForSearch(query.trim())
     if (!q) return COMMANDS
     return COMMANDS.filter((c) => {

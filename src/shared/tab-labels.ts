@@ -16,7 +16,7 @@
 // Identity still compares the whole name.
 //
 // Pure, so test:tab-labels can hold the rules.
-import { foldForSearch } from './text-fold'
+import { foldForSearch, matchesAllWords } from './text-fold'
 
 export interface TabLabelInput {
   name: string
@@ -57,9 +57,7 @@ export function folderOf(path: string): string {
   return segments[segments.length - 1] ?? ''
 }
 
-function fold(s: string): string {
-  return foldForSearch(s)
-}
+const fold = foldForSearch
 
 /** A name as a tab shows it: without a trailing «.pdf», unless that is all
  *  there is */
@@ -68,12 +66,14 @@ export function shownName(name: string): string {
   return bare === '' ? name : bare
 }
 
+/** How many leading characters of `a` and `b` are alike, case-folded. The
+ *  count indexes the names THEMSELVES (the split cuts them there), so they are
+ *  compared a character at a time — folding the whole name first can change
+ *  its length («İ» folds to two code units, «ﬁ» to two letters). */
 function sharedLength(a: string, b: string): number {
-  const x = fold(a)
-  const y = fold(b)
-  const n = Math.min(x.length, y.length)
+  const n = Math.min(a.length, b.length)
   let i = 0
-  while (i < n && x[i] === y[i]) i++
+  while (i < n && (a[i] === b[i] || fold(a[i]) === fold(b[i]))) i++
   return i
 }
 
@@ -145,8 +145,5 @@ export function tabLabels(tabs: readonly TabLabelInput[]): TabLabel[] {
 /** The «Alle faner» search: every word of the query must occur in the name or
  *  the path, case-folded; an empty query keeps every tab. */
 export function matchesTabQuery(tab: TabLabelInput, query: string): boolean {
-  const words = fold(query).split(/\s+/).filter((w) => w !== '')
-  if (words.length === 0) return true
-  const hay = fold(`${tab.name} ${tab.path}`)
-  return words.every((w) => hay.includes(w))
+  return matchesAllWords(`${tab.name} ${tab.path}`, query)
 }

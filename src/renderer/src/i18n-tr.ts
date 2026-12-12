@@ -190,6 +190,9 @@ export const tr: Dict = {
   'folders.deleted': '“{name}” klasörü silindi — belgeler hâlâ yerinde',
   'folders.entry': 'Klasöre ekle',
   'folders.takeOut': '“{name}” klasöründen çıkar',
+  'folders.all': 'Tüm klasörler',
+  'folders.search': 'Klasörlerde ara',
+  'folders.searchNone': 'Eşleşen klasör yok',
   'folders.empty':
     'Bu klasör boş. Belgeyi üzerindeki klasör düğmesiyle ekleyin veya belgeyi klasörün üzerine sürükleyin.',
   'welcome.logoCredit': 'Logo: Elisabeth Walle',

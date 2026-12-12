@@ -53,12 +53,14 @@ const list = (n) => Array.from({ length: n }, (_, i) => entry(i))
   check('æøå and CJK pass untouched', F.cleanFolderName('Økonomi 经济') === 'Økonomi 经济')
   const fs = [{ id: 'a', name: 'Fysikk', createdAt: 1 }]
   check('a name is taken case-folded', F.folderNameTaken(fs, 'FYSIKK') && !F.folderNameTaken(fs, 'Fysikk', 'a'))
+  const nfd = [{ id: 'b', name: 'A\u030Arsrapporter', createdAt: 1 }]
+  check('«Årsrapporter» typed is taken by the same name stored as A + ring', F.folderNameTaken(nfd, 'Årsrapporter'))
   // The machine may be Turkish: toLocaleLowerCase() would fold IO to ıo and
   // İ to i + U+0307, so neither pair would be seen as the same name.
-  check('ASCII I folds to i even on a Turkish OS', F.folderNameTaken([{ id: 'b', name: 'IO', createdAt: 1 }], 'io'))
+  check('ASCII I folds to i even on a Turkish OS', F.folderNameTaken([{ id: 'c', name: 'IO', createdAt: 1 }], 'io'))
   check(
     'Turkish İ and i name the same folder',
-    F.folderNameTaken([{ id: 'c', name: 'İçindekiler', createdAt: 1 }], 'içindekiler')
+    F.folderNameTaken([{ id: 'd', name: 'İçindekiler', createdAt: 1 }], 'içindekiler')
   )
   const sorted = F.sortFolders([
     { id: '1', name: 'Kurs 10', createdAt: 0 },

@@ -2,9 +2,17 @@
 // Simplified Chinese (i18n-zh.ts) and Turkish (i18n-tr.ts), a module-level
 // store, and a hook so components re-render on language change (several
 // components are memoized — prop cascades are not enough). Non-React modules
-// (exports, prompts) call t() at use time. `nb` is the master: `Dict` is its
-// key set, so a string added here without its English, Chinese and Turkish
-// lines fails typecheck.
+// (exports, prompts) call t() at use time.
+//
+// Two tiers (Emil, 2026-12-12: supporting a language must not make every
+// change heavier):
+//  - FULL: `nb` is the master and `Dict` its key set; `en` is typed `Dict`, so
+//    a string added here without its English line fails typecheck.
+//  - ADDED: every other language (`zh`, `tr`) is a `Partial<Dict>`. A key it
+//    lacks reads as English, so a change is written in nb + en alone, and
+//    `npm run check:i18n` lists what the added languages miss — filled in one
+//    batch before a release (docs/RELEASE.md § 1). A key the master does not
+//    have is still a type error, and test:i18n holds the {placeholders}.
 import { useSyncExternalStore } from 'react'
 import { zh } from './i18n-zh'
 import { tr } from './i18n-tr'
@@ -233,6 +241,9 @@ const nb = {
   'folders.deleted': 'Mappen «{name}» er slettet – dokumentene er der fortsatt',
   'folders.entry': 'Legg i mappe',
   'folders.takeOut': 'Ta ut av «{name}»',
+  'folders.all': 'Alle mapper',
+  'folders.search': 'Søk i mapper',
+  'folders.searchNone': 'Ingen mapper passer',
   'folders.empty': 'Mappen er tom. Legg et dokument i den med mappeknappen på dokumentet, eller dra dokumentet til mappen.',
   'welcome.logoCredit': 'Logo av Elisabeth Walle',
 
@@ -1651,6 +1662,9 @@ const en: Dict = {
   'folders.deleted': 'Folder “{name}” deleted — the documents are still there',
   'folders.entry': 'Add to folder',
   'folders.takeOut': 'Remove from “{name}”',
+  'folders.all': 'All folders',
+  'folders.search': 'Search folders',
+  'folders.searchNone': 'No folders match',
   'folders.empty': 'This folder is empty. Add a document with the folder button on it, or drag the document onto the folder.',
   'welcome.logoCredit': 'Logo by Elisabeth Walle',
 
@@ -2814,7 +2828,15 @@ const en: Dict = {
   'update.extDownload': 'Download'
 }
 
-const DICTIONARIES: Record<Lang, Dict> = { nb, en, zh, tr }
+const DICTIONARIES: Record<Lang, Partial<Dict>> = { nb, en, zh, tr }
+
+/** The dictionaries as written, for test:i18n and check:i18n: which keys an
+ *  added language lacks, and whether its placeholders match English */
+export const DICTIONARY_SOURCES: { readonly nb: Dict; readonly en: Dict; readonly added: Readonly<Record<Exclude<Lang, 'nb' | 'en'>, Partial<Dict>>> } = {
+  nb,
+  en,
+  added: { zh, tr }
+}
 
 export function resolveLanguage(pref: LanguagePreference): Lang {
   // A stored preference is untrusted like any other stored value: a newer
@@ -2898,7 +2920,8 @@ export function useLang(): Lang {
 }
 
 export function t(key: MsgKey, vars?: Record<string, string | number>): string {
-  let out = DICTIONARIES[current][key]
+  // An added language that has not caught up reads as English
+  let out = DICTIONARIES[current][key] ?? en[key]
   if (vars) {
     for (const [name, value] of Object.entries(vars)) {
       out = out.replaceAll(`{${name}}`, String(value))
