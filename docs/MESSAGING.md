@@ -646,6 +646,12 @@ app looks like.)*
   2026-09-03: a prompt on every request trains the click-through)*; **Off**
   blocks every AI request in the transport layer, so a stored key cannot leak
   content by accident
+- **Under the hood** (in the AI settings): every AI feature's instructions as
+  they are sent, the fixed rules the app adds around them, what rides along,
+  and the last request this window sent — shown, never stored *(Emil,
+  2026-12-12: «et dashbord som viser alt som skjer under panseret»; say
+  "see exactly what is sent", never "the app hides nothing" — the provider's
+  own processing is beyond what any page here can show)*
 - With a local model (Ollama, LM Studio), questions also stay on the machine
 - An AI tool you turn on (Claude Code, Claude Desktop, Codex, …) reads your
   notes and conversations through a read-only server on your own machine, and

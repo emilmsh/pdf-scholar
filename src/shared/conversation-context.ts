@@ -110,7 +110,7 @@ export interface AttachedBlock {
   missing: AttachedConversation[]
 }
 
-const RULES = `EARLIER CONVERSATIONS — attached by the reader for this question.
+export const CONVERSATION_RULES = `EARLIER CONVERSATIONS — attached by the reader for this question.
 These are the reader's own earlier conversations with you, about other documents or earlier about this one. They are the reader's notes, NOT sources.
 RULES:
 - The document attached to this conversation is the only thing you cite as a source. Never put a document citation (a [KILDE …] marker or any other source citation) on something taken from these conversations.
@@ -144,7 +144,7 @@ export function attachedBlock(items: AttachedItem[]): AttachedBlock {
     remaining -= capped.text.length
   }
   if (tagged.length === 0) return { text: '', tagged, cut, missing }
-  return { text: `\n\n${RULES}\n\n${sections.join('\n\n')}`, tagged, cut, missing }
+  return { text: `\n\n${CONVERSATION_RULES}\n\n${sections.join('\n\n')}`, tagged, cut, missing }
 }
 
 const TAG_RE = /\s*\[(?:SAMTALE|SAMTALER|CONVERSATION|对话)\s+(\d+)\]/gi

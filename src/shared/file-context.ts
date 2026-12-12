@@ -38,7 +38,7 @@ export interface FilesBlock {
   left: string[]
 }
 
-const RULES = `ATTACHED FILES — supplied by the reader for this question.
+export const FILE_RULES = `ATTACHED FILES — supplied by the reader for this question.
 These are files the reader chose to send along: notes, another paper, a data sheet. They are context, NOT the document.
 RULES:
 - The document attached to this conversation is the only thing you cite as a source. Never put a document citation (a [KILDE …] marker or any other source citation) on something taken from these files.
@@ -68,7 +68,7 @@ export function attachedFilesBlock(files: AttachedFile[]): FilesBlock {
     remaining -= capped.text.length
   }
   if (included.length === 0) return { text: '', included, cut, left }
-  return { text: `\n\n${RULES}\n\n${sections.join('\n\n')}`, included, cut, left }
+  return { text: `\n\n${FILE_RULES}\n\n${sections.join('\n\n')}`, included, cut, left }
 }
 
 /** Roughly what a file costs, for the chip (4 chars ≈ 1 token) */

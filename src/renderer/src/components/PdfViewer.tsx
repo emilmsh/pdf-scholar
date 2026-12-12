@@ -25,6 +25,7 @@ import type {
   ViewRotation
 } from '../../../shared/types'
 import { bridge, isElectron, isExtension } from '../bridge'
+import { sendAiChat } from '../ai-under-the-hood'
 import {
   hasPendingPassage,
   onPassageRequest,
@@ -7156,7 +7157,7 @@ export default function PdfViewer({
     // System + document block are byte-identical to the chat panel so the
     // Anthropic prompt cache is shared; the search instruction is in the user
     // message only.
-    const result = await bridge.aiChat({
+    const result = await sendAiChat({
       requestId,
       system: chatSystem() + (prep.excerpt ? excerptSystemNote() : ''),
       messages: [{ role: 'user', text: semanticSearchPrompt(query) }],

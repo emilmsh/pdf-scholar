@@ -22,6 +22,7 @@
 // Desktop-session test (CDP against the built app) — same harness as
 // test:windows / shoot-screenshots; throwaway profile, never touches real state.
 import { createServer } from 'node:http'
+import { writeFileSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cdp, openSocket, waitForPageTargets, launchApp, evaluate } from './lib/cdp.mjs'
@@ -34,6 +35,7 @@ import { cdp, openSocket, waitForPageTargets, launchApp, evaluate } from './lib/
  *  test:live and test:streams, which expect one answer per model id. */
 async function startQuotaServer() {
   const prompts = []
+  const systems = []
   let calls = 0
   const server = createServer(async (req, res) => {
     let raw = ''
@@ -52,6 +54,7 @@ async function startQuotaServer() {
         return {}
       }
     })()
+    systems.push(body.messages?.[0]?.role === 'system' ? body.messages[0].content : null)
     prompts.push(
       (body.messages ?? []).reduce(
         (n, m) => n + (typeof m.content === 'string' ? m.content.length : 0),
@@ -78,6 +81,7 @@ async function startQuotaServer() {
   return {
     baseUrl: `http://127.0.0.1:${port}/v1`,
     promptLengths: () => prompts,
+    systems: () => systems,
     close: () => new Promise((r) => server.close(r))
   }
 }
@@ -576,6 +580,100 @@ try {
       second < first,
       `the second request carried less document than the refused one (${first} -> ${second} chars)`
     )
+
+    // ---------- «Under panseret»: what was sent, shown as it was sent ----------
+    //
+    // Opened from the AI settings by a REAL pointer (the row is one line under
+    // the providers), the dialog lists every function with its instructions
+    // and the fixed rules this provider path adds, and «Siste forespørsel»
+    // shows the request the quota server just received — byte for byte.
+    const shot = async (name) => {
+      if (!process.env.SHOT_DIR) return
+      const s = await send('Page.captureScreenshot', { format: 'png' })
+      writeFileSync(join(process.env.SHOT_DIR, name), Buffer.from(s.data, 'base64'))
+    }
+    const hoodLink = await evaluate(send, `
+      // The panel is shut by now (the quota section ends with it folded
+      // away); open it the way a reader does, from the toolbar
+      const panelWidth = () => document.querySelector('.ai-panel')?.getBoundingClientRect().width ?? 0
+      if (panelWidth() < 100) {
+        ;(byTitle('Assistent') ?? byTitle('Assistant')).click()
+        for (let i = 0; i < 40 && panelWidth() < 200; i++) await sleep(100)
+        await sleep(400)
+      }
+      document.querySelector('.ai-model').click()
+      for (let i = 0; i < 30 && !document.querySelector('.ai-model-menu'); i++) await sleep(100)
+      document.querySelector('.ai-model-more').click()
+      for (let i = 0; i < 50 && !document.querySelector('.ai-settings'); i++) await sleep(100)
+      const b = document.querySelector('.ai-hood-open')
+      if (!b) return { x: 0, y: 0, reachable: false, why: 'settings=' + !!document.querySelector('.ai-settings') + ' menu=' + !!document.querySelector('.ai-model-menu') + ' more=' + !!document.querySelector('.ai-model-more') }
+      // The panel slides in: measure once it has stopped moving
+      let w = -1
+      for (let i = 0; i < 40; i++) {
+        const now = document.querySelector('.ai-settings').getBoundingClientRect().width
+        if (now === w && now > 150) break
+        w = now
+        await sleep(100)
+      }
+      b.scrollIntoView({ block: 'center' })
+      await sleep(150)
+      const r = b.getBoundingClientRect()
+      const x = r.left + r.width / 2
+      const y = r.top + r.height / 2
+      const at = document.elementFromPoint(x, y)
+      return { x, y, reachable: at === b, why: at === b ? '' : 'at=' + (at?.className ?? at?.tagName) + ' rect=' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') + ' vh=' + innerHeight }
+    `, PRELUDE)
+    ok(hoodLink?.reachable === true, `the «Under panseret» link sits in the AI settings, reachable by a real pointer${hoodLink?.why ? ' (' + hoodLink.why + ')' : ''}`)
+    if (hoodLink) {
+      for (const type of ['mousePressed', 'mouseReleased'])
+        await send('Input.dispatchMouseEvent', { type, x: hoodLink.x, y: hoodLink.y, button: 'left', clickCount: 1 })
+    }
+    const hood = await evaluate(send, `
+      for (let i = 0; i < 30 && !document.querySelector('.hood-dialog .hood-block'); i++) await sleep(100)
+      const d = document.querySelector('.hood-dialog')
+      if (!d) return null
+      const r = d.getBoundingClientRect()
+      const labels = [...d.querySelectorAll('.hood-block-label')].map((l) => l.textContent)
+      const fixed = [...d.querySelectorAll('.hood-block.is-locked .hood-block-label')].map((l) => l.textContent)
+      return {
+        inWindow: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+        nav: [...d.querySelectorAll('.hood-nav-item')].map((b) => b.textContent),
+        active: d.querySelector('.hood-nav-item.is-active')?.textContent,
+        own: d.querySelector('.hood-block:not(.is-locked) .hood-text')?.textContent ?? '',
+        labels,
+        fixed
+      }
+    `, PRELUDE)
+    ok(hood !== null, 'the link opens the dialog')
+    ok(hood?.inWindow === true, 'inside the window')
+    ok(hood?.nav.length === 12, `twelve entries: ten functions, the settings sent, the last request (got ${hood?.nav.length})`)
+    ok(/forskningsassistenten|research assistant/.test(hood?.own ?? ''), 'it opens on the chat, its own instructions first')
+    ok(
+      (hood?.fixed ?? []).some((l) => /sitater|Citation/.test(l)) && (hood?.fixed ?? []).some((l) => /Svarspråk|Answer language/.test(l)),
+      `this provider path's fixed rules are shown as fixed: the citation rules and the answer language (got ${JSON.stringify(hood?.fixed)})`
+    )
+    await shot('hood-chat.png')
+
+    const lastShown = await evaluate(send, `
+      const d = document.querySelector('.hood-dialog')
+      const item = [...d.querySelectorAll('.hood-nav-item')].at(-1)
+      item.click()
+      for (let i = 0; i < 20 && document.querySelector('.hood-detail')?.dataset.section !== 'last'; i++) await sleep(50)
+      await sleep(100)
+      return document.querySelector('.hood-detail .hood-block .hood-text')?.textContent ?? null
+    `, PRELUDE)
+    const sentSystem = quota.systems().at(-1)
+    ok(
+      typeof sentSystem === 'string' && lastShown === sentSystem.replace(/^\n+/, ''),
+      '«Siste forespørsel» shows the instructions exactly as the server received them'
+    )
+    await shot('hood-last.png')
+    const closed = await evaluate(send, `
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      for (let i = 0; i < 20 && document.querySelector('.hood-dialog'); i++) await sleep(50)
+      return !document.querySelector('.hood-dialog') && !!document.querySelector('.ai-settings')
+    `, PRELUDE)
+    ok(closed, 'Esc closes the dialog and leaves the settings open')
   } finally {
     await quota.close()
   }

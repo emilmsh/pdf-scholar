@@ -7878,6 +7878,180 @@ button.bookmark-fold:hover {
   color: var(--danger);
 }
 
+/* «Under panseret»: one line in the AI settings, the rest in its own dialog
+   (AiUnderTheHood.tsx) — a prompt needs a reading width the panel lacks */
+.ai-hood-open {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.ai-hood-open:hover {
+  text-decoration: underline;
+}
+
+.shortcuts-dialog.hood-dialog {
+  width: min(1040px, calc(100vw - 48px));
+  height: min(820px, calc(100vh - 32px));
+}
+
+.hood-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.hood-nav {
+  flex: none;
+  width: 200px;
+  padding: 10px 8px 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.hood-nav-group {
+  margin: 12px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.hood-nav-group:first-child {
+  margin-top: 2px;
+}
+
+.hood-nav-item {
+  display: block;
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.hood-nav-item:hover {
+  background: var(--hover);
+}
+
+.hood-nav-item.is-active {
+  background: var(--active);
+  color: var(--accent);
+}
+
+.hood-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 14px 22px 22px;
+  overflow-y: auto;
+}
+
+.hood-detail .keys-group-title {
+  margin-top: 18px;
+}
+
+.hood-detail-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.hood-desc,
+.hood-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.hood-sends {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.hood-block {
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.hood-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hood-block-tag {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--hover);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.hood-block.is-locked .hood-text {
+  color: var(--text-secondary);
+}
+
+.hood-text {
+  margin: 0;
+  padding: 8px 10px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hood-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.hood-facts dt {
+  color: var(--text-secondary);
+}
+
+.hood-facts dd {
+  margin: 0;
+}
+
+.hood-doc {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.hood-doc summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.hood-doc .hood-text {
+  max-height: none;
+}
+
 /* The providers, divided by what each asks for (AiSettings.tsx): a heading
    per kind, then one row per provider that folds out to its fields. Folded,
    the list is a scan of what exists and what is already set up. */

@@ -12,6 +12,7 @@ import type { AiAccessMode, AiConfigView, AiProviderId, FileError } from '../../
 import { bridge } from '../bridge'
 import { errorText, t, useLang } from '../i18n'
 import { DEFAULT_AZURE_API_VERSION } from '../../../shared/defaults'
+import AiUnderTheHood from './AiUnderTheHood'
 
 /** The compat service menu's row for a URL that is no preset: a marker for
  *  the select, never stored */
@@ -77,6 +78,8 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   // place), the browser round-trip in flight, and a failure to show under it
   const [chatgptAccount, setChatgptAccount] = useState(config.chatgpt.account)
   const [chatgptWaiting, setChatgptWaiting] = useState(false)
+  // «Under panseret»: what the AI features send, in a dialog of its own
+  const [hood, setHood] = useState(false)
   const [chatgptError, setChatgptError] = useState<FileError | null>(null)
   /** The rows folded out. All start folded: the fields live in this
    *  component's state, so folding a row loses nothing typed in it */
@@ -487,6 +490,14 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
       })}
         </div>
       ))}
+      {/* What leaves, for the reader who wants to know: one line here, the
+          whole of it in a dialog wide enough to read a prompt in */}
+      <div className="ai-settings-heading">{t('hood.settingsTitle')}</div>
+      <p className="ai-field-hint">{t('hood.settingsHint')}</p>
+      <button type="button" className="ai-hood-open" onClick={() => setHood(true)}>
+        {t('hood.open')}
+      </button>
+      {hood && <AiUnderTheHood onClose={() => setHood(false)} />}
       <p className="ai-settings-note">
         {t('ai.settingsNote')}
         {/* One sentence per storage mode, saying what actually protects the key
