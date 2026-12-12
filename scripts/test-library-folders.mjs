@@ -53,6 +53,8 @@ const list = (n) => Array.from({ length: n }, (_, i) => entry(i))
   check('æøå and CJK pass untouched', F.cleanFolderName('Økonomi 经济') === 'Økonomi 经济')
   const fs = [{ id: 'a', name: 'Fysikk', createdAt: 1 }]
   check('a name is taken case-folded', F.folderNameTaken(fs, 'FYSIKK') && !F.folderNameTaken(fs, 'Fysikk', 'a'))
+  const nfd = [{ id: 'b', name: 'A\u030Arsrapporter', createdAt: 1 }]
+  check('«Årsrapporter» typed is taken by the same name stored as A + ring', F.folderNameTaken(nfd, 'Årsrapporter'))
   const sorted = F.sortFolders([
     { id: '1', name: 'Kurs 10', createdAt: 0 },
     { id: '2', name: 'kurs 2', createdAt: 0 },

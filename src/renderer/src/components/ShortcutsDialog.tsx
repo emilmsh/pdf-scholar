@@ -7,6 +7,7 @@
 // Recording is the whole trick: while this dialog listens for a chord it takes
 // the keyboard away from the app (keymap.ts's capture flag), because otherwise
 // binding 'T' would also toggle the panel behind the dialog.
+import { foldForSearch } from '../../../shared/text-fold'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import {
   assignBinding,
@@ -185,13 +186,13 @@ export default function ShortcutsDialog({ onChange, onClose }: Props): React.JSX
   }, [recording, conflict, onClose])
 
   const commands = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = foldForSearch(query.trim())
     if (!q) return COMMANDS
     return COMMANDS.filter((c) => {
-      if (commandLabel(c).toLowerCase().includes(q)) return true
-      if (t(CATEGORY_LABELS[c.category]).toLowerCase().includes(q)) return true
+      if (foldForSearch(commandLabel(c)).includes(q)) return true
+      if (foldForSearch(t(CATEGORY_LABELS[c.category])).includes(q)) return true
       // Searching for the KEY is the other way in: "what does F11 do?"
-      return bindingsFor(c.id).some((chord) => formatChord(chord).toLowerCase().includes(q))
+      return bindingsFor(c.id).some((chord) => foldForSearch(formatChord(chord)).includes(q))
     })
   }, [query])
 

@@ -17,7 +17,7 @@ const SRC = fileURLToPath(new URL('../src/shared/tab-labels.ts', import.meta.url
 
 const dir = mkdtempSync(join(tmpdir(), 'tab-labels-'))
 const out = join(dir, 'tab-labels.mjs')
-await build({ entryPoints: [SRC], outfile: out, format: 'esm', bundle: false, logLevel: 'silent' })
+await build({ entryPoints: [SRC], outfile: out, format: 'esm', bundle: true, logLevel: 'silent' })
 const L = await import(pathToFileURL(out).href)
 
 let failures = 0
@@ -167,6 +167,47 @@ eq(L.matchesTabQuery(t1, 'syv 2016'), false, 'every word must occur')
 eq(L.matchesTabQuery(t1, 'io'), true, 'the folder counts')
 eq(L.matchesTabQuery({ name: 'Økonomi.pdf', path: 'C:\\Økonomi.pdf' }, 'øko'), true, 'æøå fold')
 eq(L.matchesTabQuery(t1, '.*'), false, 'regex characters are literal')
+
+// --- The same on every machine, in every Unicode form (src/shared/text-fold.ts)
+// A Turkish system lower-cases «I» to «ı» in toLocaleLowerCase: the search must
+// not follow the machine's locale. The locale is stood in for by patching
+// toLocaleLowerCase itself, which is the call the old rule made.
+{
+  const own = String.prototype.toLocaleLowerCase
+  String.prototype.toLocaleLowerCase = function () {
+    return own.call(this, 'tr')
+  }
+  try {
+    eq(L.matchesTabQuery(t1, 'io'), true, 'a Turkish system still finds «IO» by «io»')
+    eq(L.matchesTabQuery(t1, 'IO hort'), true, 'and by «IO»')
+  } finally {
+    String.prototype.toLocaleLowerCase = own
+  }
+}
+const tr = { name: 'İçindekiler.pdf', path: 'C:\\Belgeler\\İçindekiler.pdf' }
+eq(L.matchesTabQuery(tr, 'içindekiler'), true, '«İ» is found by «i» (no stray combining dot)')
+eq(L.matchesTabQuery(tr, 'İÇİNDE'), true, 'and by itself')
+const nfd = 'A\u030Arsrapport 2025.pdf'
+eq(L.matchesTabQuery({ name: nfd, path: 'C:\\' + nfd }, 'årsrapport'), true, '«Å» stored as A + ring is found by «å»')
+eq(L.matchesTabQuery({ name: 'Årsrapport.pdf', path: 'C:\\Årsrapport.pdf' }, 'a\u030Ars'), true, 'and the other way round')
+eq(L.matchesTabQuery({ name: 'Cafe\u0301 study.pdf', path: 'C:\\x.pdf' }, 'café'), true, '«é» in either form')
+eq(L.matchesTabQuery({ name: '\uFB01nance.pdf', path: 'C:\\x.pdf' }, 'finance'), true, 'a «ﬁ» ligature reads as «fi»')
+eq(L.matchesTabQuery({ name: '\uFF30\uFF24\uFF26 guide.pdf', path: 'C:\\x.pdf' }, 'pdf guide'), true, 'full-width letters read as plain')
+eq(L.matchesTabQuery({ name: 'Årsrapport.pdf', path: 'C:\\Årsrapport.pdf' }, 'arsrapport'), false, '«å» is not «a»: accents are not folded')
+eq(L.matchesTabQuery({ name: 'résumé.pdf', path: 'C:\\résumé.pdf' }, 'resume'), false, 'nor «é» to «e»')
+
+// The split between names that begin alike still cuts the NAME where they
+// part, also when a folded character is longer than the original («İ» is two
+// code units folded, «ﬁ» two letters)
+{
+  const [a, b] = labels('C:\\a\\İstanbul İktisat Dergisi 2019.pdf', 'C:\\a\\İstanbul İktisat Dergisi 2021.pdf')
+  eq([a.head + a.tail, b.head + b.tail], ['İstanbul İktisat Dergisi 2019', 'İstanbul İktisat Dergisi 2021'], 'head + tail is still the whole name')
+  eq([a.tail, b.tail], ['2019', '2021'], 'and the cut falls where they part')
+}
+{
+  const [a] = labels('C:\\a\\\uFB01nance and growth 2019.pdf', 'C:\\a\\\uFB01nance and growth 2021.pdf')
+  eq(a.tail, '2019', 'a ligature in the shared part does not move the cut')
+}
 
 if (failures > 0) {
   console.error(`\n${failures} failure(s)`)

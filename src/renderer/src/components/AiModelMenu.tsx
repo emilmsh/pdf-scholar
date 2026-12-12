@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AiConfigView, AiProviderId, ThinkingLevel } from '../../../shared/types'
 import { effectiveThinking, thinkingLevels } from '../../../shared/ai-provider-profile'
+import { foldForSearch } from '../../../shared/text-fold'
 import { compareVendors, remoteModel } from '../../../shared/ai-model-catalog'
 import { bridge } from '../bridge'
 import { t, useLang } from '../i18n'
@@ -315,11 +316,11 @@ export function ModelQuickMenu({
   }
 
   // Flat search results across every provider, from the UNFILTERED lists
-  const f = filter.trim().toLowerCase()
+  const f = foldForSearch(filter.trim())
   const allGroups = searching ? buildGroups(true) : []
   const hits = allGroups.flatMap((g) =>
     g.entries
-      .filter((e) => e.label.toLowerCase().includes(f) || e.value.toLowerCase().includes(f))
+      .filter((e) => foldForSearch(e.label).includes(f) || foldForSearch(e.value).includes(f))
       .map((e) => ({ ...e, group: g }))
   )
   // The text as an id of its own, under the hits: a provider that already

@@ -8,6 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryFolder } from '../../../shared/types'
 import { cleanFolderName, folderNameTaken } from '../../../shared/library-folders'
+import { matchesAllWords } from '../../../shared/text-fold'
 import { t } from '../i18n'
 import { IconChevronDown, IconFolder, IconMore, IconPlus } from './icons'
 import { scrollIntoRow, useSideScroll } from '../side-scroll'
@@ -126,11 +127,8 @@ function AllFolders({
   useDismiss(ref, true, onClose, '.folder-all')
   // «Nylige» first, as in the row; a search lists the folders alone
   const rows = useMemo(() => {
-    const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
-    const hits = folders.filter((f) => {
-      const name = f.name.toLocaleLowerCase()
-      return words.every((w) => name.includes(w))
-    })
+    const words = query.split(/\s+/).filter(Boolean)
+    const hits = folders.filter((f) => matchesAllWords(f.name, query))
     const all: { id: string | null; name: string }[] = hits.map((f) => ({ id: f.id, name: f.name }))
     return words.length ? all : [{ id: null, name: t('folders.recent') }, ...all]
   }, [folders, query])
