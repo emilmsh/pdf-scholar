@@ -5,11 +5,11 @@
 // Every control here is a button that works the same by touch; dragging an
 // entry onto a chip is a shortcut on top, never the only way (feedback:
 // discoverability, touch parity).
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { LibraryFolder } from '../../../shared/types'
 import { cleanFolderName, folderNameTaken } from '../../../shared/library-folders'
 import { t } from '../i18n'
-import { IconFolder, IconMore, IconPlus } from './icons'
+import { IconChevronDown, IconFolder, IconMore, IconPlus } from './icons'
 import { scrollIntoRow, useSideScroll } from '../side-scroll'
 
 /** The MIME an entry carries when dragged onto a folder chip — ours alone, so
@@ -102,6 +102,99 @@ function NameField({
   )
 }
 
+/** Every folder in one list, for the row that has more than it shows (Emil,
+ *  2026-12-12): the tab strip's «Alle faner» for the library. Type a few
+ *  letters, ↑/↓, Enter — or press a row. */
+function AllFolders({
+  folders,
+  counts,
+  current,
+  anchor,
+  onSelect,
+  onClose
+}: {
+  folders: readonly LibraryFolder[]
+  counts: Map<string, number>
+  current: string | null
+  anchor: { right: number; bottom: number }
+  onSelect(id: string | null): void
+  onClose(): void
+}): React.JSX.Element {
+  const ref = useRef<HTMLDivElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const [query, setQuery] = useState('')
+  useDismiss(ref, true, onClose, '.folder-all')
+  // «Nylige» first, as in the row; a search lists the folders alone
+  const rows = useMemo(() => {
+    const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean)
+    const hits = folders.filter((f) => {
+      const name = f.name.toLocaleLowerCase()
+      return words.every((w) => name.includes(w))
+    })
+    const all: { id: string | null; name: string }[] = hits.map((f) => ({ id: f.id, name: f.name }))
+    return words.length ? all : [{ id: null, name: t('folders.recent') }, ...all]
+  }, [folders, query])
+  const [highlight, setHighlight] = useState(() => Math.max(0, folders.findIndex((f) => f.id === current) + 1))
+  useEffect(() => {
+    listRef.current?.querySelector('.is-highlighted')?.scrollIntoView({ block: 'nearest' })
+  }, [highlight, query])
+  const choose = (id: string | null): void => {
+    onSelect(id)
+    onClose()
+  }
+  const right = Math.max(8, window.innerWidth - anchor.right)
+  return (
+    <div
+      ref={ref}
+      className="tab-all-menu folder-all-menu"
+      role="dialog"
+      aria-label={t('folders.all')}
+      style={{ right, top: anchor.bottom + 4, maxHeight: Math.max(160, window.innerHeight - anchor.bottom - 16) }}
+    >
+      <input
+        className="tab-all-search"
+        type="search"
+        autoFocus
+        value={query}
+        placeholder={t('folders.search')}
+        aria-label={t('folders.search')}
+        spellCheck={false}
+        onChange={(e) => {
+          setQuery(e.target.value)
+          setHighlight(0)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            const n = rows.length
+            if (n > 0) setHighlight((h) => (h + (e.key === 'ArrowDown' ? 1 : n - 1)) % n)
+          } else if (e.key === 'Enter') {
+            e.preventDefault()
+            const row = rows[Math.min(highlight, rows.length - 1)]
+            if (row) choose(row.id)
+          }
+        }}
+      />
+      <div className="tab-all-list" ref={listRef}>
+        {rows.length === 0 && <div className="tab-all-empty">{t('folders.searchNone')}</div>}
+        {rows.map((r, i) => (
+          <div key={r.id ?? ''} className={`tab-all-row${i === highlight ? ' is-highlighted' : ''}`}>
+            <button
+              className={`menu-item folder-all-item${r.id === current ? ' is-active' : ''}`}
+              aria-current={r.id === current ? 'true' : undefined}
+              onClick={() => choose(r.id)}
+            >
+              {r.id !== null ? <IconFolder size={14} /> : <span className="folder-all-spacer" aria-hidden="true" />}
+              <span className="folder-all-name">{r.name}</span>
+              {r.id !== null && <span className="folder-chip-count">{counts.get(r.id) ?? 0}</span>}
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function FolderBar({
   folders,
   counts,
@@ -136,6 +229,7 @@ export function FolderBar({
   // name being edited are scrolled clear of the fades.
   const rowRef = useRef<HTMLDivElement>(null)
   const fade = useSideScroll(rowRef)
+  const [all, setAll] = useState<{ right: number; bottom: number } | null>(null)
   const scrolledOnce = useRef(false)
   useLayoutEffect(() => {
     const row = rowRef.current
@@ -239,6 +333,33 @@ export function FolderBar({
         )
       )}
       </div>
+      {/* Offered once the row holds more than it shows */}
+      {(fade.start || fade.end || all) && (
+        <button
+          className={`folder-all${all ? ' is-open' : ''}`}
+          title={t('folders.all')}
+          aria-label={t('folders.all')}
+          aria-haspopup="dialog"
+          aria-expanded={all !== null}
+          onClick={(e) => {
+            if (all) return setAll(null)
+            const r = e.currentTarget.getBoundingClientRect()
+            setAll({ right: r.right, bottom: r.bottom })
+          }}
+        >
+          <IconChevronDown size={14} />
+        </button>
+      )}
+      {all && (
+        <AllFolders
+          folders={folders}
+          counts={counts}
+          current={current}
+          anchor={all}
+          onSelect={onSelect}
+          onClose={() => setAll(null)}
+        />
+      )}
       {creating ? (
         <span className="folder-chip is-editing">
           <IconFolder size={14} />
