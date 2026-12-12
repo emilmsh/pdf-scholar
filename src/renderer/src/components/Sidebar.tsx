@@ -11,6 +11,7 @@ import {
 import type { PageAnnotation } from '../annotations'
 import type { DocBookmark } from '../../../shared/types'
 import { bookmarkRows, indentBookmark } from '../../../shared/bookmarks'
+import { foldForSearch } from '../../../shared/text-fold'
 import type { DocAttachment } from '../attachments'
 import { attachmentExtension, canOpenAttachment, isPdfAttachment } from '../../../shared/attachments'
 import { t, useLang } from '../i18n'
@@ -793,7 +794,7 @@ function AnnotationList({
   }, [docAuthors, authorFilter])
 
   const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase()
+    const needle = foldForSearch(query.trim())
     const typeGroup = TYPE_FILTERS.find((g) => g.key === typeFilter)
     return flat.filter(({ record }) => {
       if (colorFilter && colorDistance(record.color, colorFilter) > 0.06) return false
@@ -802,7 +803,7 @@ function AnnotationList({
       if (authorFilter !== null && (record.author ?? '').trim() !== authorFilter) return false
       if (!needle) return true
       const haystack =
-        `${record.contents ?? ''} ${excerpts.get(record.id) ?? ''} ${record.author ?? ''}`.toLowerCase()
+        foldForSearch(`${record.contents ?? ''} ${excerpts.get(record.id) ?? ''} ${record.author ?? ''}`)
       return haystack.includes(needle)
     })
   }, [flat, query, colorFilter, typeFilter, withComment, authorFilter, excerpts])

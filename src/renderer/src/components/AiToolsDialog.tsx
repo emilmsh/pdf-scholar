@@ -16,6 +16,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FileError } from '../../../shared/types'
 import type { McpDocument, McpPolicy, McpStatus, McpTarget } from '../../../shared/mcp'
+import { matchesAllWords } from '../../../shared/text-fold'
 import { sharesWithAny } from '../../../shared/mcp'
 import { docNameFromPath } from '../../../shared/chat-history'
 import { bridge } from '../bridge'
@@ -93,12 +94,8 @@ export default function AiToolsDialog({
 
   const shown = useMemo(() => {
     if (!docs) return []
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    if (words.length === 0) return docs
-    return docs.filter((d) => {
-      const hay = `${d.name} ${d.title ?? ''}`.toLowerCase()
-      return words.every((w) => hay.includes(w))
-    })
+    if (query.trim() === '') return docs
+    return docs.filter((d) => matchesAllWords(`${d.name} ${d.title ?? ''}`, query))
   }, [docs, query])
 
   const toggleTool = async (target: McpTarget, on: boolean): Promise<void> => {
