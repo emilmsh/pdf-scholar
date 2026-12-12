@@ -1,14 +1,15 @@
 // Simplified Chinese (zh-CN) — issue #32. Machine-translated by Claude from
 // the English dictionary (the Norwegian is the author's original); corrections
-// from native speakers are welcome as pull requests. Same keys as `nb` in
-// i18n.ts, in the same order — `Dict` makes a missing one a type error, so
-// every new string gets its Chinese line in the same change.
+// from native speakers are welcome as pull requests. An ADDED language (the
+// tiers are in i18n.ts): the same keys as `nb`, in the same order, but a key
+// missing here reads as English until `npm run check:i18n` lists it and it is
+// filled in before a release. A key `nb` does not have is a type error.
 //
 // Conventions: full-width punctuation（，。：、“”）, product names untouched,
 // labels short, "第 {page} 页" for page references.
 import type { Dict } from './i18n'
 
-export const zh: Dict = {
+export const zh: Partial<Dict> = {
   'app.cancel': '取消',
   'app.save': '保存',
   'app.close': '关闭',

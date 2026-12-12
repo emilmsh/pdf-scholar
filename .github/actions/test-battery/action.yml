@@ -182,6 +182,10 @@ runs:
     # the «Alle faner» search
     - run: npm run test:tab-labels
       shell: bash
+    # The dictionaries' two tiers: English full, an added language's
+    # placeholders the same as English, a missing key read as English
+    - run: npm run test:i18n
+      shell: bash
     # Tab groups: each group one unbroken run with its chip in front, no
     # pinned tab in one, the tab being read never folded away, Ctrl+Tab and
     # the keyboard move passing over a folded group, and the groups through
