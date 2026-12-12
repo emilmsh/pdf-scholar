@@ -10,6 +10,7 @@
 // everything that arrives from a renderer or a stored file is untrusted input.
 // Pure functions: scripts/test-library-folders.mjs runs them as they are.
 import type { LibraryFolder, LibraryFolderOp, RecentFile } from './types'
+import { foldForSearch } from './text-fold'
 import { RECENTS_MAX } from './defaults'
 import { matchesTabQuery } from './tab-labels'
 
@@ -37,7 +38,7 @@ export function cleanFolderName(raw: unknown): string | null {
   return [...name].slice(0, FOLDER_NAME_MAX).join('').trim()
 }
 
-const fold = (s: string): string => s.toLocaleLowerCase()
+const fold = foldForSearch
 
 /** Another folder already has this name (case-folded) */
 export function folderNameTaken(folders: readonly LibraryFolder[], name: string, except?: string): boolean {
