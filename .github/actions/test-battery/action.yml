@@ -181,6 +181,9 @@ runs:
     # alike split where they part, identical names carry their folder, and
     # the «Alle faner» search
     - run: npm run test:tab-labels
+      shell: bash
+    # The dictionaries' two tiers: English full, an added language's
+    # placeholders the same as English, a missing key read as English
     - run: npm run test:i18n
       shell: bash
     # Tab groups: each group one unbroken run with its chip in front, no
