@@ -249,7 +249,7 @@ Chromium's list then replaces a measured one.
   the quoting of the family in the stack, and that the default produces NO
   override at all (the shipped CSS renders bit-identically — the same
   assertion `test:theme-tune` makes).
-- **Strings** in all three dictionaries, nb master, en, zh.
+- **Strings** in nb (master) and en; the added languages (zh) catch up through `check:i18n` before a release.
 - **Screenshots** are unaffected: the default is unchanged, and the shipped
   set is shot in the default (`feedback-screenshots-by-hand`).
 

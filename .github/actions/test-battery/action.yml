@@ -181,6 +181,7 @@ runs:
     # alike split where they part, identical names carry their folder, and
     # the «Alle faner» search
     - run: npm run test:tab-labels
+    - run: npm run test:i18n
       shell: bash
     # Tab groups: each group one unbroken run with its chip in front, no
     # pinned tab in one, the tab being read never folded away, Ctrl+Tab and
