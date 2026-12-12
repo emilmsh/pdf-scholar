@@ -8052,6 +8052,164 @@ button.bookmark-fold:hover {
   max-height: none;
 }
 
+/* The reader's own versions: the head carries the actions on the right, the
+   text is edited in place in the same face it is shown in */
+.hood-block.is-custom {
+  border-color: var(--accent);
+}
+
+.hood-block-tag.is-custom {
+  background: var(--active);
+  color: var(--accent);
+}
+
+.hood-block-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.hood-link {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.hood-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.hood-link:disabled {
+  color: var(--text-secondary);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.hood-save {
+  padding: 3px 12px;
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  cursor: pointer;
+}
+
+.hood-save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.hood-save.is-danger {
+  background: var(--danger);
+}
+
+.hood-edit {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 260px;
+  margin: 0;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 0 0 8px 8px;
+  background: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  resize: vertical;
+  field-sizing: content;
+  max-height: 60vh;
+}
+
+.hood-edit:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.hood-block .hood-note {
+  margin: 6px 10px;
+}
+
+.hood-changed {
+  color: var(--text);
+}
+
+.hood-default {
+  border-top: 1px dashed var(--border);
+}
+
+.hood-default .hood-block-label {
+  display: block;
+  padding: 6px 10px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.hood-default .hood-text {
+  color: var(--text-secondary);
+}
+
+.hood-edit.hood-own {
+  min-height: 140px;
+  margin-top: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+
+.hood-own-switch {
+  margin-top: 4px;
+}
+
+.hood-own-foot {
+  display: flex;
+  align-items: center;
+  margin: 6px 0 4px;
+}
+
+.hood-own-foot .hood-note {
+  margin: 0;
+}
+
+.hood-nav-mark {
+  float: right;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.hood-nav-foot {
+  margin: 18px 8px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.hood-reset-confirm p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.hood-reset-confirm .hood-link {
+  margin-left: 10px;
+}
+
+.ai-hood-state {
+  margin-top: -6px;
+}
+
 /* The providers, divided by what each asks for (AiSettings.tsx): a heading
    per kind, then one row per provider that folds out to its fields. Folded,
    the list is a scan of what exists and what is already set up. */

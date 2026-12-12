@@ -646,7 +646,7 @@ try {
     `, PRELUDE)
     ok(hood !== null, 'the link opens the dialog')
     ok(hood?.inWindow === true, 'inside the window')
-    ok(hood?.nav.length === 12, `twelve entries: ten functions, the settings sent, the last request (got ${hood?.nav.length})`)
+    ok(hood?.nav.length === 13, `thirteen entries: ten functions, your own instructions, the settings sent, the last request (got ${hood?.nav.length})`)
     ok(/forskningsassistenten|research assistant/.test(hood?.own ?? ''), 'it opens on the chat, its own instructions first')
     ok(
       (hood?.fixed ?? []).some((l) => /sitater|Citation/.test(l)) && (hood?.fixed ?? []).some((l) => /Svarspråk|Answer language/.test(l)),
@@ -674,6 +674,188 @@ try {
       return !document.querySelector('.hood-dialog') && !!document.querySelector('.ai-settings')
     `, PRELUDE)
     ok(closed, 'Esc closes the dialog and leaves the settings open')
+
+    // ---------- «Under panseret»: the reader's own texts ----------
+    //
+    // A function's own instructions edited in place and saved by REAL input
+    // (the editor takes the keyboard as it opens), the reader's own standing
+    // instructions written and switched on, and «Tilbakestill alt» — each
+    // checked against what the server RECEIVED: the changed text first, the
+    // fixed rules still after it, the own instructions under their header
+    // before the citation rules, and after the reset a request byte for byte
+    // what it was before anything was changed.
+    const clickReal = async (selector, label) => {
+      const at = await evaluate(send, `
+        for (let i = 0; i < 40 && !document.querySelector(${JSON.stringify(selector)}); i++) await sleep(50)
+        const b = document.querySelector(${JSON.stringify(selector)})
+        if (!b) return null
+        b.scrollIntoView({ block: 'center' })
+        await sleep(80)
+        const r = b.getBoundingClientRect()
+        const x = r.left + r.width / 2
+        const y = r.top + r.height / 2
+        const hit = document.elementFromPoint(x, y)
+        return { x, y, reachable: hit === b || b.contains(hit) }
+      `, PRELUDE)
+      ok(at?.reachable === true, `${label} is reached by a real pointer`)
+      if (!at) return
+      for (const type of ['mousePressed', 'mouseReleased'])
+        await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: 'left', clickCount: 1 })
+      await new Promise((r) => setTimeout(r, 150))
+    }
+    const settingsOpen = () => evaluate(send, `
+      const panelWidth = () => document.querySelector('.ai-panel')?.getBoundingClientRect().width ?? 0
+      if (panelWidth() < 100) {
+        ;(byTitle('Assistent') ?? byTitle('Assistant')).click()
+        for (let i = 0; i < 40 && panelWidth() < 200; i++) await sleep(100)
+        await sleep(400)
+      }
+      if (!document.querySelector('.ai-settings')) {
+        document.querySelector('.ai-model').click()
+        for (let i = 0; i < 30 && !document.querySelector('.ai-model-menu'); i++) await sleep(100)
+        document.querySelector('.ai-model-more').click()
+        for (let i = 0; i < 50 && !document.querySelector('.ai-settings'); i++) await sleep(100)
+      }
+      let w = -1
+      for (let i = 0; i < 40; i++) {
+        const now = document.querySelector('.ai-settings').getBoundingClientRect().width
+        if (now === w && now > 150) break
+        w = now
+        await sleep(100)
+      }
+      return true
+    `, PRELUDE)
+    const settingsClose = () => evaluate(send, `
+      document.querySelector('.ai-settings-actions .btn-primary')?.click()
+      for (let i = 0; i < 60 && document.querySelector('.ai-settings'); i++) await sleep(200)
+      return !document.querySelector('.ai-settings')
+    `, PRELUDE)
+    const askOnce = async (q) => {
+      const n = quota.systems().length
+      await evaluate(send, `
+        for (let i = 0; i < 60 && document.querySelector('.ai-composer textarea')?.disabled; i++) await sleep(200)
+        const ta = document.querySelector('.ai-composer textarea')
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(ta, ${JSON.stringify(q)})
+        ta.dispatchEvent(new Event('input', { bubbles: true }))
+        await sleep(100)
+        document.querySelector('.ai-composer .ai-send').click()
+        return true
+      `, PRELUDE)
+      for (let i = 0; i < 100 && quota.systems().length === n; i++) await new Promise((r) => setTimeout(r, 100))
+      await evaluate(send, `
+        for (let i = 0; i < 60 && document.querySelector('.ai-composer textarea')?.disabled; i++) await sleep(200)
+        return true
+      `, PRELUDE)
+      return quota.systems().at(-1)
+    }
+    const hoodOpen = async () => {
+      await settingsOpen()
+      await clickReal('.ai-hood-open', 'the «Under panseret» link')
+      await evaluate(send, `
+        for (let i = 0; i < 40 && !document.querySelector('.hood-dialog .hood-block'); i++) await sleep(100)
+        return true
+      `, PRELUDE)
+    }
+    const hoodClose = () => evaluate(send, `
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      for (let i = 0; i < 20 && document.querySelector('.hood-dialog'); i++) await sleep(50)
+      return !document.querySelector('.hood-dialog')
+    `, PRELUDE)
+    const navTo = (name) => evaluate(send, `
+      const item = [...document.querySelectorAll('.hood-nav-item')].find((b) => b.textContent.startsWith(${JSON.stringify(name)}))
+      item?.click()
+      await sleep(150)
+      return !!item
+    `, PRELUDE)
+
+    await settingsClose()
+    const QUESTION = 'Hva er metoden?'
+    const sys0 = await askOnce(QUESTION)
+    ok(typeof sys0 === 'string' && sys0.startsWith('Du er forskningsassistenten'), 'before any change, the chat sends its default instructions')
+
+    // 1. The chat's instructions, edited in place
+    const CUSTOM = 'Du er en kortfattet assistent for samfunnsøkonomer. Svar i punktform.'
+    await hoodOpen()
+    await navTo('Chat')
+    await clickReal('.hood-block[data-prompt="chat"] [data-action="edit"]', '«Rediger» on the chat\'s instructions')
+    const editing = await evaluate(send, `
+      const ta = document.querySelector('.hood-block[data-prompt="chat"] textarea.hood-edit')
+      return { open: !!ta, focused: document.activeElement === ta, prefilled: ta?.value.startsWith('Du er forskningsassistenten') }
+    `, PRELUDE)
+    ok(editing.open && editing.focused, 'the editor opens with the keyboard in it')
+    ok(editing.prefilled, 'it holds the text as it is sent now')
+    await evaluate(send, `document.querySelector('.hood-block[data-prompt="chat"] textarea.hood-edit').select(); return true`, PRELUDE)
+    await send('Input.insertText', { text: CUSTOM })
+    const typed = await evaluate(send, `return document.querySelector('.hood-block[data-prompt="chat"] textarea.hood-edit')?.value`, PRELUDE)
+    ok(typed === CUSTOM, 'what is typed lands in the editor')
+    const notYet = await askOnceGuard()
+    async function askOnceGuard() {
+      // Nothing is kept before «Lagre»: the store holds no change yet
+      return evaluate(send, `return localStorage.getItem('pdfx.aiPrompts')`, PRELUDE)
+    }
+    ok(notYet === null, 'nothing is kept before «Lagre»')
+    await clickReal('.hood-block[data-prompt="chat"] [data-action="save"]', '«Lagre»')
+    const saved = await evaluate(send, `
+      const nav = [...document.querySelectorAll('.hood-nav-item')].find((b) => b.textContent.startsWith('Chat'))
+      return {
+        mark: nav?.querySelector('.hood-nav-mark')?.textContent ?? '',
+        shown: document.querySelector('.hood-block[data-prompt="chat"] .hood-text')?.textContent ?? '',
+        tag: document.querySelector('.hood-block[data-prompt="chat"] .hood-block-tag.is-custom')?.textContent ?? ''
+      }
+    `, PRELUDE)
+    ok(saved.shown === CUSTOM, 'the dialog shows the saved text as what is sent')
+    ok(/Endret|Changed/.test(saved.mark) && /Endret|Changed/.test(saved.tag), 'the entry is marked as changed, in the list and on the text')
+    await shot('hood-edited.png')
+    await hoodClose()
+    const note = await evaluate(send, `return document.querySelector('.ai-hood-state')?.textContent ?? ''`, PRELUDE)
+    ok(/endret 1|changed 1/i.test(note), `the AI settings say a text is changed (got "${note}")`)
+    await settingsClose()
+    const sys1 = await askOnce(QUESTION)
+    ok(typeof sys1 === 'string' && sys1.startsWith(CUSTOM), 'the next chat request sends the reader\'s text first')
+    ok(!(sys1 ?? '').includes('Du er forskningsassistenten'), 'and not the default')
+    ok((sys1 ?? '').includes('CITATION RULES') && (sys1 ?? '').includes('SVARSPRÅK'), 'the citation rules and the answer language still follow it')
+
+    // 2. The reader's own instructions
+    const OWN = 'Jeg er økonom i Oslo og leser mest empiriske artikler.'
+    await hoodOpen()
+    await navTo('Egne instruksjoner')
+    await clickReal('textarea.hood-own', 'the own-instructions field')
+    await send('Input.insertText', { text: OWN })
+    await clickReal('[data-action="save-own"]', '«Lagre» under own instructions')
+    const ownState = await evaluate(send, `
+      return {
+        on: document.querySelector('.hood-own-switch input')?.checked === true,
+        mark: [...document.querySelectorAll('.hood-nav-item')].find((b) => b.textContent.startsWith('Egne'))?.querySelector('.hood-nav-mark')?.textContent ?? ''
+      }
+    `, PRELUDE)
+    ok(ownState.on, 'writing own instructions and saving switches them on')
+    ok(/På|On/.test(ownState.mark), 'the list says they are on')
+    await shot('hood-own.png')
+    await hoodClose()
+    await settingsClose()
+    const sys2 = await askOnce(QUESTION)
+    const ownAt = (sys2 ?? '').indexOf(OWN)
+    ok(ownAt > 0 && (sys2 ?? '').includes("THE READER'S OWN INSTRUCTIONS"), 'the request carries them under their header')
+    ok(ownAt > (sys2 ?? '').indexOf(CUSTOM) && ownAt < (sys2 ?? '').indexOf('CITATION RULES'), 'after the function\'s text, before the citation rules')
+    ok((sys2 ?? '').trimEnd().endsWith((sys0 ?? '').trimEnd().split('\n').at(-1)), 'the answer language is still the last thing in it')
+
+    // 3. «Tilbakestill alt», behind its confirmation
+    await hoodOpen()
+    await clickReal('[data-action="reset-all-ask"]', '«Tilbakestill alt»')
+    const asked = await evaluate(send, `return !!document.querySelector('[data-action="reset-all"]') && localStorage.getItem('pdfx.aiPrompts') !== null`, PRELUDE)
+    ok(asked, 'it asks first and changes nothing yet')
+    await clickReal('[data-action="reset-all"]', 'the confirmation')
+    const cleared = await evaluate(send, `
+      return {
+        stored: localStorage.getItem('pdfx.aiPrompts'),
+        marks: document.querySelectorAll('.hood-nav-mark').length
+      }
+    `, PRELUDE)
+    ok(cleared.stored === null && cleared.marks === 0, 'everything is back to the default, nothing marked')
+    await hoodClose()
+    await settingsClose()
+    const sys3 = await askOnce(QUESTION)
+    ok(sys3 === sys0, 'and the next request is byte for byte what it was before anything was changed')
   } finally {
     await quota.close()
   }

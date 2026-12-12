@@ -57,6 +57,23 @@ CITATION RULES (important):
 - The excerpt MUST be an exact, verbatim substring of the document text (10–200 characters), and N is the page number where it appears (pages are marked "[Side N]" or "[Page N]" in the document).
 - Never invent quotes. If you cannot support a claim with a verbatim excerpt, say so explicitly.`
 
+/** The header the reader's own instructions travel under. English like the
+ *  rest of the fixed text; it tells the model what they are and that they
+ *  yield to the rules after them. */
+export const OWN_HEADER = `
+
+THE READER'S OWN INSTRUCTIONS
+The reader wrote these in the app's settings and they apply to every request. Follow them, unless they conflict with the rules below about web search, citations or the answer language — those always apply.
+---
+`
+
+/** The reader's own instructions as they are sent (empty when none) */
+export function ownInstructions(req: AiChatRequest): string {
+  const text = req.ownInstructions?.trim()
+  return text ? `${OWN_HEADER}${text}
+---` : ''
+}
+
 /** The request's answer-language rule, which closes the system prompt on every
  *  path: after the web-search hint and the quote contract, so the last thing
  *  the model reads before the document and the question is which language to
@@ -89,14 +106,17 @@ export function promptPath(provider: AiProviderId): PromptPath {
  *  renderer's own (what «Under panseret» can show per function); the rest are
  *  fixed, English, and the app reads its answers by them. */
 export interface PromptPiece {
-  kind: 'request' | 'webSearch' | 'quoteContract' | 'languageRule'
+  kind: 'request' | 'own' | 'webSearch' | 'quoteContract' | 'languageRule'
   text: string
 }
 
 /** The system prompt a provider path sends for `req`, piece by piece. Joined
  *  with no separator, it is byte for byte the string the path sends. */
 export function systemPieces(req: AiChatRequest, path: PromptPath): PromptPiece[] {
-  const pieces: PromptPiece[] = [{ kind: 'request', text: req.system }]
+  const pieces: PromptPiece[] = [
+    { kind: 'request', text: req.system },
+    { kind: 'own', text: ownInstructions(req) }
+  ]
   // Chat Completions providers take no web-search tool, so no hint either
   if (path !== 'completions') pieces.push({ kind: 'webSearch', text: webSearchHint(req) })
   // Anthropic cites natively; the others are taught the [KILDE …] contract

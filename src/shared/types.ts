@@ -935,6 +935,13 @@ export interface AiChatRequest {
    *  one a weaker model keeps, and an English document, English scaffolding
    *  and English citation rules all pull the other way. */
   languageRule?: string
+  /** The reader's own standing instructions («Under panseret» → «Egne
+   *  instruksjoner»), as typed. Every provider path puts them right after
+   *  the request's own system prompt, under a fixed header, and before the
+   *  fixed rules — so the citation contract and the answer language still
+   *  come after them. Absent or blank = the system prompt is exactly what it
+   *  was without them. */
+  ownInstructions?: string
   /** What the request is for, when it is not the chat panel. No provider ever
    *  sees this — it exists so the screenshot fixture layer (src/main/ai.ts)
    *  can tell a semantic-search request from a chat question; the two are

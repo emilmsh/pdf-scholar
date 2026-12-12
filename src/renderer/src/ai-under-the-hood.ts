@@ -29,10 +29,15 @@ import {
   referenceSystem,
   referenceUserMessage,
   scannedPagesNote,
+  defaultChatSystem,
   semanticSearchPrompt,
+  summaryLanguageLine,
   summaryPrompt
 } from './ai'
+import type { PromptId } from '../../shared/ai-prompts'
 import { bridge } from './bridge'
+import { readAiPrompts } from './ai-prompts-store'
+import { activeOwnText } from '../../shared/ai-prompts'
 import { t, type MsgKey } from './i18n'
 
 export type HoodId =
@@ -73,6 +78,14 @@ export interface HoodEntry {
   webSearch: AiWebSearchMode | 'composer'
   /** The function's answer is read by the app, so its wording carries weight */
   parsed: boolean
+  /** Which of the reader's texts this entry shows editable, and where: the
+   *  system prompt or the app's message. null = none here (the annotations'
+   *  question is edited in the composer; the search is fixed). */
+  edit: { id: PromptId; where: 'system' | 'user' } | null
+  /** The fixed tail of the app's message (the summary's language paragraph) */
+  userFixed: string
+  /** The reader's own instructions ride along (all but the passage search) */
+  own: boolean
 }
 
 /** Placeholders for what the reader supplies, shown in ‹ › */
@@ -100,18 +113,24 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: chatLanguageRule(),
       document: 'whole',
       webSearch: 'composer',
-      parsed: false
+      parsed: false,
+      edit: { id: 'chat', where: 'system' },
+      userFixed: '',
+      own: true
     },
     {
       id: 'summary',
       group: 'panel',
       system: chatSystem(),
       additions: panelAdditions,
-      user: summaryPrompt(),
+      user: summaryPrompt().slice(0, summaryPrompt().length - summaryLanguageLine().length),
       languageRule: chatLanguageRule(),
       document: 'whole',
       webSearch: 'composer',
-      parsed: false
+      parsed: false,
+      edit: { id: 'summary', where: 'user' },
+      userFixed: summaryLanguageLine(),
+      own: true
     },
     {
       id: 'annotations',
@@ -122,20 +141,26 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: chatLanguageRule(),
       document: 'whole',
       webSearch: 'composer',
-      parsed: false
+      parsed: false,
+      edit: null,
+      userFixed: '',
+      own: true
     },
     {
       id: 'search',
       group: 'panel',
-      // The chat's own system prompt byte for byte: the two share the
-      // provider's prompt cache (PdfViewer.tsx, runSemanticSearch)
-      system: chatSystem(),
+      // The chat's DEFAULT system prompt, whatever the reader has changed:
+      // the app reads the answer as a list (PdfViewer.tsx, runSemanticSearch)
+      system: defaultChatSystem(),
       additions: excerpt,
       user: semanticSearchPrompt(slot('hood.slotQuery')),
       languageRule: chatLanguageRule(),
       document: 'whole',
       webSearch: 'off',
-      parsed: true
+      parsed: true,
+      edit: null,
+      userFixed: '',
+      own: false
     },
     {
       id: 'explain',
@@ -146,7 +171,10 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: quickLanguageRule('explain'),
       document: 'context',
       webSearch: 'ask',
-      parsed: false
+      parsed: false,
+      edit: { id: 'explain', where: 'system' },
+      userFixed: '',
+      own: true
     },
     {
       id: 'simplify',
@@ -157,7 +185,10 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: quickLanguageRule('simplify'),
       document: 'context',
       webSearch: 'ask',
-      parsed: false
+      parsed: false,
+      edit: { id: 'simplify', where: 'system' },
+      userFixed: '',
+      own: true
     },
     {
       id: 'ask',
@@ -168,7 +199,10 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: quickLanguageRule('ask'),
       document: 'whole',
       webSearch: 'ask',
-      parsed: false
+      parsed: false,
+      edit: { id: 'ask', where: 'system' },
+      userFixed: '',
+      own: true
     },
     {
       id: 'critique',
@@ -179,7 +213,10 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: quickLanguageRule('critique'),
       document: 'whole',
       webSearch: 'ask',
-      parsed: false
+      parsed: false,
+      edit: { id: 'critique', where: 'system' },
+      userFixed: '',
+      own: true
     },
     {
       id: 'figure',
@@ -190,7 +227,10 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: quickLanguageRule('figure'),
       document: 'none',
       webSearch: 'ask',
-      parsed: false
+      parsed: false,
+      edit: { id: 'figure', where: 'system' },
+      userFixed: '',
+      own: true
     },
     {
       id: 'reference',
@@ -201,7 +241,10 @@ export function hoodEntries(): HoodEntry[] {
       languageRule: quickLanguageRule('reference'),
       document: 'whole',
       webSearch: 'ask',
-      parsed: false
+      parsed: false,
+      edit: { id: 'reference', where: 'system' },
+      userFixed: '',
+      own: true
     }
   ]
 }
@@ -216,7 +259,8 @@ export function entryPieces(entry: HoodEntry, path: PromptPath): PromptPiece[] {
     messages: [],
     document: entry.document === 'whole' ? { title: '', text: '' } : null,
     webSearch: entry.webSearch === 'composer' ? 'ask' : entry.webSearch,
-    languageRule: entry.languageRule
+    languageRule: entry.languageRule,
+    ...(entry.own ? { ownInstructions: activeOwnText(readAiPrompts()) } : {})
   }
   return systemPieces(req, path)
 }
@@ -248,7 +292,12 @@ export function onAiRequest(cb: () => void): () => void {
 
 /** Send a chat request and keep it as this window's last one. Every AI
  *  function goes through here, never bridge.aiChat directly. */
-export function sendAiChat(req: AiChatRequest): Promise<AiChatResult> {
+export function sendAiChat(request: AiChatRequest): Promise<AiChatResult> {
+  // The reader's own instructions ride on every request but the passage
+  // search, whose answer the app reads as a list (and which shares the
+  // chat's prompt cache only while the prompt is the default)
+  const own = request.purpose === 'search' ? '' : activeOwnText(readAiPrompts())
+  const req: AiChatRequest = own ? { ...request, ownInstructions: own } : request
   let images = 0
   const shown: AiChatRequest = {
     ...req,
