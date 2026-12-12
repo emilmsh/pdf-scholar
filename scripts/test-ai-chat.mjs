@@ -56,7 +56,10 @@ const {
   appendDelta,
   streamingParts,
   pendingMarkerStart,
-  parseQuoteContract
+  parseQuoteContract,
+  assembledSystem,
+  systemPieces,
+  promptPath
 } = await import(pathToFileURL(BUNDLE).href)
 
 let failures = 0
@@ -1613,6 +1616,13 @@ section('answer-language rule: last in the system prompt on every path')
     const plain = p.system(calls[0]?.body) ?? ''
     ok(!/ANSWER LANGUAGE/.test(plain) && plain === sys.slice(0, sys.length - RULE.length),
       `${p.name}: without a rule the system text is exactly what it was`)
+    // «Under panseret» shows the assembly the path sends: the same function,
+    // so the page and the request cannot drift apart
+    const path = promptPath(p.overrides.provider ?? 'anthropic')
+    ok(assembledSystem({ ...withRule, languageRule: RULE }, path) === sys, `${p.name}: assembledSystem is byte for byte what was sent`)
+    ok(assembledSystem(withRule, path) === plain, `${p.name}: and without a rule`)
+    ok(systemPieces(withRule, path)[0].kind === 'request' && systemPieces(withRule, path)[0].text === withRule.system,
+      `${p.name}: the request's own text is the first piece, untouched`)
   }
 }
 

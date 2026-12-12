@@ -25,6 +25,7 @@ import type {
   ViewRotation
 } from '../../../shared/types'
 import { bridge, isElectron, isExtension } from '../bridge'
+import { sendAiChat } from '../ai-under-the-hood'
 import {
   hasPendingPassage,
   onPassageRequest,
@@ -146,7 +147,7 @@ import { registerPdfiumDoc, releasePdfiumDoc } from '../pdfium-renderer'
 import {
   buildAiDocument,
   chatLanguageRule,
-  chatSystem,
+  defaultChatSystem,
   citationPage,
   excerptSystemNote,
   nextAiRequestId,
@@ -7156,9 +7157,13 @@ export default function PdfViewer({
     // System + document block are byte-identical to the chat panel so the
     // Anthropic prompt cache is shared; the search instruction is in the user
     // message only.
-    const result = await bridge.aiChat({
+    const result = await sendAiChat({
       requestId,
-      system: chatSystem() + (prep.excerpt ? excerptSystemNote() : ''),
+      // The DEFAULT chat prompt, never the reader's version: the app reads
+      // this answer as a numbered list, and a changed prompt must not be able
+      // to break that. With nothing changed it is the chat's prompt byte for
+      // byte, so the two still share the provider's prompt cache.
+      system: defaultChatSystem() + (prep.excerpt ? excerptSystemNote() : ''),
       messages: [{ role: 'user', text: semanticSearchPrompt(query) }],
       document: { title: payload.name, text: prep.doc.text },
       // The chat's rule, for the same cache; the prompt names the language

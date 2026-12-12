@@ -23,6 +23,7 @@ import type {
 import { PROVIDER_PROFILES } from '../../../shared/ai-provider-profile'
 import { appendDelta } from '../../../shared/ai-stream'
 import { bridge } from '../bridge'
+import { sendAiChat } from '../ai-under-the-hood'
 import { isSharedWith, markSharedWith } from '../ai-sharing'
 import {
   annotationsDefaultQuestion,
@@ -768,7 +769,7 @@ export default function AiPanel({
         contract: config ? PROVIDER_PROFILES[config.provider].citations === 'contract' : false,
         excerptDoc: prep?.excerpt ? prep.doc : null
       }
-      const result = await bridge.aiChat({
+      const result = await sendAiChat({
         requestId,
         system:
           chatSystem() +

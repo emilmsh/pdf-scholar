@@ -23,6 +23,8 @@ import {
   slotAtOffset
 } from './ai-retrieval'
 import { requestTokenLimit } from './ai-token-limits'
+import { resolvePrompt, type PromptId } from '../../shared/ai-prompts'
+import { readAiPrompts } from './ai-prompts-store'
 import { contextTokensFor } from './components/ai-models'
 
 // The interface lives in ai-retrieval.ts (a pure module the node test can
@@ -477,8 +479,12 @@ export function formatTokens(usage: AiUsage): string {
 /** The language an answer takes when nothing the reader typed decides it,
  *  named in English («Spanish», «Simplified Chinese») */
 function answerLanguage(): string {
-  return defaultAnswerLanguage(getLanguage(), getLanguagePreference(), getSystemLanguages())
+  return pinnedAnswerLanguage ?? defaultAnswerLanguage(getLanguage(), getLanguagePreference(), getSystemLanguages())
 }
+
+/** Set only while a default is built for its fingerprint (promptBase), so
+ *  the fingerprint does not change with the machine's language list */
+let pinnedAnswerLanguage: string | null = null
 
 /** The rule where the reader's own words decide: the chat panel (and the
  *  passage search, which must send the chat's exact system prompt so the
@@ -546,7 +552,7 @@ export function quickLanguageRule(mode: string): string {
   return mode === 'ask' ? askLanguageRule() : fixedLanguageRule()
 }
 
-export function chatSystem(): string {
+export function defaultChatSystem(): string {
   if (getLanguage() === 'nb') {
     return `Du er forskningsassistenten i PDF-leseren PDF Scholar. Du svarer i et smalt sidepanel ved siden av et dokument brukeren leser akkurat nå (typisk en forskningsartikkel eller rapport). Hele dokumentteksten er vedlagt med sidemarkører.
 
@@ -598,7 +604,7 @@ SCANNED DOCUMENT
 - If the answer would need pages other than the attached ones, say so and ask the reader to attach them. Never guess at the contents of pages you cannot see.`
 }
 
-export function explainSystem(mode: 'explain' | 'simplify'): string {
+export function defaultExplainSystem(mode: 'explain' | 'simplify'): string {
   if (getLanguage() === 'nb') {
     const task =
       mode === 'explain'
@@ -616,7 +622,7 @@ export function explainSystem(mode: 'explain' | 'simplify'): string {
 /** Free-form question about the selection. The whole document is attached by
  *  the pipeline (like reference lookup) so the answer can draw on the full
  *  paper, not just the page. */
-export function askSystem(): string {
+export function defaultAskSystem(): string {
   if (getLanguage() === 'nb') {
     return `Du er forskningsassistenten i PDF-leseren PDF Scholar. Brukeren har markert en passasje i et dokument de leser og stiller et eget spørsmål om den. Hele dokumentteksten er vedlagt med sidemarkører.
 
@@ -636,7 +642,7 @@ export function askSystem(): string {
 /** Methodological critique of the selected claim/passage. The whole document
  *  is attached by the pipeline — the identification strategy, data and
  *  caveats usually live elsewhere in the paper. */
-export function critiqueSystem(): string {
+export function defaultCritiqueSystem(): string {
   if (getLanguage() === 'nb') {
     return `Du er forskningsassistenten i PDF-leseren PDF Scholar. Brukeren har markert en påstand eller passasje i et dokument de leser og vil ha et kritisk-metodisk blikk på den. Hele dokumentteksten er vedlagt med sidemarkører.
 
@@ -662,7 +668,7 @@ Be sober and concrete; no generic objections that could apply to any text. Expli
 /** Explain a snipped page region (figure/table/equation) sent as an image.
  *  Vision does the reading; the page text rides along as context since axis
  *  labels and captions often live in the text layer too. */
-export function figureSystem(): string {
+export function defaultFigureSystem(): string {
   if (getLanguage() === 'nb') {
     return `Du er forskningsassistenten i PDF-leseren PDF Scholar. Brukeren har markert et område på en side i et dokument de leser – typisk en figur, tabell eller formel – og det er vedlagt som bilde, sammen med tekstkonteksten fra siden.
 
@@ -709,7 +715,7 @@ export function explainUserMessage(selection: string, pageNumber: number, pageCo
 /** Reference lookup: the whole document is attached by the pipeline, so the
  *  model can find the bibliography entry itself. Epistemic marking is the
  *  point — never let it invent findings for a work it doesn't recognise. */
-export function referenceSystem(): string {
+export function defaultReferenceSystem(): string {
   if (getLanguage() === 'nb') {
     return `Du er referanseassistenten i PDF-leseren PDF Scholar. Brukeren har markert en litteraturhenvisning i et dokument de leser. Hele dokumentteksten er vedlagt med sidemarkører; bruk den til å finne referanselisten og konteksten rundt siteringen.
 
@@ -792,7 +798,7 @@ export function annotationsQuestion(question: string, block: string): string {
 
 /** The structured-article-summary request (sent through the normal chat
  *  pipeline so streaming and citation chips come for free) */
-export function summaryPrompt(): string {
+export function defaultSummaryBody(): string {
   if (getLanguage() === 'nb') {
     return `Lag et strukturert sammendrag av dokumentet med disse delene som overskrifter (#### Overskrift):
 
@@ -803,9 +809,7 @@ export function summaryPrompt(): string {
 #### Bidrag
 #### Begrensninger
 
-Hold hver del til 1–4 setninger og siter kilden for hvert vesentlige punkt. Hvis dokumentet ikke er en empirisk forskningsartikkel, tilpass delene til dokumenttypen (f.eks. Problemstilling/Tilnærming/Konklusjoner for en rapport) og si kort fra om det.
-
-Språk: har brukeren skrevet egne meldinger tidligere i denne samtalen, skriv hele sammendraget på språket de er skrevet på; ellers på norsk bokmål. Det gjelder overskriftene også, uansett hvilket språk dokumentet er på; sitatene står ordrett.`
+Hold hver del til 1–4 setninger og siter kilden for hvert vesentlige punkt. Hvis dokumentet ikke er en empirisk forskningsartikkel, tilpass delene til dokumenttypen (f.eks. Problemstilling/Tilnærming/Konklusjoner for en rapport) og si kort fra om det.`
   }
   return `Write a structured summary of the document using these sections as headings (#### Heading):
 
@@ -816,7 +820,89 @@ Språk: har brukeren skrevet egne meldinger tidligere i denne samtalen, skriv he
 #### Contribution
 #### Limitations
 
-Keep each section to 1–4 sentences and cite the source for every substantive point. If the document is not an empirical research article, adapt the sections to the document type (e.g. Problem/Approach/Conclusions for a report) and briefly say so.
+Keep each section to 1–4 sentences and cite the source for every substantive point. If the document is not an empirical research article, adapt the sections to the document type (e.g. Problem/Approach/Conclusions for a report) and briefly say so.`
+}
+
+/** The summary's language paragraph: fixed, since the reader typed nothing
+ *  and the chat's rule defers to what the message itself says */
+export function summaryLanguageLine(): string {
+  if (getLanguage() === 'nb') {
+    return `
+
+Språk: har brukeren skrevet egne meldinger tidligere i denne samtalen, skriv hele sammendraget på språket de er skrevet på; ellers på norsk bokmål. Det gjelder overskriftene også, uansett hvilket språk dokumentet er på; sitatene står ordrett.`
+  }
+  return `
 
 Language: if the user has written messages of their own earlier in this conversation, write the whole summary in the language they wrote them in; otherwise write it in ${answerLanguage()}. That goes for the section headings too, whatever language the document is in; the quotes stay verbatim.`
+}
+
+// ---------- The reader's own versions («Under panseret») ----------
+//
+// Each function below sends the reader's text where they wrote one
+// (shared/ai-prompts.ts, read at call time) and the default above otherwise;
+// with nothing stored, each returns its default byte for byte. Only the
+// function's own text is replaced — the language rules, the scaffolds with
+// the reader's words and the passage search's list format are fixed.
+
+export function chatSystem(): string {
+  return resolvePrompt(readAiPrompts(), 'chat', defaultChatSystem())
+}
+
+export function explainSystem(mode: 'explain' | 'simplify'): string {
+  return resolvePrompt(readAiPrompts(), mode, defaultExplainSystem(mode))
+}
+
+export function askSystem(): string {
+  return resolvePrompt(readAiPrompts(), 'ask', defaultAskSystem())
+}
+
+export function critiqueSystem(): string {
+  return resolvePrompt(readAiPrompts(), 'critique', defaultCritiqueSystem())
+}
+
+export function figureSystem(): string {
+  return resolvePrompt(readAiPrompts(), 'figure', defaultFigureSystem())
+}
+
+export function referenceSystem(): string {
+  return resolvePrompt(readAiPrompts(), 'reference', defaultReferenceSystem())
+}
+
+/** The structured-article-summary request (sent through the normal chat
+ *  pipeline so streaming and citation chips come for free) */
+export function summaryPrompt(): string {
+  return resolvePrompt(readAiPrompts(), 'summary', defaultSummaryBody()) + summaryLanguageLine()
+}
+
+/** A function's default text, as the current language builds it */
+export function defaultPrompt(id: PromptId): string {
+  switch (id) {
+    case 'chat':
+      return defaultChatSystem()
+    case 'summary':
+      return defaultSummaryBody()
+    case 'explain':
+    case 'simplify':
+      return defaultExplainSystem(id)
+    case 'ask':
+      return defaultAskSystem()
+    case 'critique':
+      return defaultCritiqueSystem()
+    case 'figure':
+      return defaultFigureSystem()
+    case 'reference':
+      return defaultReferenceSystem()
+  }
+}
+
+/** The default as it is fingerprinted: with the answer language named the
+ *  same on every machine, so a reader on a Spanish system and one on an
+ *  English one see the same «the default has changed» verdict */
+export function promptBase(id: PromptId): string {
+  pinnedAnswerLanguage = '‹language›'
+  try {
+    return defaultPrompt(id)
+  } finally {
+    pinnedAnswerLanguage = null
+  }
 }

@@ -69,6 +69,17 @@ excerpt chip on the answer). The optional web search — off by default — lets
 the provider run searches on its side while it answers, and those search
 queries can be derived from the document.
 
+**What the app tells the model, and your own instructions.** "Under the hood"
+in the AI settings shows the instructions each AI feature sends, the fixed
+rules the app adds, and the last request your window sent (kept in that
+window's memory only, never written to disk). You can change a feature's
+instructions there, and write **your own instructions** — who you are, how you
+want answers. Both are kept on this machine only (not in your settings file,
+and not synced). While your own instructions are switched on, they are sent
+with every AI request to the provider you configured, like the rest of the
+instructions; the passage search sends neither. "Reset all" in the same place
+deletes them.
+
 **Who receives it.** The provider you configured: Anthropic, OpenAI,
 Azure OpenAI, OpenRouter, Google Gemini, xAI (Grok), Mistral, Groq, or any
 OpenAI-compatible endpoint you point the app at. With a **local** server

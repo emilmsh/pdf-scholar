@@ -37,6 +37,7 @@ import { newConversationId } from '../chat-store'
 import { appendDelta } from '../../../shared/ai-stream'
 import { answerCommentWithSources } from '../../../shared/answer-comment'
 import { bridge } from '../bridge'
+import { sendAiChat } from '../ai-under-the-hood'
 import { isSharedWith, markSharedWith } from '../ai-sharing'
 import { prettyModelName, providerLabels } from './ai-models'
 import { FallbackChip } from './FallbackChip'
@@ -302,7 +303,7 @@ export function AiQuickPopover({
         contract: askedOf ? PROVIDER_PROFILES[askedOf.provider].citations === 'contract' : false,
         excerptDoc: prep?.excerpt ? prep.doc : null
       }
-      const result = await bridge.aiChat({
+      const result = await sendAiChat({
         requestId,
         system:
           (isReference

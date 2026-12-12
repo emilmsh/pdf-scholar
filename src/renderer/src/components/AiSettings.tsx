@@ -7,11 +7,13 @@
 // Keys never reach this component: it posts plaintext to the main process once
 // on save and reads back only `hasKey` flags. Keep it that way — no key value
 // may be held in renderer state beyond the field the user is typing into.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AiAccessMode, AiConfigView, AiProviderId, FileError } from '../../../shared/types'
 import { bridge } from '../bridge'
 import { errorText, t, useLang } from '../i18n'
 import { DEFAULT_AZURE_API_VERSION } from '../../../shared/defaults'
+import AiUnderTheHood from './AiUnderTheHood'
+import { onAiPromptsChange, readAiPrompts } from '../ai-prompts-store'
 
 /** The compat service menu's row for a URL that is no preset: a marker for
  *  the select, never stored */
@@ -77,6 +79,12 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   // place), the browser round-trip in flight, and a failure to show under it
   const [chatgptAccount, setChatgptAccount] = useState(config.chatgpt.account)
   const [chatgptWaiting, setChatgptWaiting] = useState(false)
+  // «Under panseret»: what the AI features send, in a dialog of its own
+  const [hood, setHood] = useState(false)
+  // Said in the settings too, so a reader who changed a prompt and forgot
+  // sees it where they look when the answers seem off
+  const hoodPrompts = useSyncExternalStore(onAiPromptsChange, readAiPrompts)
+  const customised = Object.keys(hoodPrompts.overrides).length
   const [chatgptError, setChatgptError] = useState<FileError | null>(null)
   /** The rows folded out. All start folded: the fields live in this
    *  component's state, so folding a row loses nothing typed in it */
@@ -487,6 +495,21 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
       })}
         </div>
       ))}
+      {/* What leaves, for the reader who wants to know: one line here, the
+          whole of it in a dialog wide enough to read a prompt in */}
+      <div className="ai-settings-heading">{t('hood.settingsTitle')}</div>
+      <p className="ai-field-hint">{t('hood.settingsHint')}</p>
+      <button type="button" className="ai-hood-open" onClick={() => setHood(true)}>
+        {t('hood.open')}
+      </button>
+      {(customised > 0 || hoodPrompts.own.on) && (
+        <p className="ai-field-hint ai-hood-state">
+          {[customised > 0 ? t('hood.customisedNote', { count: customised }) : '', hoodPrompts.own.on ? t('hood.ownActiveNote') : '']
+            .filter(Boolean)
+            .join(' ')}
+        </p>
+      )}
+      {hood && <AiUnderTheHood onClose={() => setHood(false)} />}
       <p className="ai-settings-note">
         {t('ai.settingsNote')}
         {/* One sentence per storage mode, saying what actually protects the key

@@ -190,6 +190,11 @@ Worth writing down so nobody mistakes a green run for a guarantee:
   structured summary and a too-short message that must fall back to the
   default are tested only for what we SEND (`test:answer-language`,
   `test:ai-chat`).
+- **The reader's own instructions.** What leaves with a changed function text
+  or own instructions is tested for what we SEND (`test:ai-prompts`,
+  `test:ai-settings` against the server's copy). Whether a model then follows
+  them — and still cites and answers in the right language under them — no
+  run checks.
 - **Multi-turn drift.** Every live case is a single question. Context handling
   across ten turns with images in earlier turns is untested.
 - **Answer quality.** We test that a citation parses, not that it is the right
