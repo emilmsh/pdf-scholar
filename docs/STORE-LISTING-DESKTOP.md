@@ -156,30 +156,30 @@ Kildekode: https://github.com/emilmsh/pdf-scholar
 
 ---
 
-## What's new in this version (≤ 1 500 chars) — v0.91.1
+## What's new in this version (≤ 1 500 chars) — v0.92.0
 
 *(The Store was sent v0.90.1's notes on 2026-11-28, so this covers
-v0.90.2–v0.91.1. The next full release restamps the heading with its own
+v0.90.2–v0.92.0. The next full release restamps the heading with its own
 version and adds what came after.)*
 
 **EN:**
 ```
-• Answers to questions about selected text are kept as conversations, together with the page and the words they were asked about
-• A pin keeps the answer open while you read on; a pinned answer leaves a small mark in the margin beside its passage that opens it again
-• «Continue in chat» takes the answer into the assistant panel, with a chip that leads back to the passage
-• The conversation list gathers these quick questions under «From selected text», so they do not crowd out your other conversations
-• Formulas and source chips inside bold or italic text in the assistant's answers are shown correctly
-• Equations inside a numbered list in the assistant's answers are shown as formulas, and the steps keep their numbers
+• Folders in the library: sort your documents into folders of your own (Math, Physics …); a document can be in several, and a search field finds documents by name or folder
+• «Under the hood» in the AI settings shows exactly what each AI feature sends, lets you change its instructions with a reset for each, and holds your own standing instructions
+• Searching names (tabs, library, folders, annotations) works the same on every system, also for letters written in two ways
+• Answers to questions about selected text are kept as conversations; a pin keeps one open and leaves a mark in the margin that opens it again
+• «Continue in chat» takes such an answer into the assistant panel
+• Formulas and source chips in the assistant's answers are shown correctly inside bold, italic and numbered lists
 ```
 
 **NO:**
 ```
-• Svar på spørsmål om markert tekst lagres som samtaler, sammen med siden og ordene det ble spurt om
-• En nål holder svaret åpent mens du leser videre; et festet svar setter et lite merke i margen ved stedet som åpner det igjen
-• «Fortsett i chat» tar svaret med til assistentpanelet, med en brikke som fører tilbake til stedet
-• Samtalelisten samler disse korte spørsmålene under «Fra markert tekst», så de ikke fortrenger de andre samtalene dine
-• Formler og kildebrikker i fet eller kursiv tekst i assistentens svar vises riktig
-• Ligninger i en nummerert liste i assistentens svar vises som formler, og stegene beholder nummereringen
+• Mapper i biblioteket: sorter dokumentene i dine egne mapper (Matte, Fysikk …); et dokument kan ligge i flere, og et søkefelt finner dokumenter etter navn eller mappe
+• «Under panseret» i KI-innstillingene viser nøyaktig hva hver KI-funksjon sender, lar deg endre instruksjonene med tilbakestilling for hver, og har plass til dine egne faste instruksjoner
+• Søk i navn (faner, bibliotek, mapper, merknader) virker likt på alle systemer, også for bokstaver som kan skrives på to måter
+• Svar på spørsmål om markert tekst lagres som samtaler; en nål holder et svar åpent og setter et merke i margen som åpner det igjen
+• «Fortsett i chat» tar et slikt svar med til assistentpanelet
+• Formler og kildebrikker i assistentens svar vises riktig i fet og kursiv tekst og i nummererte lister
 ```
 
 ---
