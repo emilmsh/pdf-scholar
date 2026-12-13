@@ -10,9 +10,8 @@
 // everything that arrives from a renderer or a stored file is untrusted input.
 // Pure functions: scripts/test-library-folders.mjs runs them as they are.
 import type { LibraryFolder, LibraryFolderOp, RecentFile } from './types'
-import { foldForSearch } from './text-fold'
+import { foldForSearch, matchesAllWords } from './text-fold'
 import { RECENTS_MAX } from './defaults'
-import { matchesTabQuery } from './tab-labels'
 
 /** More than anyone sorts a library into, few enough that a runaway list
  *  cannot bloat the state file */
@@ -213,8 +212,18 @@ export function recentView(recents: readonly RecentFile[]): RecentFile[] {
   return recents.filter((r) => r.pinnedAt !== undefined || ++unpinned <= RECENTS_MAX)
 }
 
-/** The library's search: every typed word must occur in the name or the path,
- *  case-folded, regex characters literal — the «Alle faner» rule */
-export function searchRecents(recents: readonly RecentFile[], query: string): RecentFile[] {
-  return recents.filter((r) => matchesTabQuery(r, query))
+/** The library's search: every typed word must occur in the name, the path
+ *  or the name of a folder the document is in, case-folded, regex characters
+ *  literal — the «Alle faner» rule. So «fysikk» finds what is filed under
+ *  Fysikk, and «fysikk kvante» the quantum papers in it. */
+export function searchRecents(
+  recents: readonly RecentFile[],
+  query: string,
+  folders: readonly LibraryFolder[] = []
+): RecentFile[] {
+  const names = new Map(folders.map((f) => [f.id, f.name]))
+  return recents.filter((r) => {
+    const filed = (r.folders ?? []).map((id) => names.get(id)).filter((n): n is string => !!n)
+    return matchesAllWords([r.name, r.path, ...filed].join(' '), query)
+  })
 }
