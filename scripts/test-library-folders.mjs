@@ -196,6 +196,23 @@ const list = (n) => Array.from({ length: n }, (_, i) => entry(i))
   check('every word must occur', names('kurs algebra') === json(['Lineær algebra.pdf']) && names('kurs arxiv') === '[]')
   check('regex characters are literal', names('(1+1)') === json(['Attention (1+1).pdf']) && names('.*') === '[]')
   check('nothing typed matches everything', F.searchRecents(lib, '   ').length === 3)
+
+  // A folder's name finds what is filed in it (Emil, 2026-12-13)
+  const shelves = [
+    { id: 'f-phys', name: 'Physics', createdAt: 1 },
+    { id: 'f-ml', name: 'Machine learning', createdAt: 2 }
+  ]
+  const filed = [
+    { ...lib[0] },
+    { ...lib[1], folders: ['f-phys'] },
+    { ...lib[2], folders: ['f-ml', 'f-gone'] }
+  ]
+  const inShelves = (q) => json(F.searchRecents(filed, q, shelves).map((r) => r.name))
+  check('a folder name finds the documents in it', inShelves('physics') === json(['Kvantemekanikk.pdf']))
+  check('a folder name of several words, case-folded', inShelves('MACHINE learning') === json(['Attention (1+1).pdf']))
+  check('a folder word and a name word together', inShelves('physics kvante') === json(['Kvantemekanikk.pdf']) && inShelves('physics algebra') === '[]')
+  check('an id naming no folder adds nothing', inShelves('f-gone') === '[]')
+  check('without the folder list only name and path count', json(F.searchRecents(filed, 'physics').map((r) => r.name)) === '[]')
 }
 
 console.log(failures === 0 ? '\nAll library-folder checks passed.' : `\n${failures} check(s) FAILED.`)

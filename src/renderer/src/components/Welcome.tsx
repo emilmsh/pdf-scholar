@@ -191,8 +191,8 @@ export default function Welcome({
   const currentId = currentFolder?.id ?? null
   const shown = useMemo(() => {
     const scope = currentId ? folderEntries(recents, currentId) : q ? recents : recentView(recents)
-    return q ? searchRecents(scope, q) : scope
-  }, [recents, currentId, q])
+    return q ? searchRecents(scope, q, folders) : scope
+  }, [recents, currentId, q, folders])
   const { pinned, recent } = splitRecents(shown)
   // The grid pictures what it SHOWS: with folders the stored list is no
   // longer bounded by the cap, and a first page drawn for every document ever
