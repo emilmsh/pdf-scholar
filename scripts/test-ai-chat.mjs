@@ -556,6 +556,17 @@ section('openai: gpt-6 (Astra curated 2026-09-05, Sol/Luna 2026-09-26)')
     await run({ provider: 'openai', models: { anthropic: '', openai: id, azure: '', mock: '' }, thinking: 'high' })
     ok(calls[0]?.body?.reasoning?.effort === 'high', `${id} high → effort high`)
   }
+  // GPT-6.3 Astra (replaced GPT-6.2 Astra 2026-12-11) rejects `none` the same
+  // way (developers.openai.com/api/docs/models/gpt-6.3-astra, verified
+  // 2026-12-15)
+  responder = () => openAiSse({ deltas: ['ok'], response: { model: 'gpt-6.3-astra', output: [] } })
+  await run({ provider: 'openai', models: { anthropic: '', openai: 'gpt-6.3-astra', azure: '', mock: '' }, thinking: 'off' })
+  ok(
+    calls.length === 1 && calls[0]?.body?.reasoning?.effort === 'low',
+    `gpt-6.3-astra off → effort low in ONE request (got ${calls.length}, ${calls[0]?.body?.reasoning?.effort})`
+  )
+  await run({ provider: 'openai', models: { anthropic: '', openai: 'gpt-6.3-astra', azure: '', mock: '' }, thinking: 'high' })
+  ok(calls[0]?.body?.reasoning?.effort === 'high', 'gpt-6.3-astra high → effort high')
 }
 
 section('the efforts offered are the ones each model takes (thinkingLevels)')
@@ -566,6 +577,7 @@ section('the efforts offered are the ones each model takes (thinkingLevels)')
   // OpenAI's own models, on the API and on the plan: no «off» where the model
   // cannot stop reasoning, xhigh and max where OpenAI lists them
   for (const provider of ['openai', 'chatgpt']) {
+    ok(levels(provider, 'gpt-6.3-astra') === 'low medium high xhigh max', `${provider}: GPT-6.3 Astra is low to max, no off`)
     ok(levels(provider, 'gpt-6.2-astra') === 'low medium high xhigh max', `${provider}: GPT-6.2 Astra is low to max, no off`)
     ok(levels(provider, 'gpt-6.2-sol') === 'low medium high xhigh max', `${provider}: GPT-6.2 Sol the same`)
     ok(levels(provider, 'gpt-6.1-sol') === 'low medium high xhigh max', `${provider}: GPT-6.1 Sol the same`)

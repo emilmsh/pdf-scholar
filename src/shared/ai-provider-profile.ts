@@ -41,10 +41,13 @@ export function isLegacyHaiku(model: string): boolean {
  *  reads low to max for GPT-6.2 Astra and Sol, none to max for GPT-6.1 Terra
  *  and GPT-6 Luna, and GPT-6.1 Sol's own page says «`reasoning.effort`
  *  supports `low`, `medium` (default), `high`, `xhigh`, and `max`»
- *  (developers.openai.com/api/docs/models, read 2026-11-27). Exact ids and
+ *  (developers.openai.com/api/docs/models, read 2026-11-27). GPT-6.3 Astra
+ *  (replaced 6.2 Astra 2026-12-11) added 2026-12-15: its own model page
+ *  documents the same `low, medium, high, xhigh, max` list with no `none`
+ *  (developers.openai.com/api/docs/models/gpt-6.3-astra). Exact ids and
  *  the two first-party providers only: the same id behind a custom endpoint,
  *  OpenRouter or an Azure deployment is somebody else's server. */
-const OPENAI_XHIGH_MAX_RE = /^gpt-6\.2-(astra|sol)$|^gpt-6\.1-(sol|terra)$|^gpt-6-luna$/i
+const OPENAI_XHIGH_MAX_RE = /^gpt-6\.3-astra$|^gpt-6\.2-(astra|sol)$|^gpt-6\.1-(sol|terra)$|^gpt-6-luna$/i
 
 /** `xhigh` with no `max` above it, at the provider that documents it: xAI for
  *  grok-4.3 and 4.5 to 4.7, Google for gemini-4-hydrogen and gemini-4-neon
@@ -182,6 +185,10 @@ export const OPENAI_REASONING_RE = /gpt-[5-9]|o[0-9]|grok-4\.[3567]|gpt-oss|gemi
  *  - GPT-6.2 Astra and GPT-6.2 Sol 400 on `none` too: «GPT-6.2 Astra and
  *    GPT-6.2 Sol reject requests that set `reasoning.effort` … to `none`»
  *    (developers.openai.com/api/docs/guides/reasoning, verified 2026-11-19).
+ *  - GPT-6.3 Astra (replaced 6.2 Astra 2026-12-11) the same: its own model
+ *    page lists `low, medium, high, xhigh, max` with no `none`
+ *    (developers.openai.com/api/docs/models/gpt-6.3-astra, verified
+ *    2026-12-15).
  *  - grok-4.5/4.6/4.7: «Reasoning cannot be disabled» (docs.x.ai/developers/
  *    model-capabilities/text/reasoning, verified 2026-09-26).
  *  - gpt-oss on Groq takes low/medium/high only; `none` is reserved for the
@@ -201,7 +208,7 @@ export const OPENAI_REASONING_RE = /gpt-[5-9]|o[0-9]|grok-4\.[3567]|gpt-oss|gemi
  *  Until 2026-09-26 «Av» sent `none` to the last two — a value neither
  *  documents — and leaned on the degrade-on-400 net when it was refused. */
 export const OPENAI_ALWAYS_REASONS_RE =
-  /gpt-6-astra|gpt-6\.1-sol|gpt-6\.2-(astra|sol)|grok-4\.[5-7]|gpt-oss|gemini-4-(argon|hydrogen|neon)/i
+  /gpt-6\.3-astra|gpt-6-astra|gpt-6\.1-sol|gpt-6\.2-(astra|sol)|grok-4\.[5-7]|gpt-oss|gemini-4-(argon|hydrogen|neon)/i
 
 /** Mistral's reasoning switch is `reasoning_effort` too, but with a two-value
  *  domain: `"high"` (thinking on) or `"none"` (off — «the model thinks
