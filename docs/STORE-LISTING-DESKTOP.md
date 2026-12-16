@@ -42,7 +42,7 @@ Free and open source (MIT). No account, no sign-in, no tracking, no ads. Nothing
 
 READING
 • Smooth scrolling; zoom centres on the cursor or pinch point; fit width or page
-• Four reading modes — Day, Tint (a light paper tone: sepia, gray, green, blue, sand or your own colour), Night and Night+ — plus Auto; Night has its own dark tones or shows the document as printed inside the dark chrome, a slider sets the strength, and Night can keep pictures in their original colours
+• Light, dark or Auto, and one list of themes for both: Default, Sepia, Gray, Green, Blue, Gruvbox, Nord, Solarized or your own colour, plus Black in the dark; a slider sets the strength, and a dark theme can keep pictures in their original colours or leave the page white as printed
 • Page rotation, two-page spread, page by page (one page or spread at a time, turned instead of scrolled), and a full-screen presentation mode
 • Table of contents, thumbnails and bookmarks
 • Rest the pointer on a citation, a figure or an equation to preview it beside the text; on a citation, one click fetches the cited paper's abstract from free scholarly databases (arXiv, Europe PMC, Crossref, OpenAlex)
@@ -102,7 +102,7 @@ Gratis og åpen kildekode (MIT). Ingen konto, ingen innlogging, ingen sporing, i
 
 LESING
 • Jevn rulling; zoom sentreres om pekeren eller knipepunktet; tilpass bredde eller side
-• Fire lesemoduser — Dag, Farge (en lys papirtone: sepia, grå, grønn, blå, sand eller din egen farge), Natt og Natt+ — pluss Auto; natt har egne mørke toner eller viser dokumentet som trykt i den mørke rammen, en glidebryter setter styrken, og natt kan beholde bildenes originalfarger
+• Lys, mørk eller Auto, og én liste med temaer for begge: Standard, Sepia, Grå, Grønn, Blå, Gruvbox, Nord, Solarized eller din egen farge, pluss Svart i mørk modus; en glidebryter setter styrken, og et mørkt tema kan beholde bildenes originalfarger eller la siden være hvit som på trykk
 • Siderotasjon, tosiders oppslag, side for side (én side eller ett oppslag om gangen, bladd i stedet for rullet) og fullskjerms presentasjonsmodus
 • Innholdsfortegnelse, miniatyrer og bokmerker
 • Hold pekeren over en henvisning, en figur eller en ligning for å forhåndsvise den ved siden av teksten; på en henvisning henter ett klikk sammendraget til den siterte artikkelen fra åpne fagdatabaser (arXiv, Europe PMC, Crossref, OpenAlex)
@@ -198,7 +198,7 @@ else, so each gets its own description, features and release notes.
 **EN:**
 ```
 PDF reader and annotator for Windows, for long documents: articles, reports, books
-Four reading modes — Day, Tint, Night and Night+ — with paper tones and a strength slider
+Light and dark themes: Sepia, Gruvbox, Nord, Solarized and more, or your own colour
 Split view: two columns — the same document or two different ones — each with its own page, zoom and rotation
 Selecting text opens the annotation menu at the selection
 A notes panel lists every mark, with search, filters and export to Word, Markdown or HTML
@@ -219,7 +219,7 @@ Free and open source (MIT) — no account, no tracking, no ads
 **NO:**
 ```
 PDF-leser og -annotator for Windows, for lange dokumenter: artikler, rapporter, bøker
-Fire lesemoduser — Dag, Farge, Natt og Natt+ — med papirtoner og en styrkeglidebryter
+Lyse og mørke temaer: Sepia, Gruvbox, Nord, Solarized og flere, eller din egen farge
 Delt visning: to kolonner — samme dokument eller to ulike — hver med egen side, zoom og rotasjon
 Å merke tekst åpner annoteringsmenyen ved merkingen
 Et notatpanel lister hvert merke, med søk, filtre og eksport til Word, Markdown eller HTML

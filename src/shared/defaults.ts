@@ -13,17 +13,16 @@
 import type { AiProviderId, Settings } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
-  theme: 'day',
-  autoLight: 'day',
-  autoDark: 'night',
+  themeMode: 'light',
+  // Nothing picked: Standard in both halves, and the first pick counts for both
+  lightTheme: null,
+  darkTheme: null,
+  whitePage: false,
+  themeTints: [],
   // 1 = exactly the shipped look. Anything else is applied as an inline
-  // --page-filter/--page-bg override (renderer's theme-tune.ts), so the
-  // untouched default costs nothing and renders bit-identically to before.
-  themeTune: { sepia: 1, night: 1, custom: 1 },
-  customTone: 'sepia',
-  customTints: [],
-  nightTone: 'warm',
-  nightTints: [],
+  // override (renderer's theme-tune.ts), so the untouched default costs
+  // nothing and renders bit-identically to the CSS.
+  themeTune: { light: 1, dark: 1 },
   nightKeepImages: false,
   selectionMenuTrigger: 'auto',
   selectionMenuCompact: false,

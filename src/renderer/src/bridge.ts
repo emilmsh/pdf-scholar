@@ -17,6 +17,7 @@ import { buildAssistantHash } from '../../shared/viewer-url'
 import { version as appVersion } from '../../../package.json'
 import { DEFAULT_SETTINGS } from '../../shared/defaults'
 import { DEFAULT_AI_MODELS } from '../../shared/defaults'
+import { settingsFromStored } from '../../shared/themes'
 import type { ConversationDoc } from '../../shared/chat-history'
 import {
   byNewest,
@@ -63,7 +64,7 @@ function loadWebState(): WebState {
     return {
       ...fallback,
       ...parsed,
-      settings: { ...DEFAULT_SETTINGS, ...parsed.settings }
+      settings: settingsFromStored(parsed.settings)
     }
   } catch {
     return fallback

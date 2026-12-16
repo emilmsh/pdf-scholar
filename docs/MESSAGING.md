@@ -176,18 +176,17 @@ carries no picture of its own.)*
   on the browser tab a document is read in — the app logo by default, as
   before; an own picture is any square image of 16 px or more *(Emil,
   2026-10-09)*
-- Four reading modes — Day, «Farge» (a light paper tone: the classic Sepia
-  cream plus gray, green, blue, sand or a tint of the reader's own), Night and
-  Night+ (higher contrast) —
-  plus Auto, which follows the system setting. Night has its own dark tones
-  (the standard near-black, gray, blue, green, or a tint of the reader's own,
-  held dark enough to read) — and «Hvitt», which leaves the
-  document as printed: a white page inside the dark chrome, the way Edge's
-  dark mode shows a PDF *(reader ask, 2026-10-04 — a PhD student who keeps
-  every app dark and every document white)*. The tinted modes take a strength slider — tint
-  strength for the light tones, brightness for night; 100 % is the standard
-  look — and the UI chrome follows the chosen tone, the way Sepia's cream
-  chrome always did. A keyboard shortcut cycles the modes
+- Light, dark or Auto (follows the system), and one list of themes for both:
+  Standard, Sepia, Gray, Green, Blue, Gruvbox, Nord and Solarized, each with a
+  light and a dark version, plus Black (a completely black page) in the dark and
+  colours of the reader's own. Light and dark each remember their theme; until
+  one is chosen there, a half follows the other *(Emil, 2026-12-16)*. Gruvbox,
+  Nord and Solarized are open palettes by other people — named, never called
+  ours — and colour the document's text as well as its paper. The toolbar
+  follows the theme. A slider sets the strength (tint in the light, brightness
+  in the dark; 100 % is the standard look), «Hvit side» shows the document as
+  printed inside the dark chrome *(reader ask, 2026-10-04)*, and D switches
+  between light and dark
 - Night mode can keep pictures in their original colours — figures and photos
   stay true while the page inverts *(reader ask, 2026-09-02, same batch as the
   intensity slider and the two-document split)*

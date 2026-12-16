@@ -27,8 +27,7 @@ import type {
   ReadingPosition,
   LibraryFolder,
   RecentFile,
-  RecentThumbView,
-  Settings
+  RecentThumbView
 } from '../../shared/types'
 import type { FetchFailure } from '../../shared/insecure-retry'
 import {
@@ -65,7 +64,7 @@ import {
   saveFileHandle
 } from './extension-fs-grants'
 import { t } from './i18n'
-import { DEFAULT_SETTINGS } from '../../shared/defaults'
+import { settingsFromStored } from '../../shared/themes'
 import {
   normalizeRecents,
   pinRecent,
@@ -335,10 +334,10 @@ export function createExtensionApi(base: PdfxApi): PdfxApi {
 
     // ---------- Persistence ----------
 
-    getSettings: async () => ({ ...DEFAULT_SETTINGS, ...(await store.get<Partial<Settings>>(K_SETTINGS, {})) }),
+    getSettings: async () => settingsFromStored(await store.get<unknown>(K_SETTINGS, {})),
     setSettings: (patch) => {
-      void store.get<Settings>(K_SETTINGS, DEFAULT_SETTINGS).then((cur) =>
-        store.set(K_SETTINGS, { ...cur, ...patch })
+      void store.get<unknown>(K_SETTINGS, {}).then((cur) =>
+        store.set(K_SETTINGS, { ...settingsFromStored(cur), ...patch })
       )
     },
     getPosition: async (path) => {
