@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   CitedItem,
-  CustomTone,
-  CustomToneChoice,
   DoiInfo,
   FileError,
-  NightTone,
-  NightToneChoice,
   LanguagePreference,
   Settings,
-  ThemeName,
-  ThemePreference,
   UpdateCheckOutcome,
   UpdateUnsupportedReason,
   ZoteroInfo
@@ -50,17 +44,7 @@ import {
 import type { InstalledFonts } from '../reading-font'
 import { CITATION_STYLES } from '../../../shared/citation-style'
 import type { CitationStyleId } from '../../../shared/citation-style'
-import {
-  applyPageTune,
-  CUSTOM_TONE_ORDER,
-  customToneCss,
-  isPageInverted,
-  lightTint,
-  nightTint,
-  NIGHT_TONE_ORDER,
-  NIGHT_TONES,
-  TUNE_RANGE
-} from '../theme-tune'
+import type { ThemeLook } from '../theme-tune'
 import { bridge, isElectron, isExtension } from '../bridge'
 import { setWebTakeover, webTakeoverEnabled } from '../extension-takeover'
 import {
@@ -80,9 +64,10 @@ import {
   UNDERLINE_COLORS
 } from '../annotations'
 import type { DrawToolType, MarkupToolType, ShapeToolType } from '../annotations'
-import { CustomSwatch, renderSwatches, useCustomColors, withCustomColors } from './ColorSwatches'
+import { renderSwatches, useCustomColors, withCustomColors } from './ColorSwatches'
 import { CustomColorPicker } from './SelectionMenu'
-import { cleanCustomColors, forgetColor, rememberColor } from '../../../shared/custom-colors'
+import { ResetLink } from './ResetLink'
+import { ThemePicker } from './ThemePicker'
 import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
@@ -235,7 +220,7 @@ interface Props {
   settings: Settings
   /** What 'auto' resolves to right now — the tune slider follows the theme the
    *  reader actually SEES, not the stored preference. */
-  resolvedTheme: ThemeName
+  look: ThemeLook
   sidebarOpen: boolean
   canNavBack: boolean
   canNavForward: boolean
@@ -423,25 +408,6 @@ interface Props {
   authorFieldAsk?: number
 }
 
-// No standalone Sepia button: sepia is one of the light paper tones under
-// «Farge» (Emil, 2026-09-02). The ThemeName 'sepia' survives for stored
-// settings and the auto-mode light choice; the picker maps it onto «Farge».
-const THEMES: { id: ThemePreference; labelKey: MsgKey }[] = [
-  { id: 'day', labelKey: 'tb.themeDay' },
-  { id: 'custom', labelKey: 'tb.themeCustom' },
-  { id: 'night', labelKey: 'tb.themeNight' },
-  { id: 'nightHc', labelKey: 'tb.themeNightHc' },
-  { id: 'auto', labelKey: 'tb.themeAuto' }
-]
-
-const TONE_LABELS: Record<CustomTone, MsgKey> = {
-  sepia: 'tb.themeSepia',
-  gray: 'tb.toneGray',
-  green: 'tb.toneGreen',
-  blue: 'tb.toneBlue',
-  sand: 'tb.toneSand'
-}
-
 /** The Explorer file-icon picker (issue #26): what each chip shows and says.
  *  The previews are the real 48 px renders (scripts/render-file-icon.cjs),
  *  so the row shows exactly what Explorer will. */
@@ -470,14 +436,6 @@ const FILE_ICON_TIPS: Record<FileIconColouring | 'app' | 'custom', MsgKey> = {
   custom: 'settings.fileIconCustomTip'
 }
 
-const NIGHT_TONE_LABELS: Record<NightTone, MsgKey> = {
-  warm: 'tb.toneWarm',
-  gray: 'tb.toneGray',
-  blue: 'tb.toneBlue',
-  green: 'tb.toneGreen',
-  paper: 'tb.tonePaper'
-}
-
 const LANGUAGES: { id: LanguagePreference; label: string }[] = [
   // Language names stay in their own language — standard for language pickers
   { id: 'nb', label: 'Norsk' },
@@ -500,19 +458,6 @@ const fitTip = (whole: boolean): string => {
   return keys ? `${base} (${t('tb.fitToggleHint', { keys })})` : base
 }
 
-/** The one shared shape of an option popover's reset affordance: a quiet text
- *  link that only exists while there is something to undo, so an untouched tool
- *  shows no extra chrome at all. */
-function ResetLink({ hidden, onClick }: { hidden: boolean; onClick(): void }): React.JSX.Element | null {
-  if (hidden) return null
-  return (
-    <button className="tool-reset" onClick={onClick} title={t('tb.resetToolTip')}>
-      <IconReset size={12} />
-      {t('tb.resetTool')}
-    </button>
-  )
-}
-
 /** Every toolbar menu opts out of useDismissable's own Escape: the consolidated
  *  keydown effect below owns Escape for all of them, because it has to close the
  *  reset confirmation before the menu that contains it. */
@@ -524,7 +469,7 @@ export default function Toolbar({
   pageCount,
   zoomPercent,
   settings,
-  resolvedTheme,
+  look,
   sidebarOpen,
   canNavBack,
   canNavForward,
@@ -645,10 +590,6 @@ export default function Toolbar({
   // screen, windows) are separate surfaces: one is about how the PAPER looks,
   // the other about how it is laid out in the window.
   const [themeMenuOpen, setThemeMenuOpen] = useState(false)
-  /** Intensity slider mid-drag: previewed live via applyPageTune, but only
-   *  COMMITTED to settings on release — settings:set is a synchronous file
-   *  write per call, and a drag emits dozens of ticks. null = not dragging. */
-  const [tuneDraft, setTuneDraft] = useState<{ key: 'sepia' | 'night' | 'custom'; value: number } | null>(null)
   // The reading font (docs/TYPOGRAPHY.md § 6). The field's draft follows the
   // keystrokes and feeds the sample line; the face itself is committed on
   // Enter or on leaving the field, so the reading surfaces never flicker
@@ -2417,271 +2358,7 @@ export default function Toolbar({
           {themeMenuOpen && (
             <div className="theme-menu">
               <div className="theme-menu-label">{t('tb.readingMode')}</div>
-              <div className="theme-options">
-                {THEMES.map((theme) => {
-                  const selected =
-                    settings.theme === theme.id ||
-                    (theme.id === 'custom' && settings.theme === 'sepia')
-                  return (
-                    <button
-                      key={theme.id}
-                      className={`theme-option theme-${theme.id}${selected ? ' selected' : ''}`}
-                      onClick={() =>
-                        onSettingsChange(
-                          theme.id === 'custom' && settings.theme === 'sepia'
-                            ? // stored Sepia migrates in place: same paper, new home
-                              { theme: 'custom', customTone: 'sepia' }
-                            : { theme: theme.id }
-                        )
-                      }
-                    >
-                      Aa
-                      <span>{t(theme.labelKey)}</span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              {settings.theme === 'auto' && (
-                <div className="theme-auto-prefs">
-                  <div className="theme-auto-row">
-                    <span className="theme-auto-label">{t('tb.autoLight')}</span>
-                    <div className="theme-auto-choices">
-                      {/* Dag / Farge — «Farge» is the tinted light mode with its
-                          chosen tone. A stored legacy 'sepia' reads as Farge. */}
-                      {(['day', 'custom'] as const).map((id) => {
-                        const selected =
-                          settings.autoLight === id || (id === 'custom' && settings.autoLight === 'sepia')
-                        return (
-                          <button
-                            key={id}
-                            className={`theme-chip theme-${id}${selected ? ' selected' : ''}`}
-                            onClick={() =>
-                              onSettingsChange(
-                                id === 'custom' && settings.autoLight === 'sepia'
-                                  ? { autoLight: 'custom', customTone: 'sepia' }
-                                  : { autoLight: id }
-                              )
-                            }
-                          >
-                            {t(id === 'day' ? 'tb.themeDay' : 'tb.themeCustom')}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                  <div className="theme-auto-row">
-                    <span className="theme-auto-label">{t('tb.autoDark')}</span>
-                    <div className="theme-auto-choices">
-                      {(['night', 'nightHc'] as const).map((id) => (
-                        <button
-                          key={id}
-                          className={`theme-chip theme-${id}${settings.autoDark === id ? ' selected' : ''}`}
-                          onClick={() => onSettingsChange({ autoDark: id })}
-                        >
-                          {t(id === 'night' ? 'tb.themeNight' : 'tb.themeNightHc')}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="theme-auto-hint">{t('tb.autoHint')}</div>
-                </div>
-              )}
-
-              {(() => {
-                // Which tone rows and strength sliders the menu shows. An explicit
-                // theme shows its own; Auto shows BOTH halves it may resolve to
-                // (Emil, 2026-09-02 — auto showed only the half on screen, so the
-                // night brightness was unreachable by day).
-                const inAuto = settings.theme === 'auto'
-                const lightPick =
-                  settings.theme === 'custom' || settings.theme === 'sepia'
-                    ? settings.theme
-                    : inAuto && (settings.autoLight === 'custom' || settings.autoLight === 'sepia')
-                      ? settings.autoLight
-                      : null
-                const showNightTones = settings.theme === 'night' || (inAuto && settings.autoDark === 'night')
-                const activeLightTone: CustomToneChoice | null =
-                  lightPick === 'sepia' ? 'sepia' : lightPick === 'custom' ? settings.customTone : null
-
-                /** The picked tints of one tone row and the «+» that adds
-                 *  one. A tint is chosen as it is picked; forgetting the tint
-                 *  in use goes back to that row's default tone. */
-                const tintsRow = (
-                  stored: string[],
-                  active: string | null,
-                  chipClass: string,
-                  choose: (tint: string, tints: string[]) => void,
-                  toTint: (hex: string) => string,
-                  forget: (tints: string[], wasActive: boolean) => void
-                ): React.JSX.Element => {
-                  const tints = cleanCustomColors(stored)
-                  return (
-                    <div className="theme-auto-row tone-tints">
-                      <span className="theme-auto-label">{t('tb.customTints')}</span>
-                      <div className="theme-auto-choices">
-                        {tints.map((tint) => (
-                          <CustomSwatch
-                            key={tint}
-                            hex={tint}
-                            onForget={(hex) => forget(forgetColor(tints, hex), hex === active)}
-                          >
-                            <button
-                              className={`tone-chip tone-chip-tint${chipClass}${active === tint ? ' selected' : ''}`}
-                              style={{ background: tint }}
-                              title={tint.toUpperCase()}
-                              aria-label={tint.toUpperCase()}
-                              onClick={() => choose(tint, tints)}
-                            />
-                          </CustomSwatch>
-                        ))}
-                        <CustomColorPicker
-                          onPick={(hex) => {
-                            const tint = toTint(hex)
-                            choose(tint, rememberColor(tints, tint))
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )
-                }
-
-                /** One strength slider. Live preview only while the axis is the
-                 *  theme on screen; otherwise it just commits. */
-                const slider = (key: 'sepia' | 'night' | 'custom'): React.JSX.Element => {
-                  const range = TUNE_RANGE[key]
-                  const stored = settings.themeTune[key]
-                  const draft = tuneDraft?.key === key ? tuneDraft.value : null
-                  const value = draft ?? (Number.isFinite(stored) ? stored : 1)
-                  const commit = (v: number): void => {
-                    setTuneDraft(null)
-                    if (v !== stored) onSettingsChange({ themeTune: { ...settings.themeTune, [key]: v } })
-                  }
-                  // Named for what it actually adjusts: night moves the page's
-                  // brightness, the light tones move how strongly the tone
-                  // colours the paper.
-                  const axisLabel = key === 'night' ? 'tb.tuneBrightness' : 'tb.tuneTint'
-                  const axisTip = key === 'night' ? 'tb.tuneBrightnessTip' : 'tb.tuneTintTip'
-                  return (
-                    <div className="theme-tune" key={key}>
-                      <div className="slider-label">
-                        <span title={t(axisTip)}>{t(axisLabel)}</span>
-                        <output>{pct(value)}</output>
-                      </div>
-                      <input
-                        type="range"
-                        min={range.min}
-                        max={range.max}
-                        step={0.05}
-                        value={value}
-                        onChange={(e) => {
-                          const v = Number(e.target.value)
-                          setTuneDraft({ key, value: v })
-                          if (key === resolvedTheme) {
-                            applyPageTune(
-                              resolvedTheme,
-                              { ...settings.themeTune, [key]: v },
-                              settings.customTone,
-                              settings.nightTone
-                            )
-                          }
-                        }}
-                        onPointerUp={() => draft != null && commit(draft)}
-                        onKeyUp={() => draft != null && commit(draft)}
-                        onBlur={() => draft != null && commit(draft)}
-                      />
-                      <ResetLink hidden={value === 1} onClick={() => commit(1)} />
-                    </div>
-                  )
-                }
-
-                return (
-                  <>
-                    {/* Light paper tone — under «Farge» (or a stored legacy Sepia) */}
-                    {lightPick && (
-                      <div className="theme-auto-prefs">
-                        <div className="theme-auto-row">
-                          <span className="theme-auto-label">{t('tb.customTone')}</span>
-                          <div className="theme-auto-choices">
-                            {CUSTOM_TONE_ORDER.map((tone) => (
-                              <button
-                                key={tone}
-                                className={`tone-chip${activeLightTone === tone ? ' selected' : ''}`}
-                                style={{ background: customToneCss(tone, 1).bg }}
-                                onClick={() =>
-                                  onSettingsChange(
-                                    inAuto
-                                      ? { autoLight: 'custom', customTone: tone }
-                                      : { theme: 'custom', customTone: tone }
-                                  )
-                                }
-                              >
-                                {t(TONE_LABELS[tone])}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        {tintsRow(
-                          settings.customTints,
-                          activeLightTone,
-                          '',
-                          (tint, customTints) =>
-                            onSettingsChange({
-                              ...(inAuto ? { autoLight: 'custom' } : { theme: 'custom' }),
-                              customTone: tint as CustomToneChoice,
-                              customTints
-                            }),
-                          lightTint,
-                          (customTints, wasActive) =>
-                            onSettingsChange({ customTints, ...(wasActive ? { customTone: 'sepia' } : {}) })
-                        )}
-                      </div>
-                    )}
-                    {lightPick && slider(lightPick === 'sepia' ? 'sepia' : 'custom')}
-
-                    {/* Dark paper tone — night mode's own tints */}
-                    {showNightTones && (
-                      <div className="theme-auto-prefs">
-                        <div className="theme-auto-row">
-                          <span className="theme-auto-label">{t('tb.customTone')}</span>
-                          <div className="theme-auto-choices">
-                            {NIGHT_TONE_ORDER.map((tone) => {
-                              const [r, g, b] = NIGHT_TONES[tone].bg
-                              // «Hvitt» is a white swatch in a dark row — it
-                              // needs the light tones' ink, not the dark ones'
-                              const inkClass = tone === 'paper' ? '' : ' tone-chip-dark'
-                              return (
-                                <button
-                                  key={tone}
-                                  className={`tone-chip${inkClass}${settings.nightTone === tone ? ' selected' : ''}`}
-                                  title={tone === 'paper' ? t('tb.tonePaperTip') : undefined}
-                                  style={{ background: `rgb(${r}, ${g}, ${b})` }}
-                                  onClick={() => onSettingsChange({ nightTone: tone })}
-                                >
-                                  {t(NIGHT_TONE_LABELS[tone])}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
-                        {tintsRow(
-                          settings.nightTints,
-                          settings.nightTone,
-                          ' tone-chip-dark',
-                          (tint, nightTints) =>
-                            onSettingsChange({ nightTone: tint as NightToneChoice, nightTints }),
-                          nightTint,
-                          (nightTints, wasActive) =>
-                            onSettingsChange({ nightTints, ...(wasActive ? { nightTone: 'warm' } : {}) })
-                        )}
-                      </div>
-                    )}
-                    {/* No brightness slider for «Hvitt»: nothing is inverted,
-                        so the axis has nothing to move */}
-                    {showNightTones && settings.nightTone !== 'paper' && slider('night')}
-                  </>
-                )
-              })()}
+              <ThemePicker settings={settings} look={look} onChange={onSettingsChange} />
               {/* The reading font: a face the machine has, by name, for the
                   reading surfaces — the assistant's answers, comments, the
                   preview card — never the menus. Empty is the system face. */}
@@ -2855,9 +2532,9 @@ export default function Toolbar({
               )}
               {/* Night themes invert the whole page raster — this repaints the
                   picture regions in their original colours. Only offered while
-                  a night theme is what the reader sees: in day/sepia nothing
-                  is inverted, so the toggle would be a no-op checkbox. */}
-              {isPageInverted(resolvedTheme, settings.nightTone) && (
+                  the page is inverted: in the light half, or on a white page,
+                  nothing is, so the toggle would be a no-op checkbox. */}
+              {look.inverted && (
                 <label className="theme-menu-toggle" title={t('tb.keepImageColorsTip')}>
                   <input
                     type="checkbox"

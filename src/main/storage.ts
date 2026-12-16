@@ -13,6 +13,7 @@ import type {
   Settings
 } from '../shared/types'
 import { DEFAULT_AI_MODELS, DEFAULT_SETTINGS } from '../shared/defaults'
+import { settingsFromStored } from '../shared/themes'
 import { sanitizeMcpPolicy, type McpPolicy } from '../shared/mcp'
 import { normalizeRecents, pinRecent, recordRecent, removeRecent, restoreRecent } from '../shared/recents'
 import {
@@ -160,7 +161,7 @@ export function getState(): AppState {
       recents: pruneFolderRefs(normalizeRecents(parsed.recents), libraryFolders),
       fingerprints: sanitizeFingerprints(parsed.fingerprints),
       session: sanitizeSession(parsed.session),
-      settings: mergeSettings(DEFAULTS.settings, parsed.settings ?? {}),
+      settings: settingsFromStored(parsed.settings),
       ai: mergeAiConfig(DEFAULT_AI, parsed.ai ?? {}),
       mcp: sanitizeMcpPolicy(parsed.mcp),
       notesScanned: sanitizeScanned(parsed.notesScanned)

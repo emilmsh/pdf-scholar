@@ -42,7 +42,7 @@ Open a PDF and it becomes an ordinary browser tab in the PDF Scholar viewer inst
 
 READING
 • Smooth scrolling; zoom centres on the cursor or pinch point; fit width or page
-• Four reading modes — Day, Tint (a light paper tone in five colours), Night and Night+ — plus Auto; Night can also show the document as printed inside the dark interface, a slider sets the strength, and Night can keep pictures in their original colours
+• Light, dark or Auto, and one list of themes for both: Default, Sepia, Gray, Green, Blue, Gruvbox, Nord, Solarized or your own colour, plus Black in the dark; a slider sets the strength, and a dark theme can keep pictures in their original colours or leave the page white as printed
 • Page rotation, two-page spread, page by page (one page or spread at a time, turned instead of scrolled), and a full-screen presentation mode
 • Split view: two columns of the same document, each with its own page, zoom and rotation
 • Table of contents, thumbnails and bookmarks
@@ -93,7 +93,7 @@ PDF Scholar erstatter nettleserens innebygde PDF-visning med en leser og annotat
 
 LESING
 • Jevn rulling; zoom sentreres om pekeren eller knipepunktet; tilpass bredde eller side
-• Fire lesemoduser — Dag, Farge (en lys papirtone i fem farger), Natt og Natt+ — pluss Auto; natt kan også vise dokumentet som trykt i den mørke rammen, en glidebryter setter styrken, og natt kan beholde bildenes originalfarger
+• Lys, mørk eller Auto, og én liste med temaer for begge: Standard, Sepia, Grå, Grønn, Blå, Gruvbox, Nord, Solarized eller din egen farge, pluss Svart i mørk modus; en glidebryter setter styrken, og et mørkt tema kan beholde bildenes originalfarger eller la siden være hvit som på trykk
 • Siderotasjon, tosiders oppslag, side for side (én side eller ett oppslag om gangen, bladd i stedet for rullet) og en fullskjerms presentasjonsmodus
 • Delt visning: to kolonner av samme dokument, hver med egen side, zoom og rotasjon
 • Innholdsfortegnelse, miniatyrer og bokmerker

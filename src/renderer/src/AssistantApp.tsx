@@ -14,12 +14,12 @@
 //
 // The chrome around the panel (theme resolution, language, titlebar colors)
 // mirrors ExtensionApp.tsx deliberately, like every shell in this app.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import type { AiImage, FilePayload, Settings, ThemeName } from '../../shared/types'
+import type { AiImage, FilePayload, Settings } from '../../shared/types'
 import { bridge, isExtension } from './bridge'
 import { errorText, setLanguage, t, useLang } from './i18n'
-import { applyPageTune, tuneTitleBar } from './theme-tune'
+import { applyTheme, themeLook } from './theme-tune'
 import { applyReadingFont, loadReadingFont } from './reading-font'
 import { openDocument, isPasswordException } from './pdf-doc'
 import type { DocResources } from './pdf-doc'
@@ -71,12 +71,10 @@ export default function AssistantApp({ docPath }: { docPath: string }): React.JS
 
   // ---------- Theme + language (mirrors ExtensionApp/App) ----------
 
-  const resolvedTheme: ThemeName =
-    settings.theme === 'auto'
-      ? systemDark
-        ? settings.autoDark
-        : settings.autoLight
-      : settings.theme
+  const look = useMemo(
+    () => themeLook(settings, systemDark),
+    [settings.themeMode, settings.lightTheme, settings.darkTheme, settings.whitePage, settings.themeTune, systemDark]
+  )
 
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
@@ -94,18 +92,9 @@ export default function AssistantApp({ docPath }: { docPath: string }): React.JS
     applyReadingFont(loadReadingFont())
   }, [])
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme
-    applyPageTune(resolvedTheme, settings.themeTune, settings.customTone, settings.nightTone)
-    const overlay: Record<ThemeName, [string, string]> = {
-      day: ['#ededf0', '#1d1d1f'],
-      sepia: ['#e9e6db', '#3d3929'],
-      night: ['#21211f', '#eeece2'],
-      nightHc: ['#111113', '#f5f5f7'],
-      custom: ['#ededf0', '#1d1d1f']
-    }
-    const toned = tuneTitleBar(resolvedTheme, settings.customTone, settings.nightTone)
-    bridge.setTitleBarColors(...(toned ?? overlay[resolvedTheme]))
-  }, [resolvedTheme, settings.themeTune, settings.customTone, settings.nightTone])
+    applyTheme(look)
+    bridge.setTitleBarColors(...look.titleBar)
+  }, [look])
 
   useEffect(() => {
     setLanguage(settings.language)

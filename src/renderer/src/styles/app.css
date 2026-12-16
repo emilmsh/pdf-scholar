@@ -43,39 +43,6 @@
   --shadow-menu: 0 8px 30px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.25);
 }
 
-/* «Sepia» — Claude's warm ivory palette: cream chrome, warm ink text,
-   terracotta accent. The page itself becomes sepia paper: the canvas is
-   multiplied against the cream --page-bg (white paper → exactly that cream,
-   figures keep their colour — a sepia() filter alone can't do this because
-   its matrix clips to white). --page-bg now carries the paper tone; the
-   sepia() on top is only a light warm tie so figures + ink read as one
-   document. Kept low on purpose: sepia() lands on the WHOLE composite, so a
-   high amount pushes the paper's red channel to clamp at 255 — that made the
-   net white page read bright/garish-yellow. Tuned so the net white page =
-   sepia(--page-bg, 0.04) = rgb(248,241,227) / #f8f1e3, matching Apple Books'
-   Sepia paper tone exactly. Bump --page-bg (not the filter) to retune the
-   paper; the filter stays low so red never clamps. */
-:root[data-theme='sepia'] {
-  --bg-chrome: #f0eee6;
-  --bg-canvas: #eae8dd;
-  --bg-elevated: #faf9f5;
-  --border: rgba(61, 57, 41, 0.14);
-  --text: #3d3929;
-  --text-secondary: #838072;
-  --accent: #2f6f7b;
-  --accent-text: #ffffff;
-  --danger: #d64545;
-  --danger-rgb: 214 69 69;
-  --hover: rgba(61, 57, 41, 0.06);
-  --active: rgba(61, 57, 41, 0.11);
-  --page-bg: #f5efe3;
-  --page-filter: sepia(0.04);
-  --page-blend: multiply;
-  --bg-titlebar: #e9e6db;
-  --shadow-page: 0 1px 2px rgba(61, 57, 41, 0.14), 0 4px 16px rgba(61, 57, 41, 0.11);
-  --shadow-menu: 0 8px 30px rgba(61, 57, 41, 0.18), 0 0 1px rgba(61, 57, 41, 0.3);
-}
-
 /* «Natt» — the softer dark mode: warm dark chrome (Claude dark), page
    inversion stops short of full so the background is near-black and the
    text off-white. invert(0.89) compresses the tone range to 78%, which at
@@ -100,6 +67,7 @@
   --hover: rgba(255, 255, 255, 0.07);
   --active: rgba(255, 255, 255, 0.12);
   --page-bg: #21211f;
+  --page-under: #ffffff;
   --page-filter: invert(0.89) hue-rotate(180deg) contrast(1.02) brightness(1.08);
   --bg-titlebar: #21211f;
   --shadow-page: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 16px rgba(0, 0, 0, 0.45);
@@ -122,19 +90,16 @@
   --hover: rgba(255, 255, 255, 0.08);
   --active: rgba(255, 255, 255, 0.14);
   --page-bg: #0a0a0b;
+  --page-under: #ffffff;
   --page-filter: invert(1) hue-rotate(180deg);
   --bg-titlebar: #111113;
   --shadow-page: 0 1px 2px rgba(0, 0, 0, 0.7), 0 4px 16px rgba(0, 0, 0, 0.6);
   --shadow-menu: 0 8px 30px rgba(0, 0, 0, 0.7), 0 0 1px rgba(255, 255, 255, 0.25);
 }
 
-/* «Egen» — the custom light mode: day's chrome, sepia's multiply mechanism,
-   and a paper tone the reader picks from the curated set in theme-tune.ts.
-   The --page-bg/--page-filter here are only the fallback (gray tone at
-   strength 1) — the actual tone + intensity land as an inline override on
-   <html>, exactly like a tuned sepia/night. Multiply against a light tone is
-   the same trick the sepia block documents: white paper takes the tone,
-   figure colours survive. */
+/* A light theme other than Standard: day's block, with the theme's own paper,
+   ink and chrome always written over it as inline variables on <html>
+   (theme-tune.ts, applyTheme). The --page-* values here are only a fallback. */
 :root[data-theme='custom'] {
   --bg-chrome: #f7f7f9;
   --bg-canvas: #eeeef2;
@@ -154,35 +119,6 @@
   --bg-titlebar: #ededf0;
   --shadow-page: 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 14px rgba(0, 0, 0, 0.1);
   --shadow-menu: 0 8px 30px rgba(0, 0, 0, 0.16), 0 0 1px rgba(0, 0, 0, 0.25);
-}
-
-/* The theme picker's preview swatches. These deliberately do NOT read
-   var(--page-bg)/var(--text): a swatch has to show a theme OTHER than the
-   active one, so every theme's pair must be readable no matter which theme is
-   applied. That means duplicating four colour pairs — so they live here, in one
-   table right below the blocks they mirror, with the source token named on each
-   line. Retune a theme above and the copy to update is one screenful away
-   instead of 1200 lines down. */
-:root {
-  --swatch-day-bg: #ffffff; /* day --page-bg */
-  --swatch-day-fg: #1d1d1f; /* day --text */
-  --swatch-sepia-bg: #faf9f5; /* sepia --bg-elevated */
-  --swatch-sepia-fg: #3d3929; /* sepia --text */
-  --swatch-night-bg: #21211f; /* night --page-bg */
-  --swatch-night-fg: #eeece2; /* night --text */
-  --swatch-nighthc-bg: #0a0a0b; /* nightHc --page-bg */
-  --swatch-nighthc-fg: #f5f5f7; /* nightHc --text */
-  /* custom («Farge»): the curated paper tones (theme-tune.ts CUSTOM_TONES,
-     sepia's cream first) as a diagonal strip — this one is configurable */
-  --swatch-custom-bg: linear-gradient(
-    105deg,
-    #f5efe3 0% 20%,
-    #ececee 20% 40%,
-    #e7efe4 40% 60%,
-    #e7edf5 60% 80%,
-    #f2ecdc 80% 100%
-  );
-  --swatch-custom-fg: #3d3929; /* sepia --text — the strip's default tone */
 }
 
 * {
@@ -3294,13 +3230,12 @@ html.pen-near .draw-layer {
 .theme-options {
   display: flex;
   gap: 8px;
-  /* Six options since «Egen» arrived — two rows of three instead of one
-     unreadable strip (the menu is 264px wide) */
   flex-wrap: wrap;
 }
 
 .theme-option {
-  flex: 1 0 calc(33.333% - 6px);
+  /* Three to a row, never growing: the light list ends in a row of two */
+  flex: 0 0 calc((100% - 16px) / 3);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3315,53 +3250,38 @@ html.pen-near .draw-layer {
 .theme-option span {
   font-size: 11px;
   font-weight: 400;
+}
+
+/* A ring as well as the border: on a dark tile the accent alone is faint */
+.theme-option.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.theme-modes {
+  margin-bottom: 10px;
+}
+
+/* Auto: the theme of each half, and which of them the list below is for */
+.theme-halves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 2px 8px;
+}
+
+.theme-half {
+  padding: 2px 0;
+  border-bottom: 1.5px solid transparent;
+  font-size: 11.5px;
   color: var(--text-secondary);
 }
 
-.theme-option.selected {
-  border-color: var(--accent);
+.theme-half.selected {
+  border-bottom-color: var(--accent);
+  color: var(--text);
 }
 
-/* Swatch colours come from the --swatch-* table beside the :root theme blocks */
-.theme-option.theme-day {
-  background: var(--swatch-day-bg);
-  color: var(--swatch-day-fg);
-}
-
-.theme-option.theme-sepia {
-  background: var(--swatch-sepia-bg);
-  color: var(--swatch-sepia-fg);
-}
-
-.theme-option.theme-night {
-  background: var(--swatch-night-bg);
-  color: var(--swatch-night-fg);
-}
-
-.theme-option.theme-nightHc {
-  background: var(--swatch-nighthc-bg);
-  color: var(--swatch-nighthc-fg);
-}
-
-/* «Auto» splits the day and night swatches down a diagonal */
-.theme-option.theme-auto {
-  background: linear-gradient(
-    105deg,
-    var(--swatch-day-bg) 49.5%,
-    var(--swatch-night-bg) 50.5%
-  );
-  color: #8a8a92;
-}
-
-/* «Egen» previews its four paper tones (the swatch var IS a gradient) */
-.theme-option.theme-custom {
-  background: var(--swatch-custom-bg);
-  color: var(--swatch-custom-fg);
-}
-
-/* The paper-tone pickers («Farge»'s light tones, night's dark ones): one
-   colored chip per curated tone. Tone colours arrive inline from
-   theme-tune.ts — the single source. */
 /* The Explorer file-icon picker (gear menu): five chips, each the icon itself
    at 32 px — a file icon is chosen by eye; the caption under the row names
    the current choice (or the chosen .ico), every chip its own on hover. The
@@ -3418,43 +3338,29 @@ html.pen-near .draw-layer {
   line-height: 1;
 }
 
-.tone-chip {
-  flex: 1;
-  padding: 6px 4px;
-  border-radius: 7px;
-  border: 1.5px solid var(--border);
-  font-size: 11px;
-  color: #3a3a3e;
-}
-
-.tone-chip-dark {
-  color: #e6e6ea;
-}
-
-.tone-chip.selected {
-  border-color: var(--accent);
-}
-
-/* The row of picked tints under the curated tones: a chip has no name to show,
+/* The reader's own colours under the named themes: a chip has no name to show,
    so it is the size of the «+» beside it. */
 .tone-tints {
   margin-top: 8px;
 }
 
 .tone-tints .theme-auto-choices {
+  flex-wrap: wrap;
   align-items: center;
 }
 
 .tone-chip-tint {
   flex: none;
+  border: 1.5px solid;
+  border-radius: 7px;
   width: 34px;
   height: 23px;
   padding: 0;
   border-color: color-mix(in srgb, var(--text) 22%, transparent);
 }
 
-/* A filled chip has no text to colour, so the accent border the named chips
-   use is lost on it: the chosen tint wears the markup swatches' ring instead */
+/* A filled chip has no text to colour, so an accent border is lost on it: the
+   chosen tint wears the markup swatches' ring instead */
 .tone-chip-tint.selected {
   border-color: color-mix(in srgb, var(--text) 22%, transparent);
   box-shadow:
@@ -3462,7 +3368,7 @@ html.pen-near .draw-layer {
     0 0 0 3.5px var(--accent);
 }
 
-/* Intensity slider block (sepia/night/custom themes). The reset is the shared
+/* Strength slider block. The reset is the shared
    ResetLink (.tool-reset) — rendered only while the tune ≠ 100 %. */
 .theme-tune {
   margin-top: 10px;
@@ -3470,13 +3376,6 @@ html.pen-near .draw-layer {
 
 .theme-tune input[type='range'] {
   margin-bottom: 2px;
-}
-
-.theme-auto-prefs {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
 }
 
 /* The reading font (docs/TYPOGRAPHY.md § 6): a face the machine has, by
@@ -3627,18 +3526,6 @@ html.pen-near .draw-layer {
 .theme-chip.selected {
   border-color: var(--accent);
   color: var(--accent);
-}
-
-/* The auto-mode «Farge» chip previews the light-tone strip like its swatch */
-.theme-chip.theme-custom {
-  background: var(--swatch-custom-bg);
-  color: var(--swatch-custom-fg);
-}
-
-.theme-auto-hint {
-  font-size: 11px;
-  color: var(--text-secondary);
-  line-height: 1.35;
 }
 
 /* View section inside the Aa menu (rotate + spread moved in from the toolbar) */
@@ -4268,12 +4155,15 @@ html.pen-near .draw-layer {
    FIRST — text under them stays black — and only then does the theme
    recolouring (--page-filter) recolour the whole composite. isolation keeps
    that blend contained to the page; the cream --page-bg is the surface the
-   canvas multiplies onto for the sepia paper tone. */
+   canvas multiplies onto for the sepia paper tone. --page-under is set where
+   the filter makes the paper itself: what lies under the canvas is filtered
+   with it, so it has to be the white the canvas is — the paper's own colour
+   there came out inverted until the canvas was drawn. */
 .page-raster {
   position: absolute;
   inset: 0;
   border-radius: 2px;
-  background: var(--page-bg);
+  background: var(--page-under, var(--page-bg));
   filter: var(--page-filter);
   isolation: isolate;
 }
@@ -4693,7 +4583,7 @@ html.pen-near .draw-layer {
 .link-preview-sheet {
   position: absolute;
   inset: 0;
-  background: var(--page-bg);
+  background: var(--page-under, var(--page-bg));
   filter: var(--page-filter);
   isolation: isolate;
 }
@@ -10574,26 +10464,6 @@ html.touch-ui .freetext-grip::before {
   color: var(--text-secondary);
   opacity: 0.55;
   cursor: default;
-}
-
-/* Scholarly details, scoped to the Pergament (sepia) theme only */
-
-:root[data-theme='sepia'] .ai-header {
-  border-bottom: 3px double var(--border);
-}
-
-:root[data-theme='sepia'] .welcome-logo {
-  /* Libertinus (set on .welcome-logo) already carries the serif in every
-     theme; sepia needs no separate face now. */
-  letter-spacing: 0.5px;
-}
-
-:root[data-theme='sepia'] .welcome-tagline::after {
-  content: '';
-  display: block;
-  width: 72px;
-  margin: 18px auto 0;
-  border-top: 3px double var(--border);
 }
 
 /* Save model: dirty indicators */

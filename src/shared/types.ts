@@ -7,62 +7,57 @@ import type { DocNotes } from './research-notes'
 import type { McpDocument, McpErrorCode, McpPolicy, McpResult, McpStatus, McpTarget } from './mcp'
 import type { ToolSession, ToolSessionMeta, ToolSessionsChange, ViewReply, ViewRequest } from './tool-bridge'
 
-/** 'night' is the softer dark mode; 'nightHc' is the high-contrast one;
- *  'custom' is the user-toned light mode (paper tone from `customTone`) */
-export type ThemeName = 'day' | 'sepia' | 'night' | 'nightHc' | 'custom'
-/** User's theme choice — 'auto' follows the OS light/dark setting */
-export type ThemePreference = ThemeName | 'auto'
+/** The four looks app.css has a block for, as `<html data-theme>`: white
+ *  paper, tinted light paper, dark and black. Every theme is drawn as one of
+ *  them plus inline variables (theme-tune.ts). */
+export type ThemeBase = 'day' | 'custom' | 'night' | 'nightHc'
 
-/** A curated paper tone of the 'custom' («Farge») theme (the actual colours
- *  and the readability clamp live in the renderer's theme-tune.ts).
- *  'sepia' is the classic cream and the default: the old standalone Sepia
- *  button folded into this picker (Emil, 2026-09-02) — the ThemeName 'sepia'
- *  still exists for stored settings and the auto-mode light choice. */
-export type CustomTone = 'sepia' | 'gray' | 'green' | 'blue' | 'sand'
+/** Light or dark — 'auto' follows the OS light/dark setting */
+export type ThemeMode = 'light' | 'dark' | 'auto'
 
-/** A tint the reader picked, `#rrggbb` — theme-tune.ts holds it to the same
- *  readability bounds as the curated tones, whatever the file says */
+/** A theme by name. All of them have a light and a dark version except 'black',
+ *  which is dark only (shared/themes.ts has the list and the rules). */
+export type NamedTheme =
+  | 'standard'
+  | 'sepia'
+  | 'gray'
+  | 'green'
+  | 'blue'
+  | 'gruvbox'
+  | 'nord'
+  | 'solarized'
+  | 'black'
+
+/** A colour the reader picked, `#rrggbb`, kept as picked — theme-tune.ts makes
+ *  a light paper and a dark one of it, both held to the readability bounds of
+ *  the named themes, whatever the file says */
 export type ToneHex = `#${string}`
-/** What the 'custom' theme's paper is: a curated tone or a picked tint */
-export type CustomToneChoice = CustomTone | ToneHex
+export type ThemeChoice = NamedTheme | ToneHex
 
-/** Dark paper tone of the night theme — 'warm' is the shipped near-black,
- *  the others tint the inverted page (curated in theme-tune.ts). 'paper' is the odd one out: the
- *  page is NOT inverted at all — white paper as printed under the dark chrome,
- *  the way Edge's dark mode shows a PDF (reader ask, 2026-10-04). */
-export type NightTone = 'warm' | 'gray' | 'blue' | 'green' | 'paper'
-/** What night mode's paper is: a curated tone or a picked tint */
-export type NightToneChoice = NightTone | ToneHex
-
-/** Per-theme intensity relative to the shipped look, 1 = exactly as shipped.
- *  Only the themes with an axis worth dialling are here: sepia (paper warmth),
- *  night (page brightness) and custom (tone strength) — day has nothing to
- *  dial and nightHc is already maximum contrast. */
+/** Strength relative to the shipped look, 1 = exactly as shipped: how strongly
+ *  light paper is tinted, and how bright a dark page is. Standard light and
+ *  Black have nothing to dial. */
 export interface ThemeTune {
-  sepia: number
-  night: number
-  custom: number
+  light: number
+  dark: number
 }
 
 /** UI language — 'auto' follows the OS/browser language */
 export type LanguagePreference = 'nb' | 'en' | 'zh' | 'auto'
 
 export interface Settings {
-  theme: ThemePreference
-  /** Which light theme 'auto' resolves to when the OS is in light mode */
-  autoLight: 'day' | 'sepia' | 'custom'
-  /** Which dark theme 'auto' resolves to when the OS is in dark mode */
-  autoDark: 'night' | 'nightHc'
-  /** Intensity per tunable theme, 1 = the shipped look (see ThemeTune) */
+  themeMode: ThemeMode
+  /** The theme picked for light mode; null = nothing picked there yet, so it
+   *  follows the dark one (and the other way around) — see themeFor() */
+  lightTheme: ThemeChoice | null
+  darkTheme: ThemeChoice | null
+  /** Dark mode: the document as printed — a white page in the dark chrome, the
+   *  way Edge's dark mode shows a PDF (reader ask, 2026-10-04) */
+  whitePage: boolean
+  /** The reader's own colours in the menu, newest first */
+  themeTints: string[]
+  /** Strength per half, 1 = the shipped look (see ThemeTune) */
   themeTune: ThemeTune
-  /** Paper tone the 'custom' («Farge») theme uses */
-  customTone: CustomToneChoice
-  /** Remembered tints for the light tone row, newest first */
-  customTints: string[]
-  /** Dark paper tone of the night theme ('warm' = the shipped look) */
-  nightTone: NightToneChoice
-  /** Remembered tints for the night tone row, newest first */
-  nightTints: string[]
   /** Night/Night+: keep raster images in their original colours (an unfiltered
    *  overlay over the picture regions) instead of inverting them with the page */
   nightKeepImages: boolean

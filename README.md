@@ -104,7 +104,7 @@ has the architecture and what differs from the desktop app.
 
 | | |
 | --- | --- |
-| [Reading](#undistracted-reading) | One slim toolbar; the rest of the window is the page. Four reading themes, tabs, and a library that reopens each file where you stopped. |
+| [Reading](#undistracted-reading) | One slim toolbar; the rest of the window is the page. Light and dark themes, tabs, and a library that reopens each file where you stopped. |
 | [Link previews](#previews-where-you-read) | Hover a citation, figure, table or equation reference to see its target beside the text. One click fetches a cited paper's abstract. |
 | [Split view](#two-pages-at-once) | Two columns of one document, or two documents side by side, each with its own page and zoom. |
 | [Annotation](#annotating-while-you-read) | Highlight, underline, comment, draw and type. Saved as standard PDF annotations that open in other readers. |
@@ -122,12 +122,12 @@ One slim toolbar holds the tools you use often; contents, notes and the assistan
 panels you open when needed. Unpinned (V), the toolbar hides and the page fills the
 window; the toolbar and panels return on hover at the window edges.
 
-- Four reading modes and Auto, which follows the system. Day is white paper; Tint is a
-  light paper tone (Sepia cream, gray, green, blue, sand or a colour of your own); Night
-  and Night+ are dark, the second with higher contrast. Night has its own dark tones, or
-  "White": the page as printed inside the dark chrome. A slider sets the strength, the
-  toolbar follows the tone, and D cycles the modes
-- Night can keep figures and photos in their original colours
+- Light, dark or Auto, which follows the system, and one list of themes for both: Default,
+  Sepia, Gray, Green, Blue, Gruvbox, Nord, Solarized or a colour of your own, plus Black in
+  the dark. Light and dark each remember their theme, a slider sets the strength, the
+  toolbar follows along, and D switches between the two
+- The dark themes can keep figures and photos in their original colours, or leave the page
+  white as printed
 - Zoom centres on the cursor or pinch point; W toggles fit-width and whole page. Pages
   can be rotated (Shift+R), shown as a two-page spread, turned page by page, or
   presented full-screen (P)
@@ -403,7 +403,8 @@ a citation from [`CITATION.cff`](CITATION.cff).
 
 ## License
 
-[MIT](LICENSE). Every bundled component is permissively licensed: annotations are written
+[MIT](LICENSE). The Gruvbox (Pavel Pertsev), Nord (Sven Greb) and Solarized (Ethan Schoonover)
+themes use those palettes' colours; all three are MIT. Every bundled component is permissively licensed: annotations are written
 by [EmbedPDF](https://www.embedpdf.com/)'s PDFium build (MIT / BSD-3-Clause), rendering by
 [pdf.js](https://mozilla.github.io/pdf.js/) (Apache-2.0), text on scanned pages by
 [Tesseract](https://github.com/tesseract-ocr/tesseract) through
