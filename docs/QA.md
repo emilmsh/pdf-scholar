@@ -350,6 +350,16 @@ Anthropic og OpenAI i den ekte appen, utvidelsen, et andre vindu og det
 løsrevne assistentvinduet, og om svarene faktisk følger egne instruksjoner
 (ingen test kan se det).
 
+## 18. Temaer – lys, mørk og én felles liste (2026-12-16)
+
+- [ ] Åpne Lesemodus. Velg Gruvbox i lys, og bytt til mørk: Gruvbox der også.
+- [ ] Velg Nord i mørk, og bytt tilbake til lys: fortsatt Gruvbox.
+- [ ] Les en artikkel med figurer i Gruvbox og Nord, lys og mørk. Er grå tekst og
+      fargede kurver fortsatt lette å lese?
+- [ ] Marker tekst, tegn med penn og åpne en lenkeforhåndsvisning i et mørkt tema.
+- [ ] Velg en egen farge med «+», og se den i begge moduser.
+- [ ] Sjekk utvidelsen: samme meny, samme farger.
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).

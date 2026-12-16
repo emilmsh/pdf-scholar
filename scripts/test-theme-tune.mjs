@@ -1,33 +1,34 @@
-// Proof for src/renderer/src/theme-tune.ts — the ONE place the reading themes'
-// page recolouring can be re-derived from a number. What matters here:
-//   1) tune = 1 produces NO override (null) for sepia/night, and day/nightHc
-//      never produce one — the shipped CSS renders bit-identically untouched.
-//   2) The formulas at t=1 reproduce the shipped values EXACTLY (the strings
-//      in app.css), so a slider parked at 100 % and a missing override agree.
-//   3) Garbage in the settings file (NaN, Infinity, out-of-range) degrades to
-//      the shipped look, never to a broken filter string.
-//   4) Every curated custom tone stays readable: WCAG contrast ≥ 7:1 against
-//      the custom theme's ink (#1d1d1f) even at maximum intensity, enforced by
-//      the luminance floor.
-//   5) The night tone «Hvitt» ('paper') is NO inversion at all — filter none,
-//      white paper, shipped dark chrome — whatever the brightness slider says,
-//      and it is the one night tone the page is NOT inverted under (which is
-//      what hides «Behold bildefarger» and the slider for it).
+// Proof for the themes: src/shared/themes.ts (which theme is on) and
+// src/renderer/src/theme-tune.ts (its colours). What matters here:
+//   1) Standard, light and dark, and Black at strength 1 produce NO override —
+//      the shipped CSS renders bit-identically untouched — and the tiles and
+//      the title bar agree with app.css.
+//   2) Every named theme reads at WCAG AAA in both halves at every strength,
+//      on the page and on the chrome derived from it.
+//   3) The page matrix puts white exactly on the paper and black exactly on
+//      the ink. (The `screen` blend it replaced was asserted by its NAME, and
+//      for months the dark tones tinted the menus and not the page.)
+//   4) A colour of the reader's own is held to the same bounds.
+//   5) The rule between the halves: one nothing was picked in follows the
+//      other, and Black is never a light theme.
+//   6) Settings stored before 2026-12-16 come over with the look they had, in
+//      both halves; and a stored value is untrusted input.
 // Run: node scripts/test-theme-tune.mjs
 import { build } from 'esbuild'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 
-const SRC = fileURLToPath(new URL('../src/renderer/src/theme-tune.ts', import.meta.url))
-
+const src = (p) => fileURLToPath(new URL('../src/' + p, import.meta.url))
 const dir = mkdtempSync(join(tmpdir(), 'theme-tune-'))
-const out = join(dir, 'theme-tune.mjs')
-// bundle: the module imports only types from shared, but bundling keeps this
-// robust if it ever gains a value import
-await build({ entryPoints: [SRC], outfile: out, format: 'esm', bundle: true, logLevel: 'silent' })
-const T = await import(pathToFileURL(out).href)
+const load = async (p, name) => {
+  const out = join(dir, name)
+  await build({ entryPoints: [src(p)], outfile: out, format: 'esm', bundle: true, logLevel: 'silent' })
+  return import(pathToFileURL(out).href)
+}
+const T = await load('renderer/src/theme-tune.ts', 'theme-tune.mjs')
+const S = await load('shared/themes.ts', 'themes.mjs')
 
 let failures = 0
 function ok(cond, msg) {
@@ -36,255 +37,214 @@ function ok(cond, msg) {
     console.error('  ✗ ' + msg)
   }
 }
-const eq = (a, b, msg) => ok(a === b, `${msg} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`)
+const eq = (a, b, msg) =>
+  ok(JSON.stringify(a) === JSON.stringify(b), `${msg} (got ${JSON.stringify(a)}, want ${JSON.stringify(b)})`)
 
-const TUNE = (patch) => ({ sepia: 1, night: 1, custom: 1, ...patch })
-
-// Independent WCAG math so a bug in the module's luminance can't hide itself
-function luminance(hexStr) {
-  const v = hexStr.replace('#', '')
-  const ch = (i) => {
-    const s = parseInt(v.slice(i, i + 2), 16) / 255
+// Independent colour maths, so a bug in the module's own can't hide itself
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+const luminance = (h) => {
+  const [r, g, b] = rgb(h).map((v) => {
+    const s = v / 255
     return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
-  }
-  return 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4)
+  })
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
-const contrast = (bgHex, fgHex) => {
-  const [hi, lo] = [luminance(bgHex), luminance(fgHex)].sort((a, b) => b - a)
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi + 0.05) / (lo + 0.05)
 }
-// HSL saturation, independently again: 0 for a grey, 1 for a pure hue
-function saturation(hexStr) {
-  const v = hexStr.replace('#', '')
-  const c = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16))
-  const max = Math.max(...c)
-  const min = Math.min(...c)
-  if (max === min) return 0
+const saturation = (h) => {
+  const c = rgb(h)
+  const [max, min] = [Math.max(...c), Math.min(...c)]
   const sum = max + min
-  return (max - min) / (sum <= 255 ? sum : 510 - sum)
+  return max === min ? 0 : (max - min) / (sum <= 255 ? sum : 510 - sum)
 }
-// The most saturated curated night tone — the cap a picked one is held to
-const NIGHT_SAT_CAP = Math.max(...['gray', 'blue', 'green'].map((t) => saturation(T.nightTint(t))))
-
-console.log('1) untouched defaults produce NO override')
-eq(T.pageTuneCss('sepia', TUNE({}), 'gray', 'warm'), null, 'sepia @1 → null')
-eq(T.pageTuneCss('night', TUNE({}), 'gray', 'warm'), null, 'night @1 → null')
-eq(T.pageTuneCss('day', TUNE({ sepia: 2, night: 1.5, custom: 2 }), 'gray', 'blue'), null, 'day never overrides')
-eq(T.pageTuneCss('nightHc', TUNE({ night: 0.5 }), 'gray', 'blue'), null, 'nightHc never overrides')
-
-console.log('2) formulas at t=1 reproduce the shipped app.css values exactly')
-eq(T.sepiaTuneCss(1).filter, 'sepia(0.04)', 'sepia filter @1')
-eq(T.sepiaTuneCss(1).bg, '#f5efe3', 'sepia paper @1')
-eq(
-  T.nightTuneCss(1).filter,
-  'invert(0.89) hue-rotate(180deg) contrast(1.02) brightness(1.08)',
-  'night filter @1'
-)
-eq(T.nightTuneCss(1).bg, '#21211f', 'night paper @1')
-
-console.log('3) garbage degrades to the shipped look')
-for (const bad of [NaN, Infinity, -Infinity, 'x', null, undefined]) {
-  eq(T.pageTuneCss('sepia', TUNE({ sepia: bad }), 'gray', 'warm'), null, `sepia tune=${bad} → null`)
-  eq(T.pageTuneCss('night', TUNE({ night: bad }), 'gray', 'warm'), null, `night tune=${bad} → null`)
-}
-// Out-of-range clamps to the endpoint, not beyond
-eq(T.pageTuneCss('sepia', TUNE({ sepia: 99 }), 'gray', 'warm').bg, T.sepiaTuneCss(2).bg, 'sepia clamps to 2')
-eq(
-  T.pageTuneCss('night', TUNE({ night: -3 }), 'gray', 'warm').filter,
-  T.nightTuneCss(0.5).filter,
-  'night clamps to 0.5'
-)
-// An unknown stored tone falls back to the default (sepia/warm), not a crash
-eq(
-  T.pageTuneCss('custom', TUNE({}), 'plaid', 'warm').bg,
-  T.customToneCss('sepia', 1).bg,
-  'unknown light tone → sepia'
-)
-eq(
-  T.pageTuneCss('night', TUNE({}), 'gray', 'tartan'),
-  null,
-  'unknown night tone → warm (no override at default strength)'
-)
-
-console.log('4) monotonicity: more intensity = warmer/darker paper, never a reversal')
-let prev = luminance(T.sepiaTuneCss(0).bg)
-for (let t = 0.25; t <= 2.001; t += 0.25) {
-  const lum = luminance(T.sepiaTuneCss(t).bg)
-  ok(lum <= prev + 1e-9, `sepia paper luminance falls with t (t=${t})`)
-  prev = lum
-}
-prev = luminance(T.nightTuneCss(0.5).bg)
-for (let t = 0.75; t <= 1.501; t += 0.25) {
-  const lum = luminance(T.nightTuneCss(t).bg)
-  ok(lum >= prev - 1e-9, `night paper luminance rises with t (t=${t})`)
-  prev = lum
-}
-
-console.log('5) no blend token ever leaks into the filter string')
-for (let t = 0; t <= 2.001; t += 0.1) {
-  for (const css of [T.sepiaTuneCss(t), t >= 0.5 && t <= 1.5 ? T.nightTuneCss(t) : null]) {
-    if (!css) continue
-    ok(!/blend|multiply|normal/.test(css.filter), `filter is a filter, t=${t}: ${css.filter}`)
-  }
-}
-
-console.log('6) every light tone reads at AAA even at max strength — against ITS OWN ink')
-for (const tone of T.CUSTOM_TONE_ORDER) {
-  const { bg, filter } = T.customToneCss(tone, 2)
-  if (tone === 'sepia') {
-    // The sepia tone rides the hand-calibrated sepia pipeline (warm filter tie)
-    eq(filter, T.sepiaTuneCss(2).filter, 'sepia tone keeps the sepia filter')
+/** What a colour on the page becomes on screen: the matrix, or the multiply */
+const onScreen = (css, colour) => {
+  const c = rgb(colour).map((v) => v / 255)
+  let out
+  if (css.matrix) {
+    const m = css.matrix.split(' ').map(Number)
+    out = [0, 1, 2].map((r) => m[r * 5] * c[0] + m[r * 5 + 1] * c[1] + m[r * 5 + 2] * c[2] + m[r * 5 + 4])
   } else {
-    eq(filter, 'none', `custom ${tone} uses the blend, not a filter`)
-    ok(luminance(bg) >= 0.75 - 1e-6, `custom ${tone} @max respects the luminance floor (bg ${bg})`)
+    const bg = rgb(css.bg)
+    out = c.map((v, i) => (v * bg[i]) / 255)
   }
-  const chrome = T.customChromeCss(tone)
-  const ink = chrome['--text']
-  const c = contrast(bg, ink)
-  ok(c >= 7, `custom ${tone} @max: paper vs ink ${c.toFixed(2)}:1 ≥ 7:1 (bg ${bg}, ink ${ink})`)
-  const cChrome = contrast(chrome['--bg-chrome'], ink)
-  ok(cChrome >= 7, `custom ${tone}: chrome vs ink ${cChrome.toFixed(2)}:1 ≥ 7:1`)
-  // And at strength 1 the tone is the curated colour verbatim
-  const [r, g, b] = T.CUSTOM_TONES[tone].bg
-  const hexOf = (v) => v.toString(16).padStart(2, '0')
-  eq(T.customToneCss(tone, 1).bg, `#${hexOf(r)}${hexOf(g)}${hexOf(b)}`, `custom ${tone} @1 verbatim`)
+  return '#' + out.map((v) => Math.min(255, Math.max(0, Math.round(v * 255))).toString(16).padStart(2, '0')).join('')
 }
-// Strength 0 is plain white for every tone (multiply against white = identity)
-for (const tone of T.CUSTOM_TONE_ORDER) {
-  eq(T.customToneCss(tone, 0).bg, '#ffffff', `custom ${tone} @0 → white`)
-}
+const near = (a, b, msg) =>
+  ok(rgb(a).every((v, i) => Math.abs(v - rgb(b)[i]) <= 1), `${msg} (got ${a}, want ${b})`)
 
-console.log('7) sepia under «Farge» is pixel-identical to the old Sepia theme')
-eq(T.customToneCss('sepia', 1).filter, 'sepia(0.04)', 'sepia tone filter @1')
-eq(T.customToneCss('sepia', 1).bg, '#f5efe3', 'sepia tone paper @1')
-eq(T.customChromeCss('sepia')['--bg-chrome'], '#f0eee6', 'sepia tone chrome verbatim')
-eq(T.customChromeCss('sepia')['--text'], '#3d3929', 'sepia tone ink verbatim')
+const settings = (patch) => S.settingsFromStored({ themeMode: 'light', ...patch })
+const NAMED = Object.keys(T.THEME_COLORS)
 
-console.log('8) night tones: warm stays blend-free, tints screen and stay readable')
-eq(T.nightTuneCss(1, 'warm').blend, undefined, 'warm never sets a blend')
-for (const tone of T.NIGHT_TONE_ORDER) {
-  if (tone === 'warm' || tone === 'paper') continue // paper: section 9
-  const css = T.nightTuneCss(1, tone)
-  eq(css.blend, 'screen', `night ${tone} tints through screen`)
-  const chrome = T.nightChromeCss(tone)
-  ok(!!chrome, `night ${tone} derives a chrome`)
-  const c = contrast(css.bg, chrome['--text'])
-  ok(c >= 7, `night ${tone}: paper vs ink ${c.toFixed(2)}:1 ≥ 7:1 (bg ${css.bg})`)
-  const cChrome = contrast(chrome['--bg-chrome'], chrome['--text'])
-  ok(cChrome >= 7, `night ${tone}: chrome vs ink ${cChrome.toFixed(2)}:1 ≥ 7:1`)
-}
-eq(T.nightChromeCss('warm'), null, "warm's chrome is the shipped CSS block")
-// The chrome is built from the VISIBLE paper (the screen result), so UI and
-// page share a family — the titlebar equals that paper exactly
-for (const tone of ['gray', 'blue', 'green']) {
-  const [r, g, b] = T.nightPaper(tone)
-  const hexOf = (v) => v.toString(16).padStart(2, '0')
-  eq(T.nightChromeCss(tone)['--bg-titlebar'], `#${hexOf(r)}${hexOf(g)}${hexOf(b)}`, `night ${tone}: titlebar = visible paper`)
-  // …and the tint is actually visible: the paper differs from neutral by a margin
-  const spread = Math.max(r, g, b) - Math.min(r, g, b)
-  ok(tone === 'gray' ? spread <= 12 : spread >= 20, `night ${tone}: tint spread ${spread} (${tone === 'gray' ? 'near-neutral' : 'clearly tinted'})`)
-}
-// A tinted night tone overrides even at strength 1 (the tone is a choice)…
-ok(
-  T.pageTuneCss('night', TUNE({}), 'gray', 'blue')?.blend === 'screen',
-  'tinted night overrides at default strength'
-)
-
-console.log('9) «Hvitt» (paper): the document as printed inside the dark chrome')
-for (const t of [0.5, 0.75, 1, 1.25, 1.5]) {
-  const css = T.nightTuneCss(t, 'paper')
-  eq(css.filter, 'none', `paper @${t}: no filter`)
-  eq(css.bg, '#ffffff', `paper @${t}: white paper`)
-  eq(css.blend, undefined, `paper @${t}: no blend`)
-  // …and through the resolver: it overrides even at the default strength,
-  // because the shipped night block WOULD invert
-  const resolved = T.pageTuneCss('night', TUNE({ night: t }), 'gray', 'paper')
-  eq(resolved?.filter, 'none', `paper resolves to no filter @${t}`)
-  eq(resolved?.bg, '#ffffff', `paper resolves to white @${t}`)
-}
-eq(T.nightChromeCss('paper'), null, 'paper keeps the shipped night chrome (a white page, not a white UI)')
-eq(T.tuneTitleBar('night', 'sepia', 'paper'), null, 'paper leaves the title bar on the night map')
-eq(T.nightPaper('paper').join(), '255,255,255', 'the visible paper is white')
-ok(T.NIGHT_TONE_ORDER.includes('paper'), 'paper is offered in the picker')
-eq(T.NIGHT_TONE_ORDER[T.NIGHT_TONE_ORDER.length - 1], 'paper', 'paper is the last chip — the odd one out sits at the end')
-// What inverts: Night+ always, night for every tone but paper, nothing light
-eq(T.isPageInverted('nightHc', 'paper'), true, 'Night+ always inverts')
-eq(T.isPageInverted('night', 'warm'), true, 'night/warm inverts')
-eq(T.isPageInverted('night', 'blue'), true, 'night/blue inverts')
-eq(T.isPageInverted('night', 'paper'), false, 'night/paper does NOT invert')
-eq(T.isPageInverted('night', 'tartan'), true, 'an unknown tone reads as warm, which inverts')
-for (const theme of ['day', 'sepia', 'custom']) eq(T.isPageInverted(theme, 'warm'), false, `${theme} never inverts`)
-// The other four tones are untouched by the addition
-eq(T.pageTuneCss('night', TUNE({}), 'gray', 'warm'), null, 'warm @1 still → null')
-eq(T.nightTuneCss(1, 'blue').blend, 'screen', 'blue still screens')
-
-console.log('10) a picked tint is held to the readability the curated tones have')
-const WHEEL = ['#000000', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff', '#808080', '#c8a060', '#ffffff']
-for (const pick of WHEEL) {
-  const light = T.lightTint(pick)
-  ok(luminance(light) >= 0.75, `light ${pick}: paper ${light} over the floor`)
-  eq(T.lightTint(light), light, `light ${pick}: pulling in twice changes nothing`)
-  eq(T.customToneCss(light, 1).bg, light, `light ${pick}: the chip IS the paper at 100 %`)
-  for (const t of [0, 1, 2]) {
-    const bg = T.customToneCss(pick, t).bg
-    ok(luminance(bg) >= 0.75, `light ${pick} @${t}: ${bg} over the floor`)
-    ok(contrast(bg, '#1d1d1f') >= 7, `light ${pick} @${t}: page ink reads`)
+console.log('1) the untouched themes produce NO override')
+eq(T.pageCss('standard', false, 2), null, 'standard light never overrides')
+eq(T.pageCss('standard', true, 1), null, 'standard dark @1')
+eq(T.pageCss('black', true, 0.5), null, 'black never overrides')
+for (const dark of [false, true]) eq(T.chromeCss('standard', dark), null, 'standard chrome is the CSS block')
+eq(T.chromeCss('black', true), null, 'black chrome is the CSS block')
+eq(T.themeLook(settings({}), false).base, 'day', 'the default is day')
+eq(T.themeLook(settings({ themeMode: 'dark' }), false).base, 'night', 'dark is night')
+eq(T.themeLook(settings({ themeMode: 'dark', darkTheme: 'black' }), false).base, 'nightHc', 'black is nightHc')
+{
+  const css = readFileSync(src('renderer/src/styles/app.css'), 'utf8')
+  const block = (name) => css.split(`:root[data-theme='${name}'] {`)[1].split('\n}')[0]
+  const v = (b, name) => new RegExp(`\\s${name}: ([^;]+);`).exec(b)[1]
+  for (const [base, choice, dark] of [
+    ['day', 'standard', false],
+    ['night', 'standard', true],
+    ['nightHc', 'black', true]
+  ]) {
+    const b = block(base)
+    eq(T.themePair(choice, dark), { paper: v(b, '--page-bg'), ink: v(b, '--text') }, `${base}: the tile mirrors app.css`)
+    const look = T.themeLook(settings({ themeMode: dark ? 'dark' : 'light', [dark ? 'darkTheme' : 'lightTheme']: choice }), false)
+    eq(look.titleBar, [v(b, '--bg-titlebar'), v(b, '--text')], `${base}: the title bar mirrors app.css`)
   }
-  eq(T.customToneCss(pick, 0).bg, '#ffffff', `light ${pick} @0 → white`)
-  const chrome = T.customChromeCss(pick)
-  ok(contrast(chrome['--bg-chrome'], chrome['--text']) >= 7, `light ${pick}: chrome ink reads`)
-  ok(contrast(chrome['--bg-elevated'], chrome['--text']) >= 7, `light ${pick}: menu ink reads`)
-
-  const dark = T.nightTint(pick)
-  eq(T.nightTint(dark), dark, `night ${pick}: pulling in twice changes nothing`)
-  // A pure hue is pulled toward its own grey: the chrome is a step above the
-  // paper with the paper's saturation, and #ff0000 framed a near-black page
-  // in a blood-red toolbar before the cap (2026-11-09)
-  ok(saturation(dark) <= NIGHT_SAT_CAP + 0.04, `night ${pick}: ${dark} no more saturated than the curated tones`)
-  for (const t of [0.5, 1, 1.5]) {
-    const css = T.nightTuneCss(t, pick)
-    eq(css.blend, 'screen', `night ${pick}: tints through screen`)
-    ok(!css.filter.includes('NaN') && /^#[0-9a-f]{6}$/.test(css.bg), `night ${pick} @${t}: well-formed`)
-  }
-  const nc = T.nightChromeCss(pick)
-  ok(contrast(T.nightTuneCss(1, pick).bg, nc['--text']) >= 7, `night ${pick}: paper vs ink`)
-  ok(contrast(nc['--bg-chrome'], nc['--text']) >= 7, `night ${pick}: chrome vs ink`)
-  // The menus sit a step up from the chrome; the curated tones reach 5.9 there
-  ok(contrast(nc['--bg-elevated'], nc['--text']) >= 5.5, `night ${pick}: menu vs ink`)
-  eq(T.isPageInverted('night', pick), true, `night ${pick} inverts`)
+  eq(T.nightTuneCss(1), { filter: v(block('night'), '--page-filter'), bg: v(block('night'), '--page-bg') }, 'the night formula at 1 is app.css')
 }
-// The whole cube, not just the corners: the worst night tint is a mid hue
+
+console.log('2) every named theme reads at AAA in both halves, at every strength')
+eq(S.LIGHT_THEMES.filter((x) => x !== 'standard').sort(), [...NAMED].sort(), 'every theme in the menu has colours')
+eq(S.DARK_THEMES, [...S.LIGHT_THEMES, 'black'], 'the dark list is the light one and Black')
+for (const name of NAMED) {
+  for (const dark of [false, true]) {
+    const half = `${name} ${dark ? 'dark' : 'light'}`
+    const pair = T.themePair(name, dark)
+    for (const t of dark ? [0.5, 0.75, 1, 1.25, 1.5] : [0, 0.5, 1, 1.5, 2]) {
+      const css = T.pageCss(name, dark, t)
+      const [paper, ink] = [onScreen(css, '#ffffff'), onScreen(css, '#000000')]
+      near(paper, css.bg, `${half} @${t}: white lands on the paper under the page`)
+      ok(contrast(paper, ink) >= 7, `${half} @${t}: ${ink} on ${paper} is ${contrast(paper, ink).toFixed(2)}:1`)
+      if (t === 1) {
+        near(paper, pair.paper, `${half}: white is the theme's paper`)
+        near(ink, pair.keepBlack ? '#000000' : pair.ink, `${half}: black is the theme's ink`)
+      }
+    }
+    const c = T.chromeCss(name, dark)
+    for (const surface of ['--bg-chrome', '--bg-canvas', '--bg-titlebar'])
+      ok(contrast(c[surface], c['--text']) >= 7, `${half}: text on ${surface} ${contrast(c[surface], c['--text']).toFixed(2)}:1`)
+    ok(contrast(c['--bg-elevated'], c['--text']) >= 6, `${half}: text on a menu ${contrast(c['--bg-elevated'], c['--text']).toFixed(2)}:1`)
+    // Light Sepia's and the old tones' secondary greys are as shipped
+    if (!pair.keepBlack)
+      for (const surface of ['--bg-chrome', '--bg-elevated'])
+        ok(contrast(c[surface], c['--text-secondary']) >= 4.5, `${half}: quiet text on ${surface} ${contrast(c[surface], c['--text-secondary']).toFixed(2)}:1`)
+  }
+}
+eq(T.pageCss('green', false, 0).bg, '#ffffff', 'strength 0 is white paper')
+eq(T.pageCss('sepia', false, 1), { filter: 'sepia(0.04)', bg: '#f5efe3', blend: 'multiply' }, 'light Sepia is as it shipped')
+eq(T.pageCss('gray', false, 1), { filter: 'none', bg: '#ececee', blend: 'multiply' }, 'light Gray is as it shipped')
+
+console.log('3) the matrix: greys between paper and ink, hues kept in the dark')
+{
+  const css = T.pageCss('gruvbox', true, 1)
+  const [r, g, b] = rgb(onScreen(css, '#c00000'))
+  ok(r > g && r > b, `a red curve stays red in the dark (${r},${g},${b})`)
+  const [r2, g2, b2] = rgb(onScreen(css, '#0000c0'))
+  ok(b2 > r2 && b2 > g2, `a blue one blue (${r2},${g2},${b2})`)
+  let last = luminance(onScreen(css, '#ffffff'))
+  for (const grey of ['#c0c0c0', '#808080', '#404040', '#000000']) {
+    const l = luminance(onScreen(css, grey))
+    ok(l > last, `darker on paper is lighter in the dark (${grey})`)
+    last = l
+  }
+}
+
+console.log('4) strength: garbage reads as 1, out of range as the end')
+for (const bad of [NaN, Infinity, -Infinity, 'x', null, undefined]) {
+  eq(T.pageCss('standard', true, bad), null, `dark ${bad}`)
+  eq(T.pageCss('nord', false, bad), T.pageCss('nord', false, 1), `light ${bad}`)
+}
+eq(T.pageCss('gray', false, 99), T.pageCss('gray', false, 2), 'light clamps to 2')
+eq(T.pageCss('standard', true, -3), T.pageCss('standard', true, 0.5), 'dark clamps to 0.5')
+
+console.log('5) the white page: the document as printed in the dark chrome')
+for (const choice of S.DARK_THEMES) {
+  const look = T.themeLook(settings({ themeMode: 'dark', darkTheme: choice, whitePage: true }), false)
+  eq(look.page, { filter: 'none', bg: '#ffffff', blend: 'normal' }, `${choice}: white paper, no filter`)
+  eq(look.chrome, T.chromeCss(choice, true), `${choice}: its own chrome`)
+  eq(look.inverted, false, `${choice}: nothing is inverted`)
+}
+eq(T.themeLook(settings({ whitePage: true, lightTheme: 'nord' }), false).page, T.pageCss('nord', false, 1), 'it means nothing in the light')
+eq(T.themeLook(settings({ themeMode: 'dark' }), false).inverted, true, 'dark inverts')
+eq(T.themeLook(settings({}), true).inverted, false, 'light does not')
+
+console.log('6) a colour of the reader’s own, the whole cube')
 for (let r = 0; r < 256; r += 15) for (let g = 0; g < 256; g += 15) for (let b = 0; b < 256; b += 15) {
   const pick = '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')
-  const lc = T.customChromeCss(pick)
-  ok(contrast(lc['--bg-elevated'], lc['--text']) >= 7, `light ${pick}: menu ink reads`)
-  const nc = T.nightChromeCss(pick)
-  ok(contrast(nc['--bg-chrome'], nc['--text']) >= 7, `night ${pick}: chrome vs ink`)
-  ok(contrast(nc['--bg-elevated'], nc['--text']) >= 5.5, `night ${pick}: menu vs ink`)
-  ok(saturation(nc["--bg-chrome"]) <= NIGHT_SAT_CAP + 0.04, `night ${pick}: chrome within the curated saturation`)
-  ok(saturation(T.nightTint(T.nightTint(pick))) <= NIGHT_SAT_CAP + 0.04 && T.nightTint(T.nightTint(pick)) === T.nightTint(pick), `night ${pick}: a fixed point`)
+  const light = T.lightTint(pick)
+  ok(luminance(light) >= 0.75, `light ${pick}: ${light} over the floor`)
+  ok(T.lightTint(light) === light, `light ${pick}: a fixed point`)
+  for (const t of [0, 1, 2]) ok(luminance(T.pageCss(pick, false, t).bg) >= 0.75, `light ${pick} @${t}`)
+  const lc = T.chromeCss(pick, false)
+  for (const s of ['--bg-chrome', '--bg-elevated']) ok(contrast(lc[s], lc['--text']) >= 7, `light ${pick}: text on ${s}`)
+
+  const dark = T.nightTint(pick)
+  ok(T.nightTint(dark) === dark, `dark ${pick}: a fixed point`)
+  ok(saturation(dark) <= 0.53, `dark ${pick}: ${dark} is muted`)
+  for (const t of [0.5, 1, 1.5]) {
+    const css = T.pageCss(pick, true, t)
+    ok(contrast(onScreen(css, '#ffffff'), onScreen(css, '#000000')) >= 7, `dark ${pick} @${t}: the page reads`)
+  }
+  const dc = T.chromeCss(pick, true)
+  for (const s of ['--bg-chrome', '--bg-elevated']) ok(contrast(dc[s], dc['--text']) >= 7, `dark ${pick}: text on ${s}`)
 }
-// A pure hue still has SOME of its hue: the cap mutes, it does not grey out
+ok(saturation(T.nightTint('#ff0000')) > 0.3, 'pure red is muted, not grey')
+
+console.log('7) the halves: each its own pick, else the other’s')
+const pick = (light, dark) => [S.themeFor({ lightTheme: light, darkTheme: dark }, false), S.themeFor({ lightTheme: light, darkTheme: dark }, true)]
+eq(pick(null, null), ['standard', 'standard'], 'nothing picked')
+eq(pick('gruvbox', null), ['gruvbox', 'gruvbox'], 'the first pick counts for both')
+eq(pick('gruvbox', 'nord'), ['gruvbox', 'nord'], 'a pick in the dark is the dark’s alone')
+eq(pick('standard', 'nord'), ['standard', 'nord'], 'Standard picked is a pick')
+eq(pick(null, 'black'), ['standard', 'black'], 'Black has no light version')
+eq(pick('#AABBCC', null), ['#aabbcc', '#aabbcc'], 'a colour goes both ways')
+eq(pick('plaid', 7), ['standard', 'standard'], 'junk is no pick')
+eq([S.isDarkMode('auto', true), S.isDarkMode('auto', false), S.isDarkMode('light', true), S.isDarkMode('dark', false)], [true, false, false, true], 'auto follows the system')
+
+console.log('8) settings from before 2026-12-16 keep their look')
+const OLD = {
+  theme: 'day', autoLight: 'day', autoDark: 'night', customTone: 'sepia', nightTone: 'warm',
+  customTints: [], nightTints: [], themeTune: { sepia: 1, night: 1, custom: 1 }, language: 'nb'
+}
+const old = (patch) => S.settingsFromStored({ ...OLD, ...patch })
+const shown = (s) => [s.themeMode, s.lightTheme, s.darkTheme, s.whitePage]
+eq(shown(old({})), ['light', null, null, false], 'never touched = nothing picked')
+eq(shown(old({ theme: 'night' })), ['dark', null, null, false], 'plain night, the same')
+eq(shown(old({ theme: 'custom' })), ['light', 'sepia', 'standard', false], 'Sepia by day leaves the dark as it was')
+eq(shown(old({ theme: 'sepia' })), ['light', 'sepia', 'standard', false], 'the oldest Sepia id')
+eq(shown(old({ theme: 'nightHc' })), ['dark', 'standard', 'black', false], 'Night+ is Black')
+eq(shown(old({ theme: 'night', nightTone: 'blue' })), ['dark', 'standard', 'blue', false], 'a night tone')
+eq(shown(old({ theme: 'night', nightTone: 'paper' })), ['dark', 'standard', 'standard', true], 'White is the white page')
+eq(shown(old({ theme: 'nightHc', nightTone: 'paper' })), ['dark', 'standard', 'black', false], '…which Night+ never had')
+eq(shown(old({ theme: 'auto', autoLight: 'custom', customTone: 'green', autoDark: 'nightHc' })), ['auto', 'green', 'black', false], 'Auto keeps its two halves')
+eq(shown(old({ theme: 'auto', autoLight: 'sepia', nightTone: '#182846' })), ['auto', 'sepia', '#182846', false], 'a picked night tint')
 {
-  const red = T.nightTint('#ff0000')
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(red.slice(i, i + 2), 16))
-  ok(saturation(red) > 0.3 && r > g && g === b, `pure red stays a red: ${red}`)
+  const s = old({ theme: 'custom', customTone: 'sand' })
+  eq(s.lightTheme, '#f2ecdc', 'Sand stays, as a colour of one’s own')
+  eq(s.themeTints, ['#f2ecdc'], '…and is in the list')
+  eq(T.pageCss(s.lightTheme, false, 1).bg, '#f2ecdc', '…and is the same paper')
 }
-// The curated tones lie inside the bounds, so a picked twin looks the same
-eq(T.customToneCss('#e7efe4', 1).bg, T.customToneCss('green', 1).bg, 'the green tone picked by hand is the green tone')
-eq(T.nightTint('#182846'), '#182846', 'the blue night tone picked by hand is untouched')
-// A picked tint overrides at strength 1, and carries its chrome to the title bar
-ok(T.pageTuneCss('custom', TUNE({}), '#c8e0f0', 'warm') !== null, 'a tint always overrides')
-ok(T.tuneTitleBar('custom', '#c8e0f0', 'warm') !== null, 'the title bar follows a tint')
-ok(T.tuneTitleBar('night', 'sepia', '#102030') !== null, 'the title bar follows a night tint')
-// A stored tint that is not one reads as the default tone
-for (const junk of ['#12', '#gggggg', '#12345678', 'url(x)']) {
-  eq(T.customToneCss(junk, 1).bg, '#f5efe3', `light ${junk} → sepia`)
-  eq(T.nightChromeCss(junk), null, `night ${junk} → warm`)
+eq(old({ theme: 'custom', customTone: '#AABBCC', customTints: ['#112233', '#aabbcc'], nightTints: ['#182846'] }).themeTints, ['#aabbcc', '#112233', '#182846'], 'one list of colours, the one in use first')
+eq(old({ themeTune: { sepia: 1.5, night: 0.8, custom: 0.5 }, theme: 'sepia' }).themeTune, { light: 1.5, dark: 0.8 }, 'the strength of the old Sepia')
+eq(old({ themeTune: { sepia: 1.5, night: 0.8, custom: 0.5 }, theme: 'custom' }).themeTune, { light: 0.5, dark: 0.8 }, 'the strength of a tone')
+for (const k of ['theme', 'autoLight', 'autoDark', 'customTone', 'nightTone', 'customTints', 'nightTints'])
+  ok(!(k in old({})), `${k} is gone after the move`)
+eq(old({}).language, 'nb', 'other settings come along')
+{
+  const once = old({ theme: 'auto', autoLight: 'custom', customTone: 'blue', nightTone: 'green' })
+  eq(S.settingsFromStored(JSON.parse(JSON.stringify(once))), once, 'the move happens once')
+  eq(shown(S.settingsFromStored({ ...OLD, theme: 'night', themeMode: 'light', darkTheme: 'nord' })), ['light', null, 'nord', false], 'new keys win over old ones left behind')
+}
+for (const junk of [null, undefined, 7, 'x', [], {}]) eq(shown(S.settingsFromStored(junk)), ['light', null, null, false], `stored ${JSON.stringify(junk)}`)
+{
+  const s = S.settingsFromStored({ themeMode: 'noon', lightTheme: 'url(x)', darkTheme: '#12', whitePage: 'yes', themeTints: 'x', themeTune: { light: NaN, dark: 'bright' } })
+  eq([...shown(s), s.themeTints, s.themeTune], ['light', null, null, false, [], { light: 1, dark: 1 }], 'every key is untrusted')
+  eq(shown(S.settingsFromStored({ ...OLD, theme: 4, customTone: {}, nightTone: ['x'], themeTune: 'x' })), ['light', null, null, false], 'old junk too')
 }
 
 if (failures > 0) {
   console.error(`\n${failures} failure(s)`)
   process.exit(1)
 }
-console.log('\nAll theme-tune checks passed.')
+console.log('\nAll theme checks passed.')

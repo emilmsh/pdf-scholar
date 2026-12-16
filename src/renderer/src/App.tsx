@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   CloseOutcome,
   FilePayload,
@@ -8,7 +8,7 @@ import type {
   SessionWindow,
   Settings,
   TabGroup,
-  ThemeName
+  ThemeMode
 } from '../../shared/types'
 import {
   activeAfterClose,
@@ -33,7 +33,9 @@ import { answerToolRequest, pathKey, registerToolShell } from './tool-bridge'
 import { movedFromLabel, positionFor, reportIdentity } from './doc-identity'
 import { errorText, setLanguage, t, useLang } from './i18n'
 import { commandForEvent, isKeyboardCaptured, setKeymapOverrides } from './keymap'
-import { applyPageTune, tuneTitleBar } from './theme-tune'
+import { isDarkMode, themeFor } from '../../shared/themes'
+import { MODE_LABELS, themeLabel } from './components/ThemePicker'
+import { applyTheme, themeLook } from './theme-tune'
 import { applyReadingFont, loadReadingFont } from './reading-font'
 import { applyTabIcon } from './tab-icon'
 import { createDocRegistry } from './doc-registry'
@@ -279,19 +281,15 @@ export default function App(): React.JSX.Element {
   settingsRef.current = settings
   const systemDarkRef = useRef(systemDark)
   systemDarkRef.current = systemDark
-  /** The 'd' cycle's memory of having LEFT auto: `home` is set when a press
-   *  takes the theme off 'auto', `last` is the theme that press set. The next
-   *  press compares `last` with the live setting — a mismatch means the menu
-   *  changed the theme in between, and the excursion is forgotten rather
-   *  than returning someone to a policy they have since moved away from. */
-  const themeCycleRef = useRef<{ home: 'auto'; last: ThemeName } | null>(null)
+  /** The 'd' key's memory of having LEFT auto: the mode its press set. If the
+   *  mode is still that one at the next press, the key may go home to auto; a
+   *  mode picked from the menu in between ends it. */
+  const leftAutoRef = useRef<ThemeMode | null>(null)
 
-  const resolvedTheme: ThemeName =
-    settings.theme === 'auto'
-      ? systemDark
-        ? settings.autoDark
-        : settings.autoLight
-      : settings.theme
+  const look = useMemo(
+    () => themeLook(settings, systemDark),
+    [settings.themeMode, settings.lightTheme, settings.darkTheme, settings.whitePage, settings.themeTune, systemDark]
+  )
 
   useEffect(() => {
     const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
@@ -301,32 +299,19 @@ export default function App(): React.JSX.Element {
     return () => mq.removeEventListener('change', onChange)
   }, [])
 
-  // Apply the resolved theme (all page recoloring lives in the theme's CSS)
-  // plus the tone/strength override: inline --page-filter/--page-bg (and, for
-  // a tinted tone, the chrome variables) on <html> beat the theme block by
-  // cascade, and every consumer reads the variables — one write retunes them
-  // all. Untuned = the properties are REMOVED, so an untouched theme stays
-  // exactly the shipped CSS. The native window-controls overlay follows: the
-  // static map (MUST mirror --bg-titlebar / --text in app.css) unless the
-  // active tone derives its own pair.
+  // The theme: app.css's block by data-theme, plus the theme's own page and
+  // chrome as inline variables on <html> that beat it by cascade — every
+  // consumer reads the variables, so one write recolours them all. The native
+  // window-controls overlay follows.
   // The reading font, once at start: a renderer-only preference read from
   // the same store the menu writes, so every window of the app agrees with it
   useEffect(() => {
     applyReadingFont(loadReadingFont())
   }, [])
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme
-    applyPageTune(resolvedTheme, settings.themeTune, settings.customTone, settings.nightTone)
-    const overlay: Record<ThemeName, [string, string]> = {
-      day: ['#ededf0', '#1d1d1f'],
-      sepia: ['#e9e6db', '#3d3929'],
-      night: ['#21211f', '#eeece2'],
-      nightHc: ['#111113', '#f5f5f7'],
-      custom: ['#ededf0', '#1d1d1f']
-    }
-    const toned = tuneTitleBar(resolvedTheme, settings.customTone, settings.nightTone)
-    bridge.setTitleBarColors(...(toned ?? overlay[resolvedTheme]))
-  }, [resolvedTheme, settings.themeTune, settings.customTone, settings.nightTone])
+    applyTheme(look)
+    bridge.setTitleBarColors(...look.titleBar)
+  }, [look])
 
   // OS fullscreen hides the titlebar strip (the native controls hide too)
   const [fullscreen, setFullscreen] = useState(false)
@@ -1394,57 +1379,23 @@ export default function App(): React.JSX.Element {
           e.preventDefault()
           void openDialog()
           break
-        // Cycle the reading mode through the four modes the picker offers:
-        // day → Farge → night → night+. App-level, not the viewer's switch:
-        // the theme is an app setting and the key must work with no document
-        // open. Farge is the 'custom' theme in whatever tone the user chose —
-        // the legacy 'sepia' id sits in that slot so a stored sepia cycles on
-        // to night instead of restarting at day (the first version cycled
-        // through 'sepia' itself, which ignored the chosen tone).
-        //
-        // 'auto' is not a fifth stop — it is a policy that resolves to one of
-        // the same four looks, so a plain stop for it would be one press per
-        // user that changes nothing on screen while the flash claims a new
-        // mode. It takes part in two other ways instead (Emil, 2026-09-04):
-        // the cycle ENTERS from auto by stepping past the look auto is showing
-        // right now (from auto-on-day the first press is Farge, not day), and
-        // it comes HOME to auto — only if it started there — at the exact
-        // press where it would otherwise land on the look auto shows, so the
-        // return is never a dead step either. A theme picked from the menu in
-        // between ends the excursion (see themeCycleRef).
+        // Light ↔ dark, each in its own theme. App-level, not the viewer's
+        // switch: the theme is an app setting and the key must work with no
+        // document open. 'auto' is not a third stop — it always shows one of
+        // the two, so a stop for it would be a press that changes nothing on
+        // screen. The key LEAVES auto for the half auto is not showing, and the
+        // press that would land on the half it does show goes home to it.
         case 'view.cycleTheme': {
           e.preventDefault()
-          const order = ['day', 'custom', 'night', 'nightHc'] as const
-          type Stop = (typeof order)[number]
-          const labels = {
-            day: 'tb.themeDay',
-            custom: 'tb.themeCustom',
-            night: 'tb.themeNight',
-            nightHc: 'tb.themeNightHc',
-            auto: 'tb.themeAuto'
-          } as const
           const s = settingsRef.current
-          const asStop = (theme: ThemeName): Stop => (theme === 'sepia' ? 'custom' : theme)
-          const after = (stop: Stop): Stop => order[(order.indexOf(stop) + 1) % order.length]
-          const autoShows = asStop(systemDarkRef.current ? s.autoDark : s.autoLight)
-          let next: Stop | 'auto'
-          if (s.theme === 'auto') {
-            next = after(autoShows)
-            themeCycleRef.current = { home: 'auto', last: next }
-          } else {
-            const excursion = themeCycleRef.current
-            if (excursion && excursion.last !== s.theme) themeCycleRef.current = null
-            const candidate = after(asStop(s.theme))
-            if (themeCycleRef.current && candidate === autoShows) {
-              next = 'auto'
-              themeCycleRef.current = null
-            } else {
-              next = candidate
-              if (themeCycleRef.current) themeCycleRef.current.last = next
-            }
-          }
-          updateSettings({ theme: next })
-          flashThemeName(t(labels[next]))
+          const systemDark = systemDarkRef.current
+          const dark = !isDarkMode(s.themeMode, systemDark)
+          const flipped: ThemeMode = dark ? 'dark' : 'light'
+          const home = leftAutoRef.current === s.themeMode && dark === systemDark
+          const next = home ? 'auto' : flipped
+          leftAutoRef.current = s.themeMode === 'auto' ? flipped : null
+          updateSettings({ themeMode: next })
+          flashThemeName(`${t(MODE_LABELS[next])} · ${themeLabel(themeFor(s, dark))}`)
           break
         }
         // Moving the active tab — the browser shortcut for the same thing
@@ -1673,7 +1624,7 @@ export default function App(): React.JSX.Element {
                 initialPosition={tab.initialPosition}
                 active={showing}
                 settings={settings}
-                resolvedTheme={resolvedTheme}
+                look={look}
                 onSettingsChange={updateSettings}
                 onPresentationChange={setPresenting}
                 onChromeVisible={setChromeVisible}

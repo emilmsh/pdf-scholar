@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
-import type { ThemeName } from '../../../shared/types'
 import { bridge } from '../bridge'
 import { t, useLang } from '../i18n'
 import { IconArrowLeft, IconArrowRight, IconFullscreen } from './icons'
@@ -28,7 +27,6 @@ interface Props {
   sizes: PageSize[]
   /** Page to open the slideshow on (1-based) */
   initialPage: number
-  resolvedTheme: ThemeName
   /** Keep the underlying viewer's current page in sync so exiting lands there */
   onPageChange(page: number): void
   onExit(): void

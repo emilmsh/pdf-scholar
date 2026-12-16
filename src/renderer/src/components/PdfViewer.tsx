@@ -21,7 +21,6 @@ import type {
   PageRect,
   ReadingPosition,
   Settings,
-  ThemeName,
   ViewRotation
 } from '../../../shared/types'
 import { bridge, isElectron, isExtension } from '../bridge'
@@ -225,7 +224,7 @@ import {
 } from '../search'
 import { addSearchHistory, clearSearchHistory } from '../search-history'
 import { saveSearchListOpen } from '../search-list-pref'
-import { isPageInverted } from '../theme-tune'
+import type { ThemeLook } from '../theme-tune'
 import { clearAiTextScale } from '../ai-text-scale'
 import { applyReadingFont, clearReadingFont } from '../reading-font'
 import type { PageText, SearchMatch, SearchOptions } from '../search'
@@ -446,7 +445,7 @@ interface Props {
    *  are disabled and the reading position is flushed */
   active: boolean
   settings: Settings
-  resolvedTheme: ThemeName
+  look: ThemeLook
   onSettingsChange(patch: Partial<Settings>): void
   /** Presentation-mode state of the ACTIVE viewer — the app shell tucks the
    *  tab bar so the slideshow overlay owns the whole window */
@@ -595,7 +594,7 @@ export default function PdfViewer({
   initialPosition,
   active,
   settings,
-  resolvedTheme,
+  look,
   onSettingsChange,
   onPresentationChange,
   onChromeVisible,
@@ -3402,9 +3401,9 @@ export default function PdfViewer({
   annotsHiddenRef.current = annotsHidden
 
   // «Behold bildefarger» resolved against the theme actually showing: the
-  // setting is night-only by meaning, so day/sepia render nothing extra even
-  // while the preference stays saved for the next night session
-  const keepImageColors = settings.nightKeepImages && isPageInverted(resolvedTheme, settings.nightTone)
+  // setting is night-only by meaning, so light themes render nothing extra
+  // even while the preference stays saved for the next night session
+  const keepImageColors = settings.nightKeepImages && look.inverted
 
   // ---------- Save model (dirty = unsaved draft exists) ----------
 
@@ -8100,7 +8099,7 @@ export default function PdfViewer({
           pageCount={sizes.length}
           zoomPercent={scale > 0 ? Math.round(scale * 100) : 100}
           settings={settings}
-          resolvedTheme={resolvedTheme}
+          look={look}
           sidebarOpen={tocPinned}
           canNavBack={activeNav.back.length > 0}
           canNavForward={activeNav.forward.length > 0}
@@ -9025,7 +9024,6 @@ export default function PdfViewer({
           pdf={pdf}
           sizes={sizes}
           initialPage={currentPage}
-          resolvedTheme={resolvedTheme}
           onPageChange={(page) => {
             setCurrentPage(page)
             paneAHandle.scrollToPage(page)

@@ -20,13 +20,13 @@ export function normalizeHex(value: unknown): string | null {
 
 /** A stored value → a clean list: valid hexes only, lower-cased, deduped
  *  (first occurrence wins), capped. Anything else is an empty list. */
-export function cleanCustomColors(parsed: unknown): string[] {
+export function cleanCustomColors(parsed: unknown, max = CUSTOM_COLORS_MAX): string[] {
   if (!Array.isArray(parsed)) return []
   const out: string[] = []
   for (const item of parsed) {
     const hex = normalizeHex(item)
     if (hex && !out.includes(hex)) out.push(hex)
-    if (out.length === CUSTOM_COLORS_MAX) break
+    if (out.length === max) break
   }
   return out
 }
@@ -42,10 +42,10 @@ export function parseCustomColors(raw: string | null | undefined): string[] {
 }
 
 /** A new pick goes first; a repeat moves to the front; the oldest falls off */
-export function rememberColor(list: string[], value: string): string[] {
+export function rememberColor(list: string[], value: string, max = CUSTOM_COLORS_MAX): string[] {
   const hex = normalizeHex(value)
   if (!hex) return list
-  return [hex, ...list.filter((h) => h !== hex)].slice(0, CUSTOM_COLORS_MAX)
+  return [hex, ...list.filter((h) => h !== hex)].slice(0, max)
 }
 
 /** One pick forgotten (the × on its swatch); the others keep their order */

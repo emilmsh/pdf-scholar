@@ -745,6 +745,90 @@ const near = (a, b, tol = 1.5) => Math.abs(a - b) <= tol
   check('scholar url: Google Scholar, the query encoded so it cannot reshape the URL', url === 'https://scholar.google.com/scholar?q=a%20%26%20b%3F%23c', url)
 }
 
+// ------- tier 1f: a destination that names no point (2026-12-16) -------
+// hyperref's pdfview=Fit: every destination is «this page, whole». What the
+// link says is looked for on that page — and whatever is not plain there is
+// null, which leaves the window at the page's top as before. The refusals
+// are the point of these.
+{
+  const W = 612
+  const it = (str, x, y, size = 10, width = str.length * size * 0.5) => ({ str, transform: [size, 0, 0, size, x, y], width })
+  const para = (y0, n, x = 90, w = 430) =>
+    Array.from({ length: n }, (_, i) => it('running text of the paragraph goes on to the edge of the column here', x, y0 - i * 12, 10, w))
+  const L = (...items) => M.textLines(items.flat())
+
+  check('link number: the one a link carries', ['Figure 11', '(2.4)', 'Table D2', 'Appendix A', 'Fig. 3a', 'Section 5).', '7'].map(M.linkNumber).join() === '11,2.4,D2,A,3,5,7', ['Figure 11', '(2.4)', 'Table D2', 'Appendix A', 'Fig. 3a', 'Section 5).', '7'].map(M.linkNumber).join())
+  check('link number: none, or several, is null', [' ', 'see here', 'Figures 2 and 3', '5–9', '3.1.1Demand data'].every((s) => M.linkNumber(s) === null))
+
+  const whole = (line, from, to) => M.wholeWords(line, from, to)
+  check('link words: a clipped number is read whole, at either end', whole('(Anthropic, 2026c).', 13, 17) === '2026c' && whole('see Figure 115 for', 4, 13) === 'Figure 115', JSON.stringify([whole('(Anthropic, 2026c).', 13, 17), whole('see Figure 115 for', 4, 13)]))
+  check('link words: a neighbour\'s stray letter is dropped', whole('that Garicano and Imas (2026)', 3, 22) === ' Garicano and Imas' && whole('Figure 2 shows', 0, 10) === 'Figure 2 ', JSON.stringify([whole('that Garicano and Imas (2026)', 3, 22), whole('Figure 2 shows', 0, 10)]))
+  check('link words: whole ones are left alone', whole('in Section 5, so', 3, 12) === 'Section 5' && whole('a 12 b', 2, 4) === '12')
+
+  const fig = L(para(700, 4), it('Figure 2 shows the same thing again', 90, 652, 10, 200), it('Figure 2: A caption', 200, 560), it('Figure 12: Another', 200, 300), para(260, 5))
+  const at = (kind, words, name, lines) => M.pointByNumber(kind, words, name, lines, W)
+  check('no point: a figure by its caption, not by the paragraph opening on it', at('figure', 'Figure 2', 'figure.2', fig)?.y === 570, JSON.stringify(at('figure', 'Figure 2', 'figure.2', fig)))
+  check('no point: «Figure 1» is not «Figure 12»', at('figure', 'Figure 1', 'figure.1', fig) === null)
+  check('no point: a name that counts otherwise than the link says is refused', at('figure', 'Figure 2', 'figure.3', fig) === null)
+  check('no point: …the caption package\'s own counter says nothing either way', at('figure', '2', 'figure.caption.9', fig)?.y === 570)
+  check('no point: two captions with the number — unsure, so nothing', at('figure', 'Figure 2', 'figure.2', L(para(700, 4), it('Figure 2: A caption', 200, 560), it('Figure 2: A caption (continued)', 200, 400), para(260, 5))) === null)
+  check('no point: a paragraph\'s line opening «Table 1.» is not its caption', at('table', 'Table 1', 'table.1', L(para(700, 4), it('Table 1. The results', 90, 652, 10, 430), para(640, 6))) === null)
+  check('no point: …nor is one carried over from the page before', at('table', 'Table 1', 'table.1', L(it('RUNNING HEAD', 90, 740, 8), it('Table 1. Consider, for example, the', 90, 700, 10, 430), para(688, 8))) === null)
+
+  const eq = L(para(700, 4), it('y = a + b', 250, 630), it('(3)', 505, 630, 10, 15), para(606, 2), it('which is the same as equation', 90, 582, 10, 415), it('(3)', 508, 582, 10, 12), para(570, 3))
+  check('no point: a display by its number at the edge, not a sentence ending on it', at('equation', '(3)', 'equation.2.3', eq)?.y === 633, JSON.stringify(at('equation', '(3)', 'equation.2.3', eq)))
+  check('no point: a table\'s «(1) (2) (3)» is no display', at('equation', '(3)', 'equation.3', L(para(700, 4), it('(1)', 300, 600, 10, 15), it('(2)', 400, 600, 10, 15), it('(3)', 505, 600, 10, 15), para(560, 4))) === null)
+
+  const sec = L(para(700, 4), it('5. Uneven Progress', 90, 630, 14), para(600, 3), it('6. We repeat the exercise for', 90, 560), para(548, 3), it('A Model of Growth', 90, 480, 14), para(450, 3))
+  check('no point: a section by its heading', at('section', 'Section 5', 'section.5', sec)?.y === 644)
+  check('no point: a numbered list\'s item is no heading', at('section', 'Section 6', 'section.6', sec) === null)
+  check('no point: «A Model of Growth» is not Appendix A', at('section', 'Appendix A', 'appendix.A', sec) === null)
+  check('no point: …«A. Proofs» is', at('section', 'Appendix A', 'appendix.A', L(para(700, 4), it('A. Proofs', 90, 630, 14), para(600, 3)))?.y === 644)
+  check('no point: an unnumbered heading\'s name has no number to agree with', at('section', 'Section 5', 'section*.5', sec) === null)
+
+  // The AEA's list: a hanging indent, and the same author again as a DRAWN
+  // rule — no text, so the line opens on the comma or the «and» after it
+  // (an entry's first line runs to the column's edge, as set)
+  const full = (str, x, y) => it(str, x, y, 10, 520 - x)
+  const refs = L(
+    it('References', 90, 700, 14),
+    full('Amodei, Dario, “Machines of Loving Grace,”', 90, 670), it('October 2024.', 101, 657),
+    full(', “We Must Pace the Frontier,” September 2026a.', 101, 644), it('https://example.org/pace.', 101, 631),
+    full(', “We Must Pace the Frontier, Part 2,” 2026b.', 101, 618),
+    full('Ho, Anson, “The Driver of AI Progress,” 2026.', 90, 605), it('Epoch AI.', 101, 592),
+    full('and Parker Whitfill, “The Debate Needs', 116, 579), it('Experiments,” November 2025.', 101, 566),
+    full(', Jean Denain, and Rohin Shah, “A Rosetta', 101, 553), it('Stone,” November 2025.', 101, 540),
+    full('Jones, Charles I., “R&D-Based Models,” 1995.', 90, 527), it('JPE.', 101, 514),
+    full('and Christopher Tonetti, “Weak Links,” 1995.', 116, 501)
+  )
+  const cite = (words, lines = refs) => {
+    const p = M.pointByCitation(words, lines, W)
+    return p && M.entryLines(lines, p, p.siblings, null, W).map((l) => l.text).join(' ')
+  }
+  check('no point: an entry by author and year, ended by the next', cite('Amodei, 2024') === 'Amodei, Dario, “Machines of Loving Grace,” October 2024.', cite('Amodei, 2024'))
+  check('no point: the same author again behind a drawn rule', cite('(Amodei, 2026a)') === ', “We Must Pace the Frontier,” September 2026a. https://example.org/pace.', cite('(Amodei, 2026a)'))
+  check('no point: …and the letter tells them apart', cite('Amodei 2026b')?.includes('Part 2'))
+  check('no point: a year without its letter names neither', cite('Amodei, 2026') === null)
+  check('no point: two authors need both', cite('Ho and Whitfill (2025)')?.startsWith('and Parker Whitfill') && cite('Ho and Smith (2025)') === null)
+  check('no point: «et al.» is not the two-author entry', cite('Ho et al., 2025')?.startsWith(', Jean Denain'), cite('Ho et al., 2025'))
+  check('no point: one author alone is not the entry with a second', cite('Jones 1995')?.startsWith('Jones, Charles I., “R&D'), cite('Jones 1995'))
+  check('no point: an author or a year the page does not have', cite('Romer, 1990') === null && cite('Amodei, 2020') === null)
+  check('no point: a year alone, a name alone, prose', [cite('2026a'), cite('Amodei'), cite('see the report')].every((c) => c === null))
+  // «(1985): “…»: Econometrica's same-author line; at the indent it may be
+  // the entry's own second line, and then it is not read either way
+  const ecta = L(it('REFERENCES', 90, 700, 12), it('CHAMBERLAIN, G. (1980): “Analysis of covariance,”', 90, 670), it('Review, 47, 225–238.', 101, 657), it('(1985): “Heterogeneity,” in Longitudinal', 122, 644), it('Analysis, Cambridge.', 101, 631), it('COX, D. (1958): “The regression,”', 90, 618), it('JRSS.', 101, 605))
+  check('no point: a same-author line opening on its year', cite('Chamberlain 1985', ecta) === '(1985): “Heterogeneity,” in Longitudinal Analysis, Cambridge.', cite('Chamberlain 1985', ecta))
+  check('no point: …and the entry above ends at it', cite('Chamberlain (1980)', ecta) === 'CHAMBERLAIN, G. (1980): “Analysis of covariance,” Review, 47, 225–238.', cite('Chamberlain (1980)', ecta))
+  // Body text over the list cites the same work
+  const mixed = L(it('Cox (1958) argues that this is so and', 90, 740), it('that it is not.', 101, 728), it('REFERENCES', 90, 700, 12), it('COX, D. (1958): “The regression,”', 90, 670), it('JRSS.', 101, 657), it('DOE, J. (1960): “Another,”', 90, 644), it('QJE.', 101, 631))
+  check('no point: the list starts under its heading', cite('Cox (1958)', mixed)?.startsWith('COX, D.'), cite('Cox (1958)', mixed))
+
+  const num = L(it('[7] First work, 2001.', 90, 700), it('[8] Second work, 2002.', 90, 676), it('continued here.', 108, 664), it('[9] Third work, 2003.', 90, 640))
+  check('no point: a numbered entry by its label', cite('[8]', num) === '[8] Second work, 2002. continued here.', cite('[8]', num))
+  check('no point: a number the list lacks', cite('[12]', num) === null)
+  check('no point: «1. Introduction» is no reference', cite('1', L(it('1. Introduction', 90, 700), para(680, 30), it('2. Model', 90, 300))) === null)
+}
+
 // ------------------------------------------------------ tier 2: real pdf.js
 const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
 pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')).href

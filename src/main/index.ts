@@ -11,6 +11,7 @@ import {
   screen,
   shell
 } from 'electron'
+import { isDarkMode } from '../shared/themes'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { access, open, readFile, stat, writeFile } from 'node:fs/promises'
@@ -329,21 +330,17 @@ function pathFromArgv(argv: string[]): string | null {
 }
 
 /** The window an IPC event came from, or the currently focused one */
-/** Native window-controls overlay colors per theme — MUST mirror the
- *  --bg-titlebar / --text values in app.css. The renderer re-syncs on
+/** Native window-controls overlay colors — MUST mirror the --bg-titlebar /
+ *  --text values of app.css's day and night blocks. The renderer re-syncs on
  *  theme change; this map only styles the very first frame. */
-const TITLEBAR_COLORS: Record<string, { color: string; symbolColor: string }> = {
-  day: { color: '#ededf0', symbolColor: '#1d1d1f' },
-  sepia: { color: '#e9e6db', symbolColor: '#3d3929' },
-  night: { color: '#21211f', symbolColor: '#eeece2' },
-  nightHc: { color: '#111113', symbolColor: '#f5f5f7' },
-  custom: { color: '#ededf0', symbolColor: '#1d1d1f' }
+const TITLEBAR_COLORS = {
+  light: { color: '#ededf0', symbolColor: '#1d1d1f' },
+  dark: { color: '#21211f', symbolColor: '#eeece2' }
 }
 
 function initialTitleBarColors(): { color: string; symbolColor: string } {
-  const pref = getState().settings.theme
-  const theme = pref === 'auto' ? (nativeTheme.shouldUseDarkColors ? 'night' : 'day') : pref
-  return TITLEBAR_COLORS[theme] ?? TITLEBAR_COLORS.day
+  const dark = isDarkMode(getState().settings.themeMode, nativeTheme.shouldUseDarkColors)
+  return dark ? TITLEBAR_COLORS.dark : TITLEBAR_COLORS.light
 }
 
 function windowFor(e?: { sender: Electron.WebContents }): BrowserWindow | null {

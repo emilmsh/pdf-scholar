@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { FilePayload, ReadingPosition, RecentFile, Settings, ThemeName } from '../../shared/types'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { FilePayload, ReadingPosition, RecentFile, Settings } from '../../shared/types'
 import { bridge } from './bridge'
 import { movedFromLabel, positionFor, reportIdentity } from './doc-identity'
 import { buildViewerUrl } from '../../shared/viewer-url'
 import { consumeTakenBack, openInBrowserViewer } from './extension-api'
 import { insecureRetryUrl } from '../../shared/insecure-retry'
 import { errorText, setLanguage, t } from './i18n'
-import { applyPageTune, tuneTitleBar } from './theme-tune'
+import { applyTheme, themeLook } from './theme-tune'
 import { applyReadingFont, loadReadingFont } from './reading-font'
 import { applyTabIcon } from './tab-icon'
 import { browserCurrentBytes } from './annotation-engine-browser'
@@ -66,12 +66,10 @@ export default function ExtensionApp(): React.JSX.Element {
    *  App.tsx's per-tab epoch (there's only ever one "tab" here). */
   const [epoch, setEpoch] = useState(0)
 
-  const resolvedTheme: ThemeName =
-    settings.theme === 'auto'
-      ? systemDark
-        ? settings.autoDark
-        : settings.autoLight
-      : settings.theme
+  const look = useMemo(
+    () => themeLook(settings, systemDark),
+    [settings.themeMode, settings.lightTheme, settings.darkTheme, settings.whitePage, settings.themeTune, systemDark]
+  )
 
   // ---------- Theme + settings (mirrors App.tsx) ----------
 
@@ -90,18 +88,9 @@ export default function ExtensionApp(): React.JSX.Element {
     applyReadingFont(loadReadingFont())
   }, [])
   useEffect(() => {
-    document.documentElement.dataset.theme = resolvedTheme
-    applyPageTune(resolvedTheme, settings.themeTune, settings.customTone, settings.nightTone)
-    const overlay: Record<ThemeName, [string, string]> = {
-      day: ['#ededf0', '#1d1d1f'],
-      sepia: ['#e9e6db', '#3d3929'],
-      night: ['#21211f', '#eeece2'],
-      nightHc: ['#111113', '#f5f5f7'],
-      custom: ['#ededf0', '#1d1d1f']
-    }
-    const toned = tuneTitleBar(resolvedTheme, settings.customTone, settings.nightTone)
-    bridge.setTitleBarColors(...(toned ?? overlay[resolvedTheme]))
-  }, [resolvedTheme, settings.themeTune, settings.customTone, settings.nightTone])
+    applyTheme(look)
+    bridge.setTitleBarColors(...look.titleBar)
+  }, [look])
 
   useEffect(() => {
     setLanguage(settings.language)
@@ -407,7 +396,7 @@ export default function ExtensionApp(): React.JSX.Element {
               initialPosition={initialPosition}
               active={!atLibrary}
               settings={settings}
-              resolvedTheme={resolvedTheme}
+              look={look}
               onSettingsChange={updateSettings}
               onPresentationChange={() => {}}
               // The extension has no tab strip of its own to reveal — the
