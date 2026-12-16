@@ -352,7 +352,7 @@ try {
       row.click()
       for (let i = 0; i < 30 && row.getAttribute('aria-checked') !== 'true'; i++) await sleep(100)
     }
-    await pickModel('gpt-6.2-astra')
+    await pickModel('gpt-6.3-astra')
     const levels = [...select().options].map((o) => o.value)
     select().value = 'max'
     select().dispatchEvent(new Event('change', { bubbles: true }))
@@ -367,7 +367,7 @@ try {
     menu.querySelector('.is-typed').click()
     for (let i = 0; i < 30 && menu.querySelector('[data-value="openai:gpt-6-ui-test"]')?.getAttribute('aria-checked') !== 'true'; i++) await sleep(100)
     const limited = select().value === 'high' && !select().querySelector('option[value="xhigh"], option[value="max"]')
-    await pickModel('gpt-6.2-astra')
+    await pickModel('gpt-6.3-astra')
     return { levels, kept, limited, restored: select().value }
   `, PRELUDE)
   ok(effortMenu.levels.join(',') === 'low,medium,high,xhigh,max', `Astra offers Low to Maximum, and no Off it cannot honour (got ${effortMenu.levels})`)

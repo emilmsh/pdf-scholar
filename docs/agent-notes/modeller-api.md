@@ -529,7 +529,11 @@ ett poeng bak Claude Fable 5.2.
   `MODELS.chatgpt` i `ai-models.ts`). Den listen har hver gang krevd sin EGEN
   live-sjekk før en ny id listes der — GPT-6.1 Sol ble avvist på en
   ChatGPT-konto rett etter egen lansering, og `gpt-5.4-mini` ble avvist helt.
-  Ingen signert plan tilgjengelig denne runden til å kjøre en. **Live spørsmål
+  Ingen signert plan tilgjengelig denne runden til å kjøre en.
+  **Oppdatert 16.12.2026:** 9/9 live på Emils ChatGPT-plan (svar, sitat, bilde,
+  ingen degrade-retry, spansk) → inn også i `MODELS.chatgpt` (PR #209,
+  phyjswang). API-kontoen manglet kreditt, så API-siden er fortsatt bare
+  verifisert mot modellsiden. Opprinnelig status 15.12.: **Live spørsmål
   med ekte nøkkel gjenstår på BEGGE overflater (Emil)** — API-nøkkelen for en
   fullstendig verifisering utover modellsidens dokumenterte parametre, og
   ChatGPT-planen for om id-en i det hele tatt svarer der ennå.

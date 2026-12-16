@@ -124,13 +124,10 @@ export const MODELS: Record<
     // itself shows no deprecation notice — still served, so a stored
     // selection stays pickable (kept in the context-floor table below).
     //
-    // NOT added to the `chatgpt` list below: the ChatGPT plan's Codex backend
-    // has refused a brand-new flagship before even when the API documents the
-    // same parameters (gpt-5.4-mini outright, and GPT-6.2 Sol right after its
-    // own launch — see the chatgpt list's own comment), so every id there has
-    // needed its own live check before listing. No signed-in plan was
-    // available this round to run one. **Live check on both the API key and
-    // the ChatGPT plan still needed (Emil).**
+    // On the `chatgpt` list below too: 9/9 live on Emil's signed-in plan
+    // 2026-12-16 (`test:live -- --provider=chatgpt`), the check every id there
+    // needs, since the plan's Codex backend serves a narrower set than the
+    // API. The API account had no credit for a live run of its own.
     { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', short: 'GPT-6.3 Astra', hint: 'ai.modelHintHeaviest' },
     { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', short: 'GPT-6.2 Sol', hint: 'ai.modelHintRecommended' },
     // GPT-6.1 Terra added 2026-11-02: between Sol and Luna ($1/$5 against
