@@ -389,7 +389,8 @@ Thanks to everyone who has sent a change:
 
 - [@phyjswang](https://github.com/phyjswang): the native Window menu on macOS
   ([#115](https://github.com/emilmsh/pdf-scholar/pull/115)), Extra high and Maximum reasoning
-  for GPT-6.2 Astra ([#161](https://github.com/emilmsh/pdf-scholar/pull/161)), and math in
+  for GPT-6.2 Astra ([#161](https://github.com/emilmsh/pdf-scholar/pull/161)), GPT-6.3 Astra on
+  the ChatGPT plan ([#209](https://github.com/emilmsh/pdf-scholar/pull/209)), and math in
   the assistant's answers, inside emphasis
   ([#174](https://github.com/emilmsh/pdf-scholar/pull/174)) and inside lists
   ([#189](https://github.com/emilmsh/pdf-scholar/pull/189)).
