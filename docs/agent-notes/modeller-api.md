@@ -1,4 +1,4 @@
-# API-katalog (agentverifisert juli 2026, sist oppdatert 2026-12-07) — grunnlag for modell/tenkeinnsats-implementasjon
+# API-katalog (agentverifisert juli 2026, sist oppdatert 2026-12-15) — grunnlag for modell/tenkeinnsats-implementasjon
 
 > Vedlikehold: kjør `npm run check:models` og følg `docs/MODEL-UPDATE.md` når
 > katalogen skal fornyes. Appen henter nå modell-lister og kapabiliteter live
@@ -491,6 +491,57 @@ api/docs/models/gpt-6.2-astra og /gpt-6.2-sol, reasoning-guiden
 | 6.2 Astra (tyngst) | `gpt-6.2-astra` | 922K (1,05M totalt inkl. 128K output) | $8/$40 | $0.40 |
 | 6.2 Sol | `gpt-6.2-sol` | 922K (1,05M totalt inkl. 128K output) | $2/$10 | $0.10 |
 
+**GPT-6.3 Astra inn 15.12.2026, erstatter GPT-6.2 Astra** (lansert 11.12.2026
+— openai.com/index/introducing-gpt-6-3-astra, techcrunch/venturebeat/sdtimes/
+9to5mac-dekning samme dag; modellsiden developers.openai.com/api/docs/models/
+gpt-6.3-astra, sjekket 15.12.2026, ingen leverandørnøkkel). «Less than a month
+after GPT-6.2 Astra, which wasn't received all that well by some developers»
+(The New Stack) — Plus/Pro/Business-abonnenter får tre ganger så mye
+Astra-bruk som under 6.2, og API-serveringen er 25 % raskere i både standard-
+og Fast-modus. Artificial Analysis rangerer den #2 på sin Intelligence Index,
+ett poeng bak Claude Fable 5.2.
+
+- Modellsiden: **1,05M totalt / 922K input / 128K output** — identisk med
+  6.2 Astra → samme 900_000-gulv i `MODEL_CONTEXT_TOKENS`. Inn: tekst, bilde
+  OG lyd (6.2 Astra hadde ikke dokumentert lyd-input); ut: kun tekst —
+  kuratert-regel #2 fortsatt innfridd. Pris **identisk med 6.2 Astra**: $8/$40,
+  cached inn $0.40, samme 272K-langkontekst-terskel (2× inn/cache, 1,5× ut for
+  hele forespørselen). Kunnskaps-cutoff 18.5.2026.
+- **`reasoning.effort` tar `low, medium, high, xhigh, max` — IKKE `none`**,
+  ordrett som 6.2 Astra («omit reasoning effort when you use persistent
+  reasoning» i stedet). Lagt til `OPENAI_ALWAYS_REASONS_RE` og
+  `OPENAI_XHIGH_MAX_RE` (`ai-provider-profile.ts`) som literal id, testet i
+  `test:ai-chat`. `OPENAI_REASONING_RE` (`/gpt-[5-9]/`) dekket id-en allerede
+  uten kodeendring.
+- **Dominans (Emils regel):** samme pris som 6.2 Astra, sterkere modell (7/9
+  offentliggjorte benchmarks, #2 på Artificial Analysis mot 6.2 Astras
+  dårligere mottakelse) → 6.2 Astra ut av den kuraterte `openai`-listen i
+  samme slot, ingen pensjonering (6.2 Astras egen modellside viser fortsatt
+  ingen pensjonerings- eller etterfølger-merknad, sjekket samme dag) — en
+  lagret 6.2 Astra-velgelse står (kontekstgulv og begge regex beholdt).
+  **Standarden IKKE endret** — `gpt-6.2-sol` er fortsatt standard for både
+  `openai` og `chatgpt` (Emils avgjørelse 19.11.2026, utenfor denne rundens
+  mandat); flagg til Emil om Astra-byttet bør gi en ny standardvurdering.
+- **IKKE lagt til den kuraterte `chatgpt`-listen denne runden.** Pressedekningen
+  sier modellen ruller ut «in ChatGPT and Codex», men det er
+  forbrukerproduktet ChatGPT/Codex, ikke nødvendigvis det samme som appens
+  `chatgpt`-leverandør (et abonnements Codex-API-backend — se kommentaren i
+  `MODELS.chatgpt` i `ai-models.ts`). Den listen har hver gang krevd sin EGEN
+  live-sjekk før en ny id listes der — GPT-6.1 Sol ble avvist på en
+  ChatGPT-konto rett etter egen lansering, og `gpt-5.4-mini` ble avvist helt.
+  Ingen signert plan tilgjengelig denne runden til å kjøre en.
+  **Oppdatert 16.12.2026:** 9/9 live på Emils ChatGPT-plan (svar, sitat, bilde,
+  ingen degrade-retry, spansk) → inn også i `MODELS.chatgpt` (PR #209,
+  phyjswang). API-kontoen manglet kreditt, så API-siden er fortsatt bare
+  verifisert mot modellsiden. Opprinnelig status 15.12.: **Live spørsmål
+  med ekte nøkkel gjenstår på BEGGE overflater (Emil)** — API-nøkkelen for en
+  fullstendig verifisering utover modellsidens dokumenterte parametre, og
+  ChatGPT-planen for om id-en i det hele tatt svarer der ennå.
+
+| Modell | ID | Kontekst (input) | Pris inn/ut | Cached inn |
+|---|---|---|---|---|
+| 6.3 Astra (tyngst) | `gpt-6.3-astra` | 922K (1,05M totalt inkl. 128K output) | $8/$40 | $0.40 |
+
 ## Hostede kompat-tjenester (agentverifisert 12.8.2026, oppdatert 17.8.2026 og 31.8.2026 mot leverandørdocs)
 
 Kuratert i `ai-models.ts` etter kuratert-kun-regelen (færre modeller som
@@ -720,6 +771,12 @@ Flash.
   beta-aliaser (`grok-4.20-beta-0309-reasoning`,
   `grok-4.20-experimental-beta-0304`) eksisterer fortsatt ved siden av de
   «rene» id-ene. Ingen fremgang; fortsatt utenfor kuratert-kun-regelen.
+
+  **Gjensjekket 15.12.2026** (docs.grok.com/developers/models/grok-4.20-0309-reasoning):
+  samme status igjen — bilde-input bekreftet, fortsatt INGEN
+  `reasoning_effort`-verdiliste (kun «Reasoning: Yes»), beta-aliaser fortsatt
+  ved siden av de rene id-ene. Ingen fremgang; fortsatt utenfor
+  kuratert-kun-regelen.
 - ~~xAI Grok 4.3, effort-støtte UVERIFISERT~~ **Lukket 9.11.2026** — se §
   Hostede kompat-tjenester-tabellen over. Den generelle reasoning-siden
   (docs.x.ai/developers/model-capabilities/text/reasoning) sjekket 12.10/
@@ -740,6 +797,11 @@ Flash.
   kodeendring; notert i tilfelle den generelle sidens trangere liste er en
   forvarsel om en reell innstramming som ikke har nådd modellsiden ennå —
   sjekk begge igjen neste review.
+
+  **Gjensjekket 15.12.2026:** samme uoverensstemmelse, uendret på begge sider
+  — generell reasoning-side fortsatt `none, low, medium` uten `high`/`xhigh`,
+  modellens egen side fortsatt hele verdilisten med default `low`. Ingen
+  fremgang i noen retning; ingen kodeendring.
 - **Haiku 5.5: moderne web-søk-verktøy (`web_search_20260209`), nytt
   2026-10-12.** web-search-tool-siden sier bare «Dynamic filtering is
   available with Claude 4.6 and later models» uten en per-modell-liste, og
@@ -1458,6 +1520,62 @@ runden — funnene over er dokumentasjon og kildehygiene (Argons formelle
 pensjonering, xAIs domeneflytting, Mistral Large 4s GA-status), ikke
 kuratert-liste-drift.
 
+Ukentlig review 2026-12-15 (scheduled agent, ingen leverandørnøkler —
+platform.claude.com/docs/en/docs/about-claude/models, developers.openai.com/
+api/docs/models, /api/docs/models/gpt-6.3-astra, /api/docs/models/gpt-6.2-astra,
+aistudio.google.com/docs/models/gemini-4-carbon, /docs/openai,
+docs.grok.com/developers/models, /developers/models/grok-4.3,
+/developers/models/grok-4.20-0309-reasoning,
+/developers/model-capabilities/text/reasoning, docs.mistral.ai/getting-started/models,
+console.groq.com/docs/models, /docs/deprecations, alle sjekket samme dag;
+`npm run check:models` keyless):
+
+- **OpenAI — DRIFT, kuratert liste endret.** GPT-6.3 Astra lanserte 11.12.2026
+  (openai.com/index/introducing-gpt-6-3-astra; techcrunch/venturebeat/
+  sdtimes/9to5mac samme dag) og erstattet GPT-6.2 Astra i samme slot — se den
+  nye seksjonen i § OpenAI over for alle detaljer (kontekst, pris,
+  `reasoning.effort`-verdiliste, dominans-vurderingen). Lagt til `MODELS.openai`
+  og `MODEL_CONTEXT_TOKENS`, og som literal id i `OPENAI_ALWAYS_REASONS_RE` og
+  `OPENAI_XHIGH_MAX_RE` (`ai-provider-profile.ts`); `OPENAI_REASONING_RE` og
+  `isOpenAiChatModel` dekket den allerede. GPT-6.2 Astra ute av `MODELS.openai`,
+  beholdt i kontekstgulv og begge regex for lagrede valg. **Bevisst IKKE lagt
+  til `MODELS.chatgpt`** — den listen har hver gang krevd sin egen live-sjekk
+  før en ny id listes (se egen forklaring i § OpenAI). Sol/Terra/Luna uendret
+  (samme kontekst, pris og `reasoning.effort`-verdilister som forrige runde).
+  `npm run typecheck`, `test:ai-chat` og `test:model-curation` kjørt grønt
+  etter endringen.
+- **Anthropic:** modelloversikten stemmer ord for ord med tabellen i §
+  Anthropic (Fable 5.2/Opus 5.5/Sonnet 5.5/Haiku 5.5 current, samme
+  priser/kontekst/retirement). Mythos 5/5.1/5.2 fortsatt kun «limited
+  availability» (Cyber Verification Program). Ingen endring.
+- **Gemini:** ingen ny modell; mappingtabellen uendret (fortsatt ingen kolonne
+  for `gemini-4-carbon`, fortsatt ingen navngitt rad for de tre eldre kuraterte
+  id-ene). Carbons pris ($4/$20) og Argons formelle pensjonering (ruting til
+  Carbon fra og med i dag, 15.12.2026 — se forrige runde) begge som varslet.
+  Ingen endring.
+- **xAI:** `grok-4.7`/`grok-4.3` uendret (samme kontekst/pris/`reasoning_effort`).
+  Grok 4.20 fortsatt IKKE lagt til (se oppdatert åpent spørsmål). Den
+  generelle reasoning-sidens trangere liste for `grok-4.3` (fra 7.12.2026)
+  uendret på begge kilder denne runden — se oppdatert åpent spørsmål. Ingen
+  endring.
+- **Mistral:** `mistral-large-4`/`ministral-14b-2512` uendret.
+  getting-started/models lister nå flere tredjeparts-modeller i
+  generalist-gruppen (GLM 5.3/5.3 Flash/5.4, DeepSeek V4.1 Flash) — samme
+  status som tidligere sett Z.ai/GLM-oppføringer (24.8.2026): ikke Mistrals
+  eget flaggskip-spor, utenfor kuratert-kun-regelen. Mistral Large 3/Medium
+  3.5/Small 3.2/Magistral Small 1.2/GLM 5.2 bekreftet fortsatt i
+  pensjonerings-tabellen med uendrede datoer. Ingen endring.
+- **Groq:** `console.groq.com/docs/models` uendret for `openai/gpt-oss-120b`/
+  `-20b` (Production-tier, 131 072 kontekst). `/docs/deprecations` bekrefter
+  Llama-paret (`llama-3.1-8b-instant`, `llama-3.3-70b-versatile`) avviklet
+  16.8.2026 med migreringsmål `openai/gpt-oss-20b`/`-120b` (og
+  `qwen/qwen3.6-27b` for det siste) — samme dato som tidligere notert, ingen
+  av dem i vår kuraterte liste uansett. Ingen ny produksjonsklar multimodal
+  chat-modell. Ingen endring.
+- `npm run check:models` (keyless): ingen statisk drift; OpenRouter-probe 469
+  modeller, alle fire felt (`input_modalities`/`output_modalities`/`created`/
+  `pricing.completion`) intakte.
+
 ## Standardmodeller og fallback (Emil, 27.9.2026)
 
 - **Standard:** `claude-opus-5-5` for Anthropic og `gpt-6-sol` for OpenAI
@@ -1517,7 +1635,7 @@ bruker, holdt av `test:ai-chat`):
 
 | Modell | Nivåer i menyen |
 |---|---|
-| GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol (OpenAI og ChatGPT-abonnement) | Lav – Maksimal (`low` … `xhigh`, `max`); ingen «Av» |
+| GPT-6.3 Astra, GPT-6.2 Astra (legacy), GPT-6.2 Sol, GPT-6.1 Sol (OpenAI og ChatGPT-abonnement) | Lav – Maksimal (`low` … `xhigh`, `max`); ingen «Av» |
 | GPT-6.1 Terra, GPT-6 Luna (samme to) | Av – Maksimal |
 | Grok 4.5–4.7 (xAI) | Lav – Ekstra høy |
 | Grok 4.3 (xAI) | Av – Ekstra høy |
@@ -1556,7 +1674,7 @@ får nærmeste nivå over, ellers sitt høyeste (`effectiveThinking`) – Maksim
 på Astra er Høy på en modell som stopper der og Maksimal igjen ved retur, og
 «Av» på en modell som ikke kan slutte å resonnere er dens laveste.
 
-| Valg | Opus 5 / Sonnet 5 / Haiku 5.5 | Fable 5 / 5.1 / 5.2, Opus 5.5 | Sonnet 5.5 | Haiku 4.5 (legacy) | gpt-5.6, GPT-6 Sol/Luna | GPT-6 Astra, GPT-6.1 Sol, grok 4.5–4.7, gpt-oss, gemini-4-argon/hydrogen | Mistral Medium 3.5 / Small 4 |
+| Valg | Opus 5 / Sonnet 5 / Haiku 5.5 | Fable 5 / 5.1 / 5.2, Opus 5.5 | Sonnet 5.5 | Haiku 4.5 (legacy) | gpt-5.6, GPT-6 Sol/Luna | GPT-6.3 Astra, GPT-6 Astra, GPT-6.1 Sol, grok 4.5–4.7, gpt-oss, gemini-4-argon/hydrogen/neon | Mistral Medium 3.5 / Small 4 |
 |---|---|---|---|---|---|---|---|
 | Av | `{type:"disabled"}` | umulig (→ effort low) | `{type:"between_tools"}` | utelat | `none` | umulig (→ `low`) | `none` |
 | Lav/Middels/Høy | `adaptive` + effort low/medium/high | effort low/medium/high | `adaptive` + effort low/medium/high | ikke støttet (utelat) | low/medium/high | low/medium/high | `high` (eneste på-verdi) |
@@ -1579,7 +1697,9 @@ liste samme dag, er BEVISST utenfor — ingen kolonne i mappingtabellen, se §
 Hostede kompat-tjenester) — se § Hostede kompat-tjenester), og «Av» blir
 `low` i stedet for `none` for `OPENAI_ALWAYS_REASONS_RE` (grok-4.3 IKKE med
 der — den dokumenterer `none`, så «Av» sender det direkte)
-(`gpt-6-astra|gpt-6\.1-sol|grok-4.[5-7]|gpt-oss|gemini-4-(argon|hydrogen)`). Mistral: `MISTRAL_REASONING_RE`
+(`gpt-6\.3-astra|gpt-6-astra|gpt-6\.1-sol|gpt-6\.2-(astra|sol)|grok-4.[5-7]|gpt-oss|gemini-4-(argon|hydrogen|neon)`
+— current as of 2026-12-15; this table's prose otherwise still reflects the
+2026-11-27 snapshot and is due a fuller refresh). Mistral: `MISTRAL_REASONING_RE`
 (`mistral-medium-2604`/`-3.5`/`-latest`, `mistral-small-2603`/`-latest`)
 sender `high` for alle på-nivåer og `none` for «Av» — Mistral dokumenterer
 bare de to verdiene (5.10.2026).

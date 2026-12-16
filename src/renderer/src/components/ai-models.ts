@@ -109,7 +109,26 @@ export const MODELS: Record<
     // 6.2 Sol dominates GPT-6 Sol at the same price too, and became the
     // default the same day (Emil), so 6 Sol left the menu with it.
     // Stored 6 Astra / 6.1 Sol / 6 Sol selections stay pickable.
-    { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', short: 'GPT-6.2 Astra', hint: 'ai.modelHintHeaviest' },
+    //
+    // GPT-6.3 Astra (launched 2026-12-11 — openai.com/index/introducing-
+    // gpt-6-3-astra, techcrunch/venturebeat coverage same day; verified
+    // against developers.openai.com/api/docs/models/gpt-6.3-astra,
+    // 2026-12-15) replaced GPT-6.2 Astra in the same slot: same price
+    // ($8/$40), same context (1.05M total / 922K input / 128K output → same
+    // 900_000 floor), same modalities (text+image+audio in, text out —
+    // curated rule #2 met), same `reasoning.effort` low/medium/high/xhigh/max
+    // with NO `none` (OPENAI_ALWAYS_REASONS_RE and OPENAI_XHIGH_MAX_RE in
+    // ai-provider-profile.ts both updated). A stronger model at the same
+    // price dominates outright, same pattern as every earlier same-slot
+    // flagship swap (GPT-6 Astra → 6.1 Sol → 6.2 Astra, etc.). GPT-6.2 Astra
+    // itself shows no deprecation notice — still served, so a stored
+    // selection stays pickable (kept in the context-floor table below).
+    //
+    // On the `chatgpt` list below too: 9/9 live on Emil's signed-in plan
+    // 2026-12-16 (`test:live -- --provider=chatgpt`), the check every id there
+    // needs, since the plan's Codex backend serves a narrower set than the
+    // API. The API account had no credit for a live run of its own.
+    { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', short: 'GPT-6.3 Astra', hint: 'ai.modelHintHeaviest' },
     { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', short: 'GPT-6.2 Sol', hint: 'ai.modelHintRecommended' },
     // GPT-6.1 Terra added 2026-11-02: between Sol and Luna ($1/$5 against
     // $2/$10 and $0.10/$0.50, developers.openai.com/api/docs/models/
@@ -401,6 +420,10 @@ const MODEL_CONTEXT_TOKENS: Record<string, number> = {
   // GPT-6.2 Astra and Sol 2026-11-19: same 1.05M total / 922K input / 128K
   // output on their model pages. 6 Astra and 6.1 Sol stay for stored
   // selections.
+  // GPT-6.3 Astra 2026-12-11: same 1.05M total / 922K input / 128K output
+  // as 6.2 Astra, which it replaced (see MODELS.openai); 6.2 Astra stays
+  // here for stored selections.
+  'gpt-6.3-astra': 900_000,
   'gpt-6.2-astra': 900_000,
   'gpt-6.2-sol': 900_000,
   'gpt-6-astra': 900_000,
