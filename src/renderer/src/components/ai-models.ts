@@ -154,7 +154,7 @@ export const MODELS: Record<
   // in the API list above — each 9/9 live on Emil's signed-in plan AND on the
   // API — and 6.2 Sol became the default (Emil), so «Anbefalt» moved with it.
   chatgpt: [
-    { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', short: 'GPT-6.2 Astra', hint: 'ai.modelHintHeaviest' },
+    { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', short: 'GPT-6.3 Astra', hint: 'ai.modelHintHeaviest' },
     { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', short: 'GPT-6.2 Sol', hint: 'ai.modelHintRecommended' },
     { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', short: 'GPT-6.1 Terra', hint: 'ai.modelHintValue' },
     { id: 'gpt-6-luna', label: 'GPT-6 Luna', short: 'GPT-6 Luna', hint: 'ai.modelHintFast' }
