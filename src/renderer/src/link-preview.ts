@@ -1825,6 +1825,278 @@ export function footnoteByMarker(
   return { ...point(hit), siblings }
 }
 
+// ---------- A destination that names no point ----------
+//
+// hyperref's `pdfview=Fit` writes EVERY destination as «this page, whole»
+// (Anthropic's working papers, Emil 2026-12-16: 181 of 181), and so do some
+// export filters. The window then opened at the top of the page — white
+// margin and somebody else's reference. What the link SAYS («Figure 11»,
+// «(3)», «Amodei, 2026a») is still on the page it names, so it is looked for
+// there. A last resort, never a guess: asked only when the destination has no
+// height, answered only when exactly one place on the page fits, and anything
+// less is null — the top of the page, as before.
+
+/** A link's stretch of its line, whole words only: a link's box is often a
+ *  character off («026c» for «2026c», «Figure 1» for «Figure 11»), and a
+ *  clipped number is another number. A word mostly inside comes whole, one
+ *  mostly outside not at all. */
+export function wholeWords(text: string, start: number, end: number): string {
+  const word = (i: number): boolean => i >= 0 && i < text.length && /[\p{L}\p{N}]/u.test(text[i]!)
+  /** An edge inside a word, moved to the word's end on the side it belongs */
+  const settle = (at: number, inside: 1 | -1): number => {
+    if (!word(at - 1) || !word(at)) return at
+    let lo = at
+    let hi = at
+    while (word(lo - 1)) lo--
+    while (word(hi)) hi++
+    const [within, outside] = inside > 0 ? [Math.min(hi, end) - at, at - lo] : [at - Math.max(lo, start), hi - at]
+    return within > outside === inside > 0 ? lo : hi
+  }
+  const a = settle(start, 1)
+  const b = settle(end, -1)
+  return b > a ? text.slice(a, b) : ''
+}
+
+/** The one number a link's words carry: «Figure 11» → 11, «(2.4)» → 2.4,
+ *  «Table D2» → D2, «Appendix A» → A, «3a» → 3. Null for none or several. */
+export function linkNumber(words: string): string | null {
+  const found = [
+    ...words.matchAll(/(?<![\p{L}\d.])([A-Z]\.?\d+(?:[.-]\d+)*|\d+(?:[.-]\d+)*|[A-Z](?![\p{L}\d]))(?:[a-z](?!\p{L}))?(?![\p{L}\d]|[.-]\d)/gu)
+  ]
+  return found.length === 1 ? found[0]![1]! : null
+}
+
+/** Does a destination's name agree with the number its link shows: the last
+ *  counter of `equation.2.3` is the 3 of «(3)» and of «(2.3)». The caption
+ *  package and amsmath number their anchors by a counter of their own, which
+ *  says nothing either way. */
+function nameAgrees(name: string | null, number: string): boolean {
+  if (!name || /caption|^AMS|^mjx/i.test(name)) return true
+  if (name.includes('*')) return false
+  const digits = (s: string): number | null => {
+    const m = /(\d+)$/.exec(s)
+    return m ? Number(m[1]) : null
+  }
+  const a = digits(name)
+  const b = digits(number)
+  if (a !== null || b !== null) return a === b
+  return name.split('.').pop() === number
+}
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Is the character at `i` set off from the text before it by white space a
+ *  justified line never has — what stands before a display's number and
+ *  after a heading's. Only the runs tell; a line without them does not. */
+function setOff(l: TextLine, i: number, by: number): boolean {
+  const runs = l.runs ?? []
+  const k = runs.findIndex((r) => r.start === i)
+  return k > 0 && runs[k]!.x0 - runs[k - 1]!.x1 >= by
+}
+
+/** The figure, table, display or heading a link's words name, on the page
+ *  its point-less destination gives: the point such a destination would have
+ *  had. Null unless one line alone can be it. */
+export function pointByNumber(
+  kind: LinkKind,
+  words: string,
+  name: string | null,
+  lines: readonly TextLine[],
+  pageWidth: number
+): { x: number; y: number } | null {
+  const number = linkNumber(words)
+  if (!number || !nameAgrees(name, number)) return null
+  const L = layoutOf(withoutFolio(lines), pageWidth)
+  const n = escapeRe(number)
+  let hits: TextLine[]
+  if (kind === 'figure' || kind === 'table') {
+    const isCap = kind === 'figure' ? isFigureCaption : isTableCaption
+    const label = new RegExp(`^\\s*\\p{L}+\\.?\\s*${n}(?![\\d\\p{L}]|[.-]\\d)`, 'u')
+    const alone = new RegExp(`^\\s*\\p{L}+\\.?\\s*${n}\\s*$`, 'u')
+    // Every line opening on the label but a paragraph's; one that is not
+    // plainly a caption («Table 4 shows», «TABLE 4 Results») leaves it unsure
+    const opens = L.lines.filter((l) => isCap(l.text) && label.test(l.text) && !continuesProse(l, L))
+    const plain = opens.filter((l) => markedCaption(l.text) || alone.test(l.text))
+    hits = opens.every((l) => plain.includes(l) || isProse(l, L)) ? plain : []
+  } else if (kind === 'equation') {
+    const at = new RegExp(`\\(\\s*${n}\\s*\\)\\s*$`)
+    hits = L.lines.filter((l) => {
+      const m = at.exec(l.text)
+      if (!m || !(m.index === 0 || setOff(l, m.index, l.size * 0.9))) return false
+      // At its column's edge, and not one of a table's «(1) (2) (3)»
+      const c = columnAt(L.cols, l.x0)
+      const edge = l.size * 1.5
+      if (Math.abs(l.x1 - c.right) > edge && !(m.index === 0 && Math.abs(l.x0 - c.left) < edge)) return false
+      return !L.lines.some((o) => o !== l && Math.abs(o.y - l.y) < l.size * 0.5 && /^(\(\s*\w{1,3}\s*\)\s*)+$/.test(o.text))
+    })
+  } else if (kind === 'section') {
+    const head = new RegExp(`^(\\p{L}{4,}\\s+)?${n}([.:)]?)(?=\\s|$)\\s*`, 'u')
+    hits = L.lines.filter((l) => {
+      // Set larger than the body: a numbered list's item never is
+      if (l.size < L.body.size + 0.6) return false
+      const m = head.exec(l.text)
+      if (!m || (m[1] && !/^(appendix|section|chapter|part|vedlegg|kapittel|del|appendiks)\s/i.test(m[1]))) return false
+      // «A Model of Growth» is a title, not appendix A
+      return /\d/.test(number) || !!m[1] || !!m[2] || m[0].length === l.text.length || setOff(l, m[0].length, l.size * 0.8)
+    })
+  } else return null
+  // A line drawn twice in one place (outlines, then filled over them) is one
+  hits = hits.filter((l, i) => hits.findIndex((m) => Math.abs(m.x0 - l.x0) < 1 && Math.abs(m.y - l.y) < 1) === i)
+  if (hits.length !== 1) return null
+  const hit = hits[0]!
+  return { x: hit.x0, y: hit.y + (kind === 'equation' ? hit.size * 0.3 : hit.size) }
+}
+
+/** A line of the body's type set solid under a line of prose: the
+ *  paragraph's next line, which may well open on «Table 1.» — or the first
+ *  of several at the very top of its column, where the paragraph began in
+ *  the one before (a caption there is at the page's top anyway) */
+function continuesProse(l: TextLine, L: Layout): boolean {
+  if (Math.abs(l.size - L.body.size) > 0.6) return false
+  const next = L.lines.some(
+    (m) => Math.abs(m.x0 - l.x0) < 1.5 && Math.abs(m.size - l.size) < 0.6 && l.y > m.y && l.y - m.y < L.body.pitch * 1.35
+  )
+  if (next) {
+    // Nothing over it but a running head
+    const above = L.lines.filter((m) => m.y > l.y + L.body.size * 0.5 && m.x0 < l.x1 && m.x1 > l.x0).map((m) => Math.round(m.y))
+    if (new Set(above).size <= 2) return true
+  }
+  return L.lines.some(
+    (m) => m.y > l.y + 1 && m.y - l.y < L.body.pitch * 1.35 && inSpan(l, homeOf(m, L)) && isProse(m, L)
+  )
+}
+
+/** What a citation's link says: a number («[12]»), or the first author, the
+ *  second where there are just two, and the year with its letter */
+export function citedWork(
+  words: string
+): { n: number } | { first: string; second: string | null; alone: boolean; many: boolean; year: string } | null {
+  const w = words.normalize('NFKC').replace(/\s+/g, ' ').trim()
+  const num = /^[[(]?\s*(\d{1,3})\s*[\])]?[,;.]?$/.exec(w)
+  if (num) return { n: Number(num[1]) }
+  const y = /(?<!\d)((?:1[6-9]|20)\d\d[a-z]?)(?![\p{L}\d])/u.exec(w)
+  if (!y) return null
+  let who = w.slice(0, y.index).replace(/[’']s\b/g, '')
+  const many = /\bet\s+al\b|\bmfl\b|\bm\.\s?fl\b/.test(who)
+  who = who.replace(/\bet\s+al\b.*$|\bmfl\b.*$|\bm\.\s?fl\b.*$/, '')
+  const names = who
+    .split(/\s(?:and|og|und|et|y)\s|[&,;]/)
+    .map((s) => s.replace(/^[^\p{L}]+|[^\p{L}.]+$/gu, ''))
+    .filter(Boolean)
+  const first = names[0]
+  if (!first || !/\p{Lu}/u.test(first) || first.length < 2) return null
+  return { first, second: !many && names.length === 2 ? names[1]! : null, alone: !many && names.length === 1, many, year: y[1]! }
+}
+
+/** Where an entry opens: its line, the line its first author stands on (null
+ *  for a same-author entry whose author is on the page before), and its
+ *  column's edge — a long rule sets its line in further than the next ones */
+interface Opening {
+  line: TextLine
+  who: TextLine | null
+  left: number
+}
+
+/** A reference list's entries on a page, by where they open: the lines set
+ *  out to the column's edge over a hanging indent, and the same-author lines
+ *  a style opens with a dash or a drawn rule — which leaves no text at all,
+ *  so the line begins on the comma or the «and» after it (the AEA's). */
+function listOpenings(lines: readonly TextLine[], pageWidth: number): Opening[] {
+  const { cols } = pageColumns(lines, pageWidth)
+  const out: Opening[] = []
+  // The list starts under its heading: body text above it cites the same works
+  const title = /^(\d+\.?\s*)?(references?|bibliography|works cited|literature( cited)?|referanser|litteratur(liste)?|kilder)\s*$/i
+  const heads = lines.filter((l) => title.test(l.text))
+  const head = heads.length === 1 ? heads[0]! : null
+  const headCol = head ? cols.indexOf(columnAt(cols, head.x0 + 1)) : 0
+  cols.forEach((c, ci) => {
+    if (head && ci < headCol) return
+    const inCol = lines
+      .filter((l) => inSpan(l, c) && (!head || ci > headCol || l.y < head.y - 1))
+      .sort((a, b) => b.y - a.y || a.x0 - b.x0)
+    if (!inCol.length) return
+    const left = Math.min(...inCol.map((l) => l.x0))
+    const size = bodyType(inCol).size
+    const inset = inCol.filter((l) => l.x0 > left + 4 && l.x0 < left + size * 4)
+    if (inset.length < 2) return
+    const indent = median(inset.map((l) => l.x0))
+    let who: TextLine | null = null
+    for (const l of inCol) {
+      if (l.x0 < left + 2) {
+        const same = /^\s*(?:[—–―]|[-_‐]{2,})/.test(l.text)
+        if (!same) who = l
+        out.push({ line: l, who, left })
+      } else if (l.x0 < left + size * 6) {
+        // «(1985): “…»: the year after a drawn rule — or an entry's second
+        // line, when it stands at the indent; then it only ends the one above
+        const year = /^\((?:1[6-9]|20)\d\d[a-z]?\)/.test(l.text)
+        const further = l.x0 > indent + 2
+        if (/^(?:and\s*)?[,.:;]\s|^[—–―]|^[-_‐]{2,}/.test(l.text) || (further && (year || /^and\s+\p{Lu}/u.test(l.text)))) {
+          out.push({ line: l, who, left })
+        } else if (year) out.push({ line: l, who: null, left })
+      }
+    }
+  })
+  return out
+}
+
+/** The reference-list entry a citation's words name, on the page its
+ *  point-less destination gives — with where the page's other entries open,
+ *  which is what the entry ends at (entryLines). Null unless exactly one
+ *  entry has the author, the second author when there are two, and the year
+ *  with its letter. */
+export function pointByCitation(
+  words: string,
+  lines: readonly TextLine[],
+  pageWidth: number
+): { x: number; y: number; siblings: DestPoint[] } | null {
+  const work = citedWork(words)
+  if (!work) return null
+  // Above the first line by less than a line and by more than the half
+  // line entryLines reads as «raised over the entry before»
+  const point = (l: TextLine, left = l.x0): { x: number; y: number } => ({ x: left, y: l.y + l.size * 0.75 })
+  if ('n' in work) {
+    // A numbered list: the label once, with a neighbour's label a few lines
+    // away in the same type — «1. Introduction» has its «2.» further off
+    const at = lines.filter((l) => lineLabel(l.text) === work.n)
+    const hit = at[0]
+    if (!hit || at.length !== 1) return null
+    const near = lines.some(
+      (l) =>
+        Math.abs((lineLabel(l.text) ?? -9) - work.n) === 1 &&
+        Math.abs(l.size - hit.size) < 0.6 &&
+        Math.abs(l.x0 - hit.x0) < hit.size * 1.5 &&
+        Math.abs(l.y - hit.y) < hit.size * 12
+    )
+    return near ? { ...point(hit), siblings: [] } : null
+  }
+  const opens = listOpenings(lines, pageWidth)
+  const fold = (s: string): string => s.normalize('NFKC').replace(/[’‘]/g, "'").toLowerCase()
+  const first = fold(work.first)
+  const word = (s: string): RegExp => new RegExp(`(?<![\\p{L}\\d])${escapeRe(s)}(?![\\p{L}\\d])`, 'u')
+  const year = new RegExp(`(?<![\\d./-])${work.year}(?![\\p{L}\\d])`, 'u')
+  const hits = opens.filter(({ line, who, left }) => {
+    if (!who) return false
+    // «___ and Parker Whitfill» is two authors, never «et al.»
+    if (work.many && /^and\s+\p{Lu}/u.test(line.text)) return false
+    // «Jones, Charles I.», «Epoch AI», «J. Smith», «Smith J»
+    const lead = fold(who.text.replace(/^\[/, '')).split(/,|\sand\s|&|\(|“|"|:|;/)[0]!.replace(/\.$/, '').trim()
+    if (lead !== first && !lead.startsWith(first + ' ') && !lead.endsWith(' ' + first)) return false
+    const others = opens.filter((o) => o.line !== line).map((o) => point(o.line, o.left))
+    const text = entryLines(lines, point(line, left), others, null, pageWidth)
+      .map((l) => l.text)
+      .join('\n')
+      .replace(/(\p{Ll})[-‐]\n(?=\p{Ll})/gu, '$1')
+    if (!year.test(text)) return false
+    // One author cited, and the entry goes straight on to another: not it
+    if (work.alone && /^(?:and\s|[^,(“"]*(?:,[^,(“"]*)?,?\s(?:and|&)\s+\p{Lu})/u.test(text.replace(/\n/g, ' '))) return false
+    return !work.second || word(fold(work.second)).test(fold(text.split(/[“"]/)[0]!))
+  })
+  if (hits.length !== 1) return null
+  const hit = hits[0]!
+  return { ...point(hit.line, hit.left), siblings: opens.filter((o) => o !== hit).map((o) => point(o.line, o.left)) }
+}
+
 /** The scale a cut-out box is read at, and the window that holds it. `w`/`h`
  *  are the box at 100 % (CSS px). It reads like a column first — fitted to
  *  `prefW` with air, 100–160 % (previewScale) — and the window grows to

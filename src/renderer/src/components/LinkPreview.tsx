@@ -61,6 +61,8 @@ import {
   groupDests,
   inFootnotes,
   footnoteByMarker,
+  pointByCitation,
+  pointByNumber,
   LINK_RECORDS,
   linkKind,
   linkKindFromText,
@@ -78,10 +80,11 @@ import {
   scholarUrl,
   uprightItems,
   viewFrame,
+  wholeWords,
   withFloatNotes
 } from '../link-preview'
 import { findArxivId } from '../../../shared/abstract'
-import type { CardEntry, FamilyDest, Graphic, LineLink, LinkKind, LinkRecord, PdfBox, PreviewTarget } from '../link-preview'
+import type { CardEntry, DestPoint, FamilyDest, Graphic, LineLink, LinkKind, LinkRecord, PdfBox, PreviewTarget } from '../link-preview'
 
 interface Props {
   /** The viewer's root: only links inside it are this component's */
@@ -355,6 +358,16 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
     // may, and then the table is cut out like a named one
     let target =
       resolved.kind === 'other' ? { ...resolved, kind: linkKindFromText(linkText(anchor)) ?? 'other' } : resolved
+    // A destination that names a page and no point on it: what the link says
+    // is looked for on that page. `pointless` is the target as the file gave
+    // it, which the window goes back to unless the search led to the thing
+    // itself — it must never open on a worse place than the page's top.
+    const pointless = target.y === null && !dangling ? target : null
+    if (pointless) {
+      const at = await findPoint(anchor, rec, pointless).catch(() => null)
+      if (mine !== seq.current || !anchor.isConnected) return
+      if (at) target = { ...target, ...at }
+    }
     if (target.kind === 'citation' && target.y !== null && target.name) {
       const card = await citationCard(anchor, rec, target).catch(() => null)
       if (mine !== seq.current || !anchor.isConnected) return
@@ -467,14 +480,19 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
       // the destination does not say (the AEA journals point every footnote
       // link at the same height), the footnote opening on the marker does. A
       // destination already among the footnotes keeps its word.
-      if (content && target.kind === 'other' && base.rotation % 180 === 0 && target.pageIndex === pageOf(anchor)) {
+      const unnamed = target.kind === 'other' && target.pageIndex === pageOf(anchor)
+      const noPoint = target.kind === 'footnote' && target.y === null
+      if (content && (unnamed || noPoint) && base.rotation % 180 === 0) {
         const marker = raisedMarker(anchor)
         const lost = target.y === null || !inFootnotes(lines, { x: target.x, y: target.y }, pageWidth)
         const at = marker && lost ? footnoteByMarker(lines, marker, pageWidth) : null
         if (at) target = { ...target, kind: 'footnote', x: at.x, y: at.y, siblings: at.siblings }
+        // …and a named one's family has no points either: the page's own
+        // footnotes stand in for it (targetBox)
+        if (at && noPoint) target = { ...target, name: null }
       }
       if (target.kind === 'citation' && target.y !== null) {
-        const siblings = await familySiblings(rec.pdf, target, dstPage)
+        const siblings = target.siblings ?? (await familySiblings(rec.pdf, target, dstPage))
         const label = destLabel(target.name)
         const count = range ? range[1] - range[0] + 1 : 1
         if (range) rangeEndY = rangeEnd({ x: target.x, y: target.y, n: label }, siblings, count)
@@ -503,6 +521,9 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
           const floor = target.kind === 'figure' || target.kind === 'table' ? FIGURE_FLOOR : TEXT_FLOOR
           fit = fitBox(e.r - e.l, e.b - e.t, prefW, targetRoom(), floor, TARGET_PAD)
           scale = fit.scale
+        } else if (pointless && target.kind !== 'section' && pointless.kind !== 'other') {
+          // Found its words but not its extent: the page's top, as before
+          target = pointless
         }
       }
     }
@@ -1202,9 +1223,73 @@ async function citationCard(anchor: HTMLElement, rec: LinkRecord, target: Previe
   // One work cited twice in a bracket is one row
   const seen = new Set<string>()
   dests = dests.filter((d) => !seen.has(d.name) && !!seen.add(d.name))
-  const entries = await cardEntries(rec.pdf, dests, family.length ? family : [self])
+  // An entry found by its words (findPoint) is bounded by the list's other
+  // entries as the page shows them: the family has no points to go by
+  const found = target.siblings?.map((s, i): FamilyDest => ({
+    name: `#${i}`,
+    pageIndex: target.pageIndex,
+    x: s.x,
+    y: s.y,
+    n: null
+  }))
+  const entries = await cardEntries(rec.pdf, dests, found ? [self, ...found] : family.length ? family : [self])
   if (!entries.length) return null
   return { entries, label: entries.length > 1 ? label : null }
+}
+
+/** Where on its page a destination without a point is, by what the link says
+ *  (pointByNumber, pointByCitation). Null when the page does not say it
+ *  plainly, and for a page shown sideways — the rules read upright text. */
+async function findPoint(
+  anchor: HTMLElement,
+  rec: LinkRecord,
+  target: PreviewTarget
+): Promise<{ x: number; y: number; siblings?: DestPoint[] } | null> {
+  if (target.kind === 'other' || target.kind === 'footnote') return null
+  const page = await rec.pdf.getPage(target.pageIndex + 1)
+  if ((page.rotate + rec.rotation) % 180 !== 0) return null
+  const lines = textLines(uprightItems(dedupeTextContent(await page.getTextContent()).items))
+  const width = (page.view[2] ?? 612) - (page.view[0] ?? 0)
+  return target.kind === 'citation'
+    ? pointByCitation(citationWords(anchor), lines, width)
+    : pointByNumber(target.kind, linkWords(anchor), target.name, lines, width)
+}
+
+/** A link's words, none of them cut by its box (wholeWords) */
+function linkWords(anchor: HTMLElement): string {
+  const ctx = lineAround(anchor)
+  return ctx ? wholeWords(ctx.text, ctx.start, ctx.end) : linkText(anchor)
+}
+
+/** A citation's words over all of its links: natbib links the author and the
+ *  year apart («Jones» · «1995»), and a name broken over two lines twice —
+ *  neighbours in the page's link list with one destination. A year alone
+ *  («2026d» of «Anthropic, 2026a, d») takes the author of the link right
+ *  before it on the line, with nothing but a comma between. */
+function citationWords(anchor: HTMLElement): string {
+  const links = [...(anchor.closest('.pdf-page')?.querySelectorAll<HTMLElement>('a.pdf-link.internal') ?? [])]
+  const destOf = (a: HTMLElement | undefined): unknown => (a ? LINK_RECORDS.get(a)?.dest : undefined)
+  const same = (from: HTMLElement): string => {
+    const dest = destOf(from)
+    if (typeof dest !== 'string') return linkWords(from)
+    let lo = links.indexOf(from)
+    let hi = lo
+    while (lo > 0 && destOf(links[lo - 1]) === dest) lo--
+    while (hi < links.length - 1 && destOf(links[hi + 1]) === dest) hi++
+    return links.slice(lo, hi + 1).map(linkWords).join(' ')
+  }
+  const own = same(anchor)
+  if (/\p{L}{2,}/u.test(own) || !/\d{4}/.test(own)) return own
+  let at = anchor
+  for (let hops = 0; hops < 4; hops++) {
+    const ctx = lineAround(at)
+    const before = ctx?.others.filter((o) => o.end <= ctx.start + 1).sort((a, b) => b.end - a.end)[0]
+    if (!ctx || !before || !/^[\s,]*$/.test(ctx.text.slice(before.end, ctx.start))) return own
+    const words = same(before.anchor)
+    if (/\p{L}{2,}/u.test(words)) return words.replace(/\d{4}.*$/, '') + own
+    at = before.anchor
+  }
+  return own
 }
 
 /** The line a link sits on, read off the page's text layer: its text, where
