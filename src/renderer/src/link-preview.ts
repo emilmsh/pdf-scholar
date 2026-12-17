@@ -11,6 +11,7 @@
 // anchor points at without a prop threaded through three layers.
 
 import type { PDFDocumentProxy } from 'pdfjs-dist'
+import type { ListEntry } from './text-citations'
 
 /** What PdfPage records for each in-document link anchor it builds. The
  *  document travels with the destination because a split column can show a
@@ -24,6 +25,10 @@ export interface LinkRecord {
    *  the link itself goes (Ctrl/Cmd: the other column) — the citation card's
    *  «Gå til» for an entry the link does not point at */
   follow?: (dest: unknown, toOther: boolean) => void
+  /** The link is not the file's: the citation was read in the text and the
+   *  entries in the reference list (text-citations.ts). What its card shows —
+   *  there is no destination name to find them by. */
+  found?: { entries: ListEntry[]; label: string | null }
 }
 
 /** anchor → what it points at. Weak, so a page that unmounts its link layer
@@ -439,7 +444,7 @@ export function destLabel(name: string | null): number | null {
 }
 
 /** A line's own label: «[12]», «12.» — then text, not a page range */
-function lineLabel(text: string): number | null {
+export function lineLabel(text: string): number | null {
   // «12.» needs the space after it: a line opening «10.1186/…» is a DOI's tail
   const m = /^\s*(?:\[(\d+)\]\s*|(\d+)\.\s+)\S/.exec(text)
   return m ? Number(m[1] ?? m[2]) : null
@@ -747,6 +752,9 @@ export function rangeEnd(dest: DestPoint, siblings: readonly DestPoint[], count:
 }
 
 const BACK_MATTER = /^(acknowledg|funding|author contributions|competing interests|conflicts? of interest|data availability|appendix|supplementary)/i
+
+/** A line opening what follows a reference list */
+export const isBackMatter = (text: string): boolean => BACK_MATTER.test(text)
 
 /** The entry's lines, top-down, joined by newlines. `siblings` are the
  *  family's other destinations on the page; `label` the number the

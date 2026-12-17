@@ -83,6 +83,7 @@ import {
   wholeWords,
   withFloatNotes
 } from '../link-preview'
+import { entryDest, textCardEntries } from '../text-citations'
 import { findArxivId } from '../../../shared/abstract'
 import type { CardEntry, DestPoint, FamilyDest, Graphic, LineLink, LinkKind, LinkRecord, PdfBox, PreviewTarget } from '../link-preview'
 
@@ -368,8 +369,10 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
       if (mine !== seq.current || !anchor.isConnected) return
       if (at) target = { ...target, ...at }
     }
-    if (target.kind === 'citation' && target.y !== null && target.name) {
-      const card = await citationCard(anchor, rec, target).catch(() => null)
+    // A citation we found ourselves: its entries came with it
+    if (rec.found) target = { ...target, kind: 'citation', siblings: [] }
+    if (target.kind === 'citation' && target.y !== null && (rec.found || target.name)) {
+      const card = await (rec.found ? foundCard(rec.pdf, rec.found) : citationCard(anchor, rec, target)).catch(() => null)
       if (mine !== seq.current || !anchor.isConnected) return
       if (card) {
         const w = Math.min(CARD_W, window.innerWidth - 24)
@@ -981,12 +984,13 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
    *  column (the link itself may point at another row's) */
   const goTo = (e: React.MouseEvent, dest: string): void => {
     const rec = open.rec
+    const entry = rec.found?.entries.find((x) => x.id === dest)
     if (dest === rec.dest || !rec.follow) {
       follow(e)
       return
     }
     close()
-    rec.follow(dest, e.ctrlKey || e.metaKey)
+    rec.follow(entry ? entryDest(entry) : dest, e.ctrlKey || e.metaKey)
   }
 
   // Before it is placed for an abstract (or dragged), the hover placement.
@@ -1172,6 +1176,12 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
       {open.range && ` · ${open.range[0]}–${open.range[1]}`}
     </span>
   )
+}
+
+/** The card for a citation read in the text: the entries it was matched to */
+async function foundCard(pdf: PDFDocumentProxy, found: NonNullable<LinkRecord['found']>): Promise<Card | null> {
+  const entries = await textCardEntries(pdf, found.entries)
+  return entries.length ? { entries, label: found.label } : null
 }
 
 /** The citation card for a hovered citation link: the whole bracket its

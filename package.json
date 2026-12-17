@@ -77,6 +77,8 @@
     "test:zotero": "node scripts/test-zotero.mjs",
     "test:doi": "node scripts/test-doi.mjs",
     "test:link-preview": "node scripts/test-link-preview.mjs",
+    "test:text-citations": "node scripts/test-text-citations.mjs",
+    "test:citations-desktop": "node scripts/test-citations-desktop.mjs",
     "test:link-target": "node scripts/test-link-target.mjs",
     "test:abstract": "node scripts/test-abstract.mjs",
     "test:insecure-retry": "node scripts/test-insecure-retry.mjs",

@@ -27,6 +27,10 @@ import type { MarginViewConfig } from './MarginNotes'
 import { isXfaDocument, renderXfaLayer } from '../xfa'
 import type { XfaLayerHandle } from '../xfa'
 import { LINK_RECORDS } from '../link-preview'
+import type { LinkRecord } from '../link-preview'
+import { boxesMeet, citationBoxes, pageCitations } from '../citation-boxes'
+import type { PctBox } from '../citation-boxes'
+import { entryDest } from '../text-citations'
 import { carrySelection } from '../selection-carry'
 import { OCR_PRIORITY, imageTextRead, ocrImageContent, ocrTextContent, useOcrAllowed } from '../ocr'
 import { mergeImageText } from '../ocr-image'
@@ -41,6 +45,10 @@ const linkTitle = (): string => t('viewer.linkTip')
 /** How long a page with text must stay mounted before the words in its
  *  images are asked for (ocr.ts reads them in a worker either way) */
 const IMAGE_TEXT_DELAY_MS = 400
+/** …and before the document is read for a reference list its citations can be
+ *  linked to (text-citations.ts). Read once per document; after that the links
+ *  of a page come with it. */
+const CITATION_DELAY_MS = 250
 
 const SHAPE_TYPES = new Set(['square', 'circle', 'line', 'arrow'])
 const SVG_NS = 'http://www.w3.org/2000/svg'
@@ -788,28 +796,28 @@ function PdfPage({
         })
         frag.append(pin)
       }
-      for (const link of links) {
-        const [px1, py1] = viewport.convertToViewportPoint(link.rect[0], link.rect[1])
-        const [px2, py2] = viewport.convertToViewportPoint(link.rect[2], link.rect[3])
+      /** One link over the page: where it stands, and what it does — an address
+       *  that always goes to the system browser, or a place in this document */
+      const linkAnchor = (box: PctBox, to: { url: string } | Pick<LinkRecord, 'dest' | 'found'>): HTMLAnchorElement => {
         const anchor = document.createElement('a')
         anchor.className = 'pdf-link'
         anchor.href = '#'
-        anchor.style.left = `${(100 * Math.min(px1, px2)) / viewport.width}%`
-        anchor.style.top = `${(100 * Math.min(py1, py2)) / viewport.height}%`
-        anchor.style.width = `${(100 * Math.abs(px2 - px1)) / viewport.width}%`
-        anchor.style.height = `${(100 * Math.abs(py2 - py1)) / viewport.height}%`
+        anchor.style.left = `${box.left}%`
+        anchor.style.top = `${box.top}%`
+        anchor.style.width = `${box.width}%`
+        anchor.style.height = `${box.height}%`
         const draggedFromHere = selectFromLink(anchor, linkHost)
-        if (link.url) {
-          anchor.title = link.url
+        if ('url' in to) {
+          anchor.title = to.url
           // What the point menu reads to offer «Kopier e-postadresse»
-          anchor.dataset.url = link.url
+          anchor.dataset.url = to.url
         } else {
           anchor.title = linkTitle()
           // What the hover preview (LinkPreview) reads to show the target
           // without following it — the document rides along, since a split
           // column can show another file than the tab's
           anchor.classList.add('internal')
-          LINK_RECORDS.set(anchor, { pdf, dest: link.dest, rotation, follow: onInternalLink })
+          LINK_RECORDS.set(anchor, { pdf, ...to, rotation, follow: onInternalLink })
         }
         anchor.addEventListener('click', (e) => {
           e.preventDefault()
@@ -819,14 +827,49 @@ function PdfPage({
           // An EXTERNAL link always hands off to the system browser, modifier or
           // not: there is nothing in this document for a second column to show,
           // and the browser applies its own new-tab conventions from there.
-          if (link.url) onExternalLink(link.url)
+          if ('url' in to) onExternalLink(to.url)
           // An IN-DOCUMENT destination can go either way, so Ctrl/Cmd means
           // "over there" (see followLinkFrom in PdfViewer).
-          else if (link.dest) onInternalLink(link.dest, e.ctrlKey || e.metaKey)
+          else onInternalLink(to.dest, e.ctrlKey || e.metaKey)
         })
-        frag.append(anchor)
+        return anchor
+      }
+      const taken: PctBox[] = []
+      for (const link of links) {
+        const [px1, py1] = viewport.convertToViewportPoint(link.rect[0], link.rect[1])
+        const [px2, py2] = viewport.convertToViewportPoint(link.rect[2], link.rect[3])
+        const box = {
+          left: (100 * Math.min(px1, px2)) / viewport.width,
+          top: (100 * Math.min(py1, py2)) / viewport.height,
+          width: (100 * Math.abs(px2 - px1)) / viewport.width,
+          height: (100 * Math.abs(py2 - py1)) / viewport.height
+        }
+        taken.push(box)
+        frag.append(linkAnchor(box, link.url ? { url: link.url } : { dest: link.dest }))
       }
       linkHost.replaceChildren(frag)
+
+      // A document that links none of its citations: those naming exactly one
+      // entry of its reference list get the link the file should have had
+      // (issue #215). After the file's own, which always win where they stand.
+      window.setTimeout(() => {
+        if (cancelled) return
+        void (async () => {
+          const found = await pageCitations(pdf, pageNumber - 1, page.view, own.items)
+          const textDiv = textHost.firstElementChild
+          if (!found || cancelled || !textDiv) return
+          for (const c of found.citations) {
+            const boxes = citationBoxes(textDiv, found.stream, c.start, c.end)
+            if (boxes.some((b) => taken.some((k) => boxesMeet(b, k)))) continue
+            for (const b of boxes) {
+              linkHost.append(linkAnchor(b, { dest: entryDest(c.to), found: { entries: c.entries, label: c.label } }))
+            }
+          }
+        })().catch((err: unknown) => {
+          // The document was closed or swapped under the reading
+          if (!cancelled) console.error(`pdfx: citations on page ${pageNumber} were not read`, err)
+        })
+      }, CITATION_DELAY_MS)
     })().catch((err: unknown) => {
       const name = err instanceof Error ? err.name : ''
       if (!cancelled && name !== 'RenderingCancelledException' && name !== 'AbortException') {

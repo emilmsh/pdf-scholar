@@ -286,6 +286,10 @@ the other column.
   account, and only on that click; each reference in a bracket has its own. It
   folds out under its reference and closes on its own. In the reference list
   itself, select an entry and «Sammendrag» in the selection menu does the same
+- Works in papers whose PDF has no links too: a citation that names exactly one
+  entry of the reference list is linked to it, on this machine *(issue #215;
+  never promise every citation: an ambiguous one is left alone, and scanned
+  pages and superscript numbers are not read)*
 - Roughly two in three citations find an abstract; books, working papers and
   some paywalled journals often do not *(never promise it for every citation)*
 - «Forhåndsvis lenker» in the settings menu turns the previews off, or sets
