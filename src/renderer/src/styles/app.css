@@ -4318,6 +4318,20 @@ html.pen-near .draw-layer {
   --min-font-size-inv: calc(1 / var(--min-font-size));
 }
 
+/* pdf.js lays the layer out for the UPRIGHT page whatever the rotation — the
+   reader's own or the page's /Rotate — and leaves the turning to these three
+   rules of its viewer's stylesheet. Without them the words are selected, found
+   and marked somewhere else than where they are drawn. */
+.textLayer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.textLayer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.textLayer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+
 .textLayer :is(span, br) {
   color: transparent;
   position: absolute;

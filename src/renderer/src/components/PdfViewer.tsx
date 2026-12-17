@@ -4425,7 +4425,10 @@ export default function PdfViewer({
       const rot = rotationOfPageElRef.current(pageEl)
       const rects =
         size && rot !== 0
-          ? viewRects.map((r) => viewRectToPage(r, size.w, size.h, rot))
+          ? // In reading order again: the last line is the topmost on a page
+            // turned upside down, and the ends of a mark are read off the
+            // first box and the last
+            viewRects.map((r) => viewRectToPage(r, size.w, size.h, rot)).sort((a, b) => a.y - b.y || a.x - b.x)
           : viewRects
       // Safety net for the two-pane case: a DOM selection lives in exactly one
       // pane, and the panes never overlap on screen, so clipping against the
