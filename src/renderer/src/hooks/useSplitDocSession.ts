@@ -25,6 +25,7 @@ import { openDocument, isPasswordException } from '../pdf-doc'
 import type { DocResources } from '../pdf-doc'
 import { collectAnnotations, reloadedAnnotations } from '../doc-load'
 import { allowOcrStore, carryOcr } from '../ocr'
+import { carryReferenceLists } from '../text-citations'
 import { onLocalDocEvent } from '../local-doc-events'
 import { t } from '../i18n'
 
@@ -99,7 +100,9 @@ export function useSplitDocSession(
         return
       }
       // The pages are the same pictures: what OCR read on them still holds
-      carryOcr((await resourcesRef.current?.task.promise.catch(() => null)) ?? null, doc)
+      const before = (await resourcesRef.current?.task.promise.catch(() => null)) ?? null
+      carryOcr(before, doc)
+      carryReferenceLists(before, doc)
       const old = resourcesRef.current
       resourcesRef.current = resources
       setPdf(doc)

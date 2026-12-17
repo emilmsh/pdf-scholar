@@ -161,6 +161,8 @@ touchscreen), and its target opens in a small window beside the text.
 - A citation shows its reference as selectable text with live DOI and web links. A
   bracket like «[3, 5–9]» lists every reference in it, each with "Go to" for its place in
   the list
+- Papers without links of their own get them too, where a citation names exactly one
+  entry of the reference list. Worked out on your machine; the PDF is not changed
 - One click fetches the cited paper's abstract from arXiv, Europe PMC, Crossref or
   OpenAlex. Roughly two in three citations find one; books, working papers and some
   paywalled journals often do not. In the reference list itself, select an entry and

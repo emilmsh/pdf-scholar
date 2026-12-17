@@ -608,6 +608,31 @@ export function clientRectsToPageRects(
     })
   }
   if (rects.length === 0) return null
+  // On a page shown turned the lines may run down the screen: what a line is
+  // tall is then its box's width. The rules below are about lines, so they
+  // read the boxes on their side.
+  if (linesRunDown(pageEl.querySelector('.textLayer'))) return pageLineRects(rects.map(onItsSide)).map(onItsSide)
+  return pageLineRects(rects)
+}
+
+const onItsSide = (r: PageRect): PageRect => ({ x: r.y, y: r.x, w: r.h, h: r.w })
+
+/** Does most of a page's text run down (or up) the screen? The layer's own turn
+ *  and the turn each run was drawn at, together: a landscape page is shown with
+ *  /Rotate 90 and has its text drawn turned the other way, so it reads across. */
+export function linesRunDown(layer: Element | null): boolean {
+  if (!layer) return false
+  const page = Number(layer.getAttribute('data-main-rotation')) || 0
+  let down = 0
+  for (const span of layer.querySelectorAll<HTMLElement>(':scope > span')) {
+    const drawn = parseFloat(span.style.getPropertyValue('--rotate')) || 0
+    const across = Math.abs(Math.cos(((page + drawn) * Math.PI) / 180)) > 0.7
+    down += (across ? -1 : 1) * (span.textContent ?? '').trim().length
+  }
+  return down > 0
+}
+
+function pageLineRects(rects: PageRect[]): PageRect[] {
   // Text-layer spans in tables/figures (LaTeX column rules, stretched
   // glyphs) can be many times taller than a text line; selecting across
   // them turns the markup into giant vertical bars. Drop rects far taller

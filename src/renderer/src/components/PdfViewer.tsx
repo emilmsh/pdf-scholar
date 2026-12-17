@@ -228,6 +228,7 @@ import type { ThemeLook } from '../theme-tune'
 import { clearAiTextScale } from '../ai-text-scale'
 import { applyReadingFont, clearReadingFont } from '../reading-font'
 import type { PageText, SearchMatch, SearchOptions } from '../search'
+import { carryReferenceLists } from '../text-citations'
 import { allowOcrStore, carryOcr, enableOcr, setOcrAuto, useOcrAllowed, useOcrOffer, useOcrProgress } from '../ocr'
 import { OcrBadge } from './OcrBadge'
 import { offsetAtPoint, rangeOfQuads, snapToWords } from '../text-range'
@@ -2132,7 +2133,9 @@ export default function PdfViewer({
       // — see reloadedAnnotations for why that is the whole reload's cost.
       const applyAnnots = await reloadedAnnotations(doc, pageNumber)
       // The pages are the same pictures: what OCR read on them still holds
-      carryOcr((await docResourcesRef.current?.task.promise.catch(() => null)) ?? null, doc)
+      const before = (await docResourcesRef.current?.task.promise.catch(() => null)) ?? null
+      carryOcr(before, doc)
+      carryReferenceLists(before, doc)
       const old = docResourcesRef.current
       docResourcesRef.current = resources
       setPdf(doc)
@@ -4425,7 +4428,10 @@ export default function PdfViewer({
       const rot = rotationOfPageElRef.current(pageEl)
       const rects =
         size && rot !== 0
-          ? viewRects.map((r) => viewRectToPage(r, size.w, size.h, rot))
+          ? // In reading order again: the last line is the topmost on a page
+            // turned upside down, and the ends of a mark are read off the
+            // first box and the last
+            viewRects.map((r) => viewRectToPage(r, size.w, size.h, rot)).sort((a, b) => a.y - b.y || a.x - b.x)
           : viewRects
       // Safety net for the two-pane case: a DOM selection lives in exactly one
       // pane, and the panes never overlap on screen, so clipping against the

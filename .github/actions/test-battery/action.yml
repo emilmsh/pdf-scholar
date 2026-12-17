@@ -147,6 +147,10 @@ runs:
     # says it is, where the window looks, and real pdf.js resolving names
     - run: npm run test:link-preview
       shell: bash
+    # Citations read from the text of a PDF that links none (issue #215): the
+    # reference list, the matching, and above all what must not be linked
+    - run: npm run test:text-citations
+      shell: bash
     # A link's own target for the point menu's «Kopier e-postadresse» /
     # «Kopier lenkeadresse»: read from the annotation, mailto: reduced to the address
     - run: npm run test:link-target
