@@ -2657,21 +2657,30 @@ export default function PdfViewer({
   // split closes or the column's document changes — a lock nobody remembers
   // turning on must not take over a later split.
   //
-  // Only the column the READER is moving drags the other one: a scroll in a
-  // column that had no wheel, touch, pointer or key in it just before is the
-  // app's own (a link followed into it, a search hit, a zoom or a re-fit as the
-  // divider moves) and sets the lock's difference anew instead. A write we make
-  // to the follower is recognised by the scrollTop it left (its scroll event
-  // comes a frame later), so the follower never drives back.
+  // Every scroll in one column carries the other along — the wheel, a finger,
+  // the scrollbar, a page turn, and a jump too (the outline, the page field, a
+  // search hit, a link followed in place: the translation follows the
+  // original to its references). Three are not the reader moving the pair and
+  // set the lock's difference anew instead: our own write to the follower,
+  // recognised by the scrollTop it left (its scroll event comes a frame
+  // later); a scroll that comes with a new zoom or rotation in that column
+  // in either column (a zoom keeps its own place, and the divider re-fits
+  // both columns); and a
+  // link sent to the OTHER column (Ctrl+click), which is there precisely so
+  // the column you read in stays where it is.
   const [scrollLock, setScrollLock] = useState(false)
   const scrollLockRef = useRef(scrollLock)
   scrollLockRef.current = scrollLock
   const scrollSyncRef = useRef<{
     delta: number
     echo: Record<PaneId, number | null>
-    driver: PaneId | null
-    until: number
-  }>({ delta: 0, echo: { a: null, b: null }, driver: null, until: 0 })
+    seen: Record<PaneId, string>
+    hold: Record<PaneId, number>
+  }>({ delta: 0, echo: { a: null, b: null }, seen: { a: '', b: '' }, hold: { a: 0, b: 0 } })
+  const viewKey = (pane: PaneId): string => {
+    const h = handleForRef.current(pane)
+    return h ? `${h.scale()}|${h.rotation()}` : ''
+  }
   const toggleScrollLock = useCallback(() => {
     if (scrollLockRef.current) {
       setScrollLock(false)
@@ -2680,8 +2689,18 @@ export default function PdfViewer({
     const a = handleForRef.current('a')?.docPosition()
     const b = handleForRef.current('b')?.docPosition()
     if (a == null || b == null) return
-    scrollSyncRef.current = { delta: b - a, echo: { a: null, b: null }, driver: null, until: 0 }
+    scrollSyncRef.current = {
+      delta: b - a,
+      echo: { a: null, b: null },
+      seen: { a: viewKey('a'), b: viewKey('b') },
+      hold: { a: 0, b: 0 }
+    }
     setScrollLock(true)
+  }, [])
+  /** A column is about to be moved by the app for the reader's sake and must
+   *  not drag the other one (followLinkFrom's link sent across) */
+  const holdScrollSync = useCallback((pane: PaneId) => {
+    scrollSyncRef.current.hold[pane] = performance.now() + 1500
   }, [])
   const syncScrollFrom = useCallback((pane: PaneId) => {
     if (!scrollLockRef.current || !splitOpenRef.current) return
@@ -2699,54 +2718,20 @@ export default function PdfViewer({
     const mine = self.docPosition()
     const theirs = them.docPosition()
     if (mine === null || theirs === null) return
-    if (s.driver !== pane || performance.now() > s.until) {
+    const view = viewKey(pane)
+    const viewKeyOther = viewKey(other)
+    if (view !== s.seen[pane] || viewKeyOther !== s.seen[other] || performance.now() < s.hold[pane]) {
+      s.seen[pane] = view
+      s.seen[other] = viewKeyOther
       s.delta = pane === 'a' ? theirs - mine : mine - theirs
       return
     }
-    const top = them.scrollToDocPosition(pane === 'a' ? mine + s.delta : mine - s.delta, pagedRef.current)
+    // Paged, the distance is whole pages: one page turned is one page turned
+    const paged = pagedRef.current
+    const delta = paged ? Math.round(s.delta) : s.delta
+    const top = them.scrollToDocPosition(pane === 'a' ? mine + delta : mine - delta, paged)
     if (top !== null) s.echo[other] = top
   }, [])
-  useEffect(() => {
-    if (!scrollLock) return
-    const root = viewerRootRef.current
-    if (!root) return
-    const s = scrollSyncRef.current
-    const paneOf = (e: Event): PaneId | null => {
-      const host = (e.target as Element | null)?.closest?.('.pages') as HTMLElement | null
-      return host ? (host.dataset.pane === 'b' ? 'b' : 'a') : null
-    }
-    // A wheel or a key scrolls smoothly for a moment after it; a held pointer
-    // (the scrollbar, the hand tool, a finger) drives until it lets go, and a
-    // flick goes on gliding after that.
-    const drive = (pane: PaneId | null, ms: number): void => {
-      if (!pane) return
-      s.driver = pane
-      s.until = performance.now() + ms
-    }
-    const onWheel = (e: WheelEvent): void => drive(paneOf(e), 600)
-    const onDown = (e: PointerEvent): void => drive(paneOf(e), Infinity)
-    const onUp = (): void => {
-      if (s.until === Infinity) s.until = performance.now() + 1200
-    }
-    // Keys drive the column the toolbar drives — except typing in a field
-    const onKey = (e: KeyboardEvent): void => {
-      const target = e.target as HTMLElement | null
-      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return
-      drive(activePaneRef.current, 800)
-    }
-    root.addEventListener('wheel', onWheel, { capture: true, passive: true })
-    root.addEventListener('pointerdown', onDown, true)
-    window.addEventListener('pointerup', onUp, true)
-    window.addEventListener('pointercancel', onUp, true)
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      root.removeEventListener('wheel', onWheel, true)
-      root.removeEventListener('pointerdown', onDown, true)
-      window.removeEventListener('pointerup', onUp, true)
-      window.removeEventListener('pointercancel', onUp, true)
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [scrollLock])
   const lockedDocB = sessionB?.path ?? null
   useEffect(() => {
     setScrollLock(false)
@@ -6957,12 +6942,13 @@ export default function PdfViewer({
         })
         return
       }
+      holdScrollSync(target)
       void jumpToDestIn(target, dest)
       // A brief pulse on the column that moved, rather than a toast: you need to
       // know WHERE the reference landed, and you need to know it once.
       flashPaneRef.current(target)
     },
-    [jumpToDestIn, whenPaneReady]
+    [jumpToDestIn, whenPaneReady, holdScrollSync]
   )
   followLinkFromRef.current = followLinkFrom
 
