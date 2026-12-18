@@ -2649,13 +2649,102 @@ export default function PdfViewer({
 
   useEffect(() => cancelPeekTimer, [cancelPeekTimer])
 
+  // ---------- Locked scrolling (issue #221) ----------
+  // The two split columns scroll together while the lock is on. It keeps the
+  // difference between the columns' places (scroll-sync.ts) that it found when
+  // it was turned on, so nothing moves then; to line the two up differently,
+  // turn it off, scroll, turn it on. Off by default, off again whenever the
+  // split closes or the column's document changes — a lock nobody remembers
+  // turning on must not take over a later split.
+  //
+  // Every scroll in one column carries the other along — the wheel, a finger,
+  // the scrollbar, a page turn, and a jump too (the outline, the page field, a
+  // search hit, a link followed in place: the translation follows the
+  // original to its references). Three are not the reader moving the pair and
+  // set the lock's difference anew instead: our own write to the follower,
+  // recognised by the scrollTop it left (its scroll event comes a frame
+  // later); a scroll that comes with a new zoom or rotation in that column
+  // in either column (a zoom keeps its own place, and the divider re-fits
+  // both columns); and a
+  // link sent to the OTHER column (Ctrl+click), which is there precisely so
+  // the column you read in stays where it is.
+  const [scrollLock, setScrollLock] = useState(false)
+  const scrollLockRef = useRef(scrollLock)
+  scrollLockRef.current = scrollLock
+  const scrollSyncRef = useRef<{
+    delta: number
+    echo: Record<PaneId, number | null>
+    seen: Record<PaneId, string>
+    hold: Record<PaneId, number>
+  }>({ delta: 0, echo: { a: null, b: null }, seen: { a: '', b: '' }, hold: { a: 0, b: 0 } })
+  const viewKey = (pane: PaneId): string => {
+    const h = handleForRef.current(pane)
+    return h ? `${h.scale()}|${h.rotation()}` : ''
+  }
+  const toggleScrollLock = useCallback(() => {
+    if (scrollLockRef.current) {
+      setScrollLock(false)
+      return
+    }
+    const a = handleForRef.current('a')?.docPosition()
+    const b = handleForRef.current('b')?.docPosition()
+    if (a == null || b == null) return
+    scrollSyncRef.current = {
+      delta: b - a,
+      echo: { a: null, b: null },
+      seen: { a: viewKey('a'), b: viewKey('b') },
+      hold: { a: 0, b: 0 }
+    }
+    setScrollLock(true)
+  }, [])
+  /** A column is about to be moved by the app for the reader's sake and must
+   *  not drag the other one (followLinkFrom's link sent across) */
+  const holdScrollSync = useCallback((pane: PaneId) => {
+    scrollSyncRef.current.hold[pane] = performance.now() + 1500
+  }, [])
+  const syncScrollFrom = useCallback((pane: PaneId) => {
+    if (!scrollLockRef.current || !splitOpenRef.current) return
+    const s = scrollSyncRef.current
+    const other: PaneId = pane === 'a' ? 'b' : 'a'
+    const self = handleForRef.current(pane)
+    const them = handleForRef.current(other)
+    const el = self?.el()
+    if (!self || !them || !el) return
+    const echo = s.echo[pane]
+    if (echo !== null) {
+      s.echo[pane] = null
+      if (Math.abs(el.scrollTop - echo) < 1) return
+    }
+    const mine = self.docPosition()
+    const theirs = them.docPosition()
+    if (mine === null || theirs === null) return
+    const view = viewKey(pane)
+    const viewKeyOther = viewKey(other)
+    if (view !== s.seen[pane] || viewKeyOther !== s.seen[other] || performance.now() < s.hold[pane]) {
+      s.seen[pane] = view
+      s.seen[other] = viewKeyOther
+      s.delta = pane === 'a' ? theirs - mine : mine - theirs
+      return
+    }
+    // Paged, the distance is whole pages: one page turned is one page turned
+    const paged = pagedRef.current
+    const delta = paged ? Math.round(s.delta) : s.delta
+    const top = them.scrollToDocPosition(pane === 'a' ? mine + delta : mine - delta, paged)
+    if (top !== null) s.echo[other] = top
+  }, [])
+  const lockedDocB = sessionB?.path ?? null
+  useEffect(() => {
+    setScrollLock(false)
+  }, [splitOpen, lockedDocB])
+
   const onScroll = useCallback(() => {
+    syncScrollFrom('a')
     updateRange()
     schedulePositionSave()
     setMenu((m) => (m ? null : m))
     setAnnotPopover((p) => (p ? null : p))
     if (immersiveRef.current) wakeHudRef.current()
-  }, [updateRange, schedulePositionSave])
+  }, [syncScrollFrom, updateRange, schedulePositionSave])
 
   /** Pane B scrolling: the same floating-bubble hygiene as pane A (a popover
    *  anchored to a screen point must not stay behind while the page moves under
@@ -2679,6 +2768,7 @@ export default function PdfViewer({
     })
   }, [])
   const onPaneBScroll = useCallback(() => {
+    syncScrollFrom('b')
     setMenu((m) => (m ? null : m))
     setAnnotPopover((p) => (p ? null : p))
     if (immersiveRef.current) wakeHudRef.current()
@@ -2686,7 +2776,7 @@ export default function PdfViewer({
       if (paneBPosTimerRef.current) window.clearTimeout(paneBPosTimerRef.current)
       paneBPosTimerRef.current = window.setTimeout(savePaneBPosition, 600)
     }
-  }, [savePaneBPosition])
+  }, [syncScrollFrom, savePaneBPosition])
   // View changes (zoom/rotation/spread) save too — scroll alone would miss a
   // rotate right before the column closes
   const sessionBPath = sessionB?.path ?? null
@@ -6852,12 +6942,13 @@ export default function PdfViewer({
         })
         return
       }
+      holdScrollSync(target)
       void jumpToDestIn(target, dest)
       // A brief pulse on the column that moved, rather than a toast: you need to
       // know WHERE the reference landed, and you need to know it once.
       flashPaneRef.current(target)
     },
-    [jumpToDestIn, whenPaneReady]
+    [jumpToDestIn, whenPaneReady, holdScrollSync]
   )
   followLinkFromRef.current = followLinkFrom
 
@@ -8230,6 +8321,8 @@ export default function PdfViewer({
           onToggleFullscreen={toggleFullscreen}
           splitOpen={splitOpen}
           onSwapPanes={swapPanes}
+          scrollLocked={scrollLock}
+          onToggleScrollLock={toggleScrollLock}
           onToggleSplit={toggleSplit}
           splitCandidates={
             onRequestOpenInSplit && onRequestOpenOtherInSplit

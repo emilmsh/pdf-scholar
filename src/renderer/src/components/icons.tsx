@@ -683,6 +683,14 @@ export const IconSwapPanes = (p: IconProps): React.JSX.Element => (
   </Svg>
 )
 
+/** Two chain links — the split columns scroll together (issue #221) */
+export const IconScrollLock = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+  </Svg>
+)
+
 /** Counter-clockwise arrow with a tick start — "back to how it shipped" */
 export const IconKeyboard = (p: IconProps): React.JSX.Element => (
   <Svg {...p}>

@@ -29,6 +29,10 @@ runs:
     # stack that fits lays out exactly as before
     - run: npm run test:margin-stack
       shell: bash
+    # Locked scrolling between the split columns (issue #221): a column's
+    # place as a continuous document position and back, whole slots when paged
+    - run: npm run test:scroll-sync
+      shell: bash
     # The >150 MB path takes the incremental appender instead of the engine —
     # a separate write implementation, so it needs its own gate
     - run: npm run test:appender
