@@ -12,6 +12,7 @@ import type { PageRect, ViewRotation } from '../../shared/types'
 import { pageRectToView } from './rotation'
 import type { RowLayout } from './rotation'
 import { clamp } from './clamp'
+import { docPosition, scrollTopFor } from './scroll-sync'
 
 /** Air left above a page landed on by scrollToPage, so it is not flush with the
  *  viewport's top edge. position() adds it back, which makes the two exact
@@ -41,6 +42,13 @@ export interface PaneHandle {
   rotation(): ViewRotation
   /** True once the layout exists (a column mid-mount can't be scrolled yet) */
   ready(): boolean
+  /** Locked scrolling (scroll-sync.ts): this column's place as a continuous
+   *  document position, and the scroll that puts it at one. The latter returns
+   *  the scrollTop the column actually took (clamped and rounded by the
+   *  browser) — or null when nothing moved — so the caller can tell its own
+   *  write's scroll event from the reader's. */
+  docPosition(): number | null
+  scrollToDocPosition(pos: number, whole: boolean): number | null
 }
 
 interface Deps {
@@ -65,6 +73,24 @@ export function makePaneHandle(deps: Deps): PaneHandle {
     scale: deps.scale,
     rotation: deps.rotation,
     flipPage: deps.flipPage,
+    docPosition() {
+      const el = deps.el()
+      const lay = deps.layout()
+      if (!el || !lay) return null
+      return docPosition(lay.rows, lay.total, el.scrollTop)
+    },
+    scrollToDocPosition(pos, whole) {
+      const el = deps.el()
+      const lay = deps.layout()
+      if (!el || !lay) return null
+      const top = scrollTopFor(lay.rows, lay.total, pos, whole)
+      if (top === null) return null
+      const before = el.scrollTop
+      el.scrollTop = top
+      if (el.scrollTop === before) return null
+      deps.afterScroll()
+      return el.scrollTop
+    },
     position() {
       const el = deps.el()
       const lay = deps.layout()

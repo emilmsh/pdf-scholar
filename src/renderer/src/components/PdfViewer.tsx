@@ -2649,13 +2649,117 @@ export default function PdfViewer({
 
   useEffect(() => cancelPeekTimer, [cancelPeekTimer])
 
+  // ---------- Locked scrolling (issue #221) ----------
+  // The two split columns scroll together while the lock is on. It keeps the
+  // difference between the columns' places (scroll-sync.ts) that it found when
+  // it was turned on, so nothing moves then; to line the two up differently,
+  // turn it off, scroll, turn it on. Off by default, off again whenever the
+  // split closes or the column's document changes — a lock nobody remembers
+  // turning on must not take over a later split.
+  //
+  // Only the column the READER is moving drags the other one: a scroll in a
+  // column that had no wheel, touch, pointer or key in it just before is the
+  // app's own (a link followed into it, a search hit, a zoom or a re-fit as the
+  // divider moves) and sets the lock's difference anew instead. A write we make
+  // to the follower is recognised by the scrollTop it left (its scroll event
+  // comes a frame later), so the follower never drives back.
+  const [scrollLock, setScrollLock] = useState(false)
+  const scrollLockRef = useRef(scrollLock)
+  scrollLockRef.current = scrollLock
+  const scrollSyncRef = useRef<{
+    delta: number
+    echo: Record<PaneId, number | null>
+    driver: PaneId | null
+    until: number
+  }>({ delta: 0, echo: { a: null, b: null }, driver: null, until: 0 })
+  const toggleScrollLock = useCallback(() => {
+    if (scrollLockRef.current) {
+      setScrollLock(false)
+      return
+    }
+    const a = handleForRef.current('a')?.docPosition()
+    const b = handleForRef.current('b')?.docPosition()
+    if (a == null || b == null) return
+    scrollSyncRef.current = { delta: b - a, echo: { a: null, b: null }, driver: null, until: 0 }
+    setScrollLock(true)
+  }, [])
+  const syncScrollFrom = useCallback((pane: PaneId) => {
+    if (!scrollLockRef.current || !splitOpenRef.current) return
+    const s = scrollSyncRef.current
+    const other: PaneId = pane === 'a' ? 'b' : 'a'
+    const self = handleForRef.current(pane)
+    const them = handleForRef.current(other)
+    const el = self?.el()
+    if (!self || !them || !el) return
+    const echo = s.echo[pane]
+    if (echo !== null) {
+      s.echo[pane] = null
+      if (Math.abs(el.scrollTop - echo) < 1) return
+    }
+    const mine = self.docPosition()
+    const theirs = them.docPosition()
+    if (mine === null || theirs === null) return
+    if (s.driver !== pane || performance.now() > s.until) {
+      s.delta = pane === 'a' ? theirs - mine : mine - theirs
+      return
+    }
+    const top = them.scrollToDocPosition(pane === 'a' ? mine + s.delta : mine - s.delta, pagedRef.current)
+    if (top !== null) s.echo[other] = top
+  }, [])
+  useEffect(() => {
+    if (!scrollLock) return
+    const root = viewerRootRef.current
+    if (!root) return
+    const s = scrollSyncRef.current
+    const paneOf = (e: Event): PaneId | null => {
+      const host = (e.target as Element | null)?.closest?.('.pages') as HTMLElement | null
+      return host ? (host.dataset.pane === 'b' ? 'b' : 'a') : null
+    }
+    // A wheel or a key scrolls smoothly for a moment after it; a held pointer
+    // (the scrollbar, the hand tool, a finger) drives until it lets go, and a
+    // flick goes on gliding after that.
+    const drive = (pane: PaneId | null, ms: number): void => {
+      if (!pane) return
+      s.driver = pane
+      s.until = performance.now() + ms
+    }
+    const onWheel = (e: WheelEvent): void => drive(paneOf(e), 600)
+    const onDown = (e: PointerEvent): void => drive(paneOf(e), Infinity)
+    const onUp = (): void => {
+      if (s.until === Infinity) s.until = performance.now() + 1200
+    }
+    // Keys drive the column the toolbar drives — except typing in a field
+    const onKey = (e: KeyboardEvent): void => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest?.('input, textarea, select, [contenteditable="true"]')) return
+      drive(activePaneRef.current, 800)
+    }
+    root.addEventListener('wheel', onWheel, { capture: true, passive: true })
+    root.addEventListener('pointerdown', onDown, true)
+    window.addEventListener('pointerup', onUp, true)
+    window.addEventListener('pointercancel', onUp, true)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      root.removeEventListener('wheel', onWheel, true)
+      root.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('pointerup', onUp, true)
+      window.removeEventListener('pointercancel', onUp, true)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [scrollLock])
+  const lockedDocB = sessionB?.path ?? null
+  useEffect(() => {
+    setScrollLock(false)
+  }, [splitOpen, lockedDocB])
+
   const onScroll = useCallback(() => {
+    syncScrollFrom('a')
     updateRange()
     schedulePositionSave()
     setMenu((m) => (m ? null : m))
     setAnnotPopover((p) => (p ? null : p))
     if (immersiveRef.current) wakeHudRef.current()
-  }, [updateRange, schedulePositionSave])
+  }, [syncScrollFrom, updateRange, schedulePositionSave])
 
   /** Pane B scrolling: the same floating-bubble hygiene as pane A (a popover
    *  anchored to a screen point must not stay behind while the page moves under
@@ -2679,6 +2783,7 @@ export default function PdfViewer({
     })
   }, [])
   const onPaneBScroll = useCallback(() => {
+    syncScrollFrom('b')
     setMenu((m) => (m ? null : m))
     setAnnotPopover((p) => (p ? null : p))
     if (immersiveRef.current) wakeHudRef.current()
@@ -2686,7 +2791,7 @@ export default function PdfViewer({
       if (paneBPosTimerRef.current) window.clearTimeout(paneBPosTimerRef.current)
       paneBPosTimerRef.current = window.setTimeout(savePaneBPosition, 600)
     }
-  }, [savePaneBPosition])
+  }, [syncScrollFrom, savePaneBPosition])
   // View changes (zoom/rotation/spread) save too — scroll alone would miss a
   // rotate right before the column closes
   const sessionBPath = sessionB?.path ?? null
@@ -8230,6 +8335,8 @@ export default function PdfViewer({
           onToggleFullscreen={toggleFullscreen}
           splitOpen={splitOpen}
           onSwapPanes={swapPanes}
+          scrollLocked={scrollLock}
+          onToggleScrollLock={toggleScrollLock}
           onToggleSplit={toggleSplit}
           splitCandidates={
             onRequestOpenInSplit && onRequestOpenOtherInSplit

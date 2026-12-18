@@ -157,6 +157,7 @@ import {
   IconSplit,
   IconFolderOpen,
   IconSwapPanes,
+  IconScrollLock,
   IconNote,
   IconText,
   IconTrash,
@@ -375,6 +376,9 @@ interface Props {
    *  one cluster drives whichever column that switcher points at. */
   splitOpen: boolean
   onSwapPanes(): void
+  /** Locked scrolling between the split columns (issue #221) */
+  scrollLocked: boolean
+  onToggleScrollLock(): void
   onToggleSplit(): void
   /** Desktop: the OTHER documents open in this window, offered under «Åpne i
    *  delt visning» in the view menu together with a file picker — the visible
@@ -558,6 +562,8 @@ export default function Toolbar({
   onToggleFullscreen,
   splitOpen,
   onSwapPanes,
+  scrollLocked,
+  onToggleScrollLock,
   onToggleSplit,
   splitCandidates,
   activePane,
@@ -1931,6 +1937,19 @@ export default function Toolbar({
             title={withShortcut(t('tb.swapPanesTip'), 'view.swapPanes')}
           >
             <IconSwapPanes size={15} />
+          </button>
+        )}
+        {/* «Lås rulling» (issue #221): the two columns scroll together. Only
+            here, only while split — a niche wish, so it takes no room and no
+            shortcut anywhere else. */}
+        {splitOpen && (
+          <button
+            className={`tb-btn tb-scroll-lock${scrollLocked ? ' is-active' : ''}`}
+            onClick={onToggleScrollLock}
+            aria-pressed={scrollLocked}
+            title={t(scrollLocked ? 'tb.scrollLockOnTip' : 'tb.scrollLockTip')}
+          >
+            <IconScrollLock size={15} />
           </button>
         )}
         {centerCluster(splitOpen ? activePane : 'a')}

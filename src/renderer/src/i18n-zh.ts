@@ -207,6 +207,8 @@ export const zh: Partial<Dict> = {
   'tabs.duplicate': '复制标签页',
   'tabs.openInSplit': '在分屏中打开',
   'tb.swapPanesTip': '交换两栏',
+  'tb.scrollLockTip': '锁定滚动：两栏一起滚动，保持当前的相对位置',
+  'tb.scrollLockOnTip': '两栏一起滚动——点击以分别滚动',
   'tb.splitOtherFile': '其他文件…',
   'tb.splitDropHint': '或将标签页拖入视图',
   'viewer.dropSplitHint': '松开以在分屏中打开',
