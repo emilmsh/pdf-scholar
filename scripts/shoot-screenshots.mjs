@@ -757,6 +757,14 @@ const ui = {
     }
     const split = btn(L.split);
     if (split && split.classList.contains('is-active')) { click(split); await settle(500); }
+    // A split toolbar at 1440 px folds its own split button into «…» (the
+    // centre cluster grows while split), so the button is not always there
+    // to press — the column itself says whether the split is open, and S
+    // closes it from anywhere
+    else if (document.querySelector('.tab-view.active .pages[data-pane="b"]')) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true }));
+      await settle(500);
+    }
     // The margin view persists in localStorage — a scene that turned it on
     // must not leak its strip into every frame that follows. Read that same key
     // rather than the DOM: it is the state the app itself restores from, and it
