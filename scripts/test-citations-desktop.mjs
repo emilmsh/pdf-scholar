@@ -80,6 +80,20 @@ const pageNo = `(() => { const f = [...document.querySelectorAll('input')].find(
 const CARD = `const c = document.querySelector('.link-preview.is-card'); return c ? { rows: [...c.querySelectorAll('.lp-ref-text')].map((p) => p.textContent), foot: c.querySelector('.link-preview-foot').textContent } : null`
 const CARD_GOTO = `const b = [...document.querySelectorAll('.link-preview.is-card .lp-ref')].at(ROW)?.querySelectorAll('.lp-ref-act'); const r = b && [...b].at(-1).getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null`
 
+// The first hover in a window comes while the page is still settling (the links are drawn once the list is
+// read, and a layer redrawn under a pointer that lies still gets no new mouseenter): move as a hand does,
+// onto the link and a pixel on, until the card is there. One move alone failed about every other run.
+async function hoverCard(page, mouse, at) {
+  let card = null
+  for (let i = 0; i < 5 && !card; i++) {
+    await mouse('mouseMoved', { x: at.x - 60, y: at.y + 80 })
+    await mouse('mouseMoved', at)
+    await mouse('mouseMoved', { x: at.x + 1, y: at.y })
+    card = await waitFor(() => page(CARD), Boolean, 'the card', 3000)
+  }
+  return card
+}
+
 async function run() {
   if (!existsSync(MAIN)) throw new Error('out/main/index.js missing — run npm run build first')
   const dir = mkdtempSync(join(tmpdir(), 'pdfx-cite-'))
@@ -96,8 +110,7 @@ async function run() {
       JSON.stringify(links.map((l) => l.text.trim()).sort()) === JSON.stringify(WANT), JSON.stringify(links.map((l) => l.text)))
     check('a real pointer reaches every one', links.every((l) => l.reached))
 
-    await mouse('mouseMoved', of(links, 'Pakes'))
-    let card = await waitFor(() => page(CARD), Boolean, 'the card')
+    let card = await hoverCard(page, mouse, of(links, 'Pakes'))
     check('hovering the second half of a citation over two lines shows the whole reference', card?.rows.length === 1 && card.rows[0] === 'Berry, S., Levinsohn, J. and Pakes, A. (1995). Automobile prices in market equilibrium. Econometrica 63, 841–890.', JSON.stringify(card))
     const go = await page(CARD_GOTO.replace('ROW', '0'))
     await click(go)
@@ -143,8 +156,7 @@ async function run() {
   await withApp(num, async ({ send, page, mouse }) => {
     const links = await waitFor(() => page('return linksOf(1)'), (l) => l?.length >= 3, 'the numbered links')
     check('numbered: «[3]», and each member of «[1, 4–5]» — not the interval, not «[17]»', JSON.stringify(links.map((l) => l.text.trim())) === JSON.stringify(['[3]', '1', '4–5']), JSON.stringify(links.map((l) => l.text)))
-    await mouse('mouseMoved', links[2])
-    const card = await waitFor(() => page(CARD), Boolean, 'the card')
+    const card = await hoverCard(page, mouse, links[2])
     check('numbered: the group\'s card has all three works and names the bracket', card?.rows.length === 3 && /\[1, 4–5\]/.test(card.foot), JSON.stringify(card))
 
     // A page turned on its side: the words run down the screen, the links with them

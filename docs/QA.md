@@ -227,9 +227,10 @@ sekunder etter Enter. Verktøytasten og hånden titter den fram like lenge,
 med knappen tent – regelen er at det som setter deg i et modus vises, det
 som virker med én gang (zoom, rotasjon, oppslag, H) ikke: Ctrl++ og Shift+R
 henter ikke verktøylinja. Med musa hvilende på verktøylinja blir den
-stående; den gjemmer seg når musa forlater den. Festet verktøylinje (V
-igjen): ingenting av dette skjer, alt står som før. Sidepillen nede til
-høyre: klikk på den markerer tallet, så et nytt sidetall erstatter det.
+stående; den gjemmer seg et øyeblikk etter at musa forlater den (punkt 19).
+Festet verktøylinje (V igjen): ingenting av dette skjer, alt står som før.
+Sidepillen nede til høyre: klikk på den markerer tallet, så et nytt
+sidetall erstatter det.
 
 ## 13. Kommentarkortet ved hover og boblen ved klikk (v0.74.2)
 
@@ -359,6 +360,25 @@ løsrevne assistentvinduet, og om svarene faktisk følger egne instruksjoner
 - [ ] Marker tekst, tegn med penn og åpne en lenkeforhåndsvisning i et mørkt tema.
 - [ ] Velg en egen farge med «+», og se den i begge moduser.
 - [ ] Sjekk utvidelsen: samme meny, samme farger.
+
+## 19. Sider med ulik bredde, og verktøylinja som titter fram (issue #225 og #224)
+
+`test:page-widths` og `test:toolbar-peek` dekker reglene. Det de ikke kan vise
+er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
+
+- [ ] Åpne et dokument med én liggende side blant stående (en rapport med en
+      bred tabell). På en stående side: siden står midt i vinduet, og
+      Shift+hjul eller sidelengs sveip flytter ingenting.
+- [ ] Rull med musehjulet ned til den brede siden kommer inn: rullingen går
+      like jevnt som ellers, ingenting hopper sidelengs, og et hakk etter at
+      den har stanset kan du rulle sidelengs.
+- [ ] Rull videre forbi: de stående sidene står midt i vinduet igjen.
+- [ ] Det samme med fingeren på en berøringsskjerm, og i delt visning.
+- [ ] V (løsne verktøylinja). Hent den fram fra toppen, la pekeren gli et par
+      piksler under den og tilbake: den blir stående. La pekeren bli borte:
+      den gjemmer seg etter et øyeblikk – ikke brått, ikke tregt.
+- [ ] Hent den fram ved å peke på fanelinja og gå rett ned på siden uten å
+      stoppe på verktøylinja: den gjemmer seg likevel.
 
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 

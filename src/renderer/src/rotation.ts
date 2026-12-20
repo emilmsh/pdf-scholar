@@ -224,6 +224,79 @@ export function shiftLayoutX(lay: RowLayout, dx: number, dpr?: number): RowLayou
   }
 }
 
+// ---------- The column's sideways reach (issue #225) ----------
+// The content column is as wide as the document's WIDEST row, and every row
+// is centred in it. For a document whose pages are all one width that is the
+// whole story: the column is wider than the window exactly when the page is.
+// With one landscape table among portrait pages it is not — the wide page made
+// the column wide for every page, so a page that fitted the window with room
+// to spare sat off-centre and could be scrolled out of view sideways.
+//
+// The reach therefore follows the rows IN VIEW: while none of them is wider
+// than the window the column is cut to the window (`narrowColumn`) and there
+// is nothing to scroll sideways; a row that does not fit coming into view
+// gives the whole column back. Both forms have every row on the same axis,
+// `columnShift` apart, so the viewer moves scrollLeft by that much as it
+// swaps them and nothing moves on screen. A document where every row fits, or
+// none does, has one form only (`columnIsMixed`) and is left exactly as it
+// was.
+
+/** A row's own width: its pages and the gap between them. */
+function rowWidth(row: LayoutRow): number {
+  const first = row.pages[0]
+  const last = row.pages[row.pages.length - 1]
+  return first && last ? last.left + last.width - first.left : 0
+}
+
+/** A row this much over the window still fits it. A page fitted to the width
+ *  is snapped to whole device pixels afterwards, and at a fractional ratio
+ *  that can leave it a fraction of a pixel wide of the fit (631.2 px + padding
+ *  in a 639 px column at 1.25×) — which is a fitted page, not one to scroll. */
+const FIT_SLACK = 1
+
+/** Does this row need more than the window gives it? The rule `buildRows`
+ *  widens the column by, less the slack. */
+function rowOverflows(row: LayoutRow, containerWidth: number, sidePad: number): boolean {
+  return rowWidth(row) + sidePad > containerWidth + FIT_SLACK
+}
+
+/** True when some rows fit the window and some do not — the only layout whose
+ *  sideways reach depends on what is in view. */
+export function columnIsMixed(lay: RowLayout, containerWidth: number, sidePad: number): boolean {
+  if (lay.contentWidth <= containerWidth + FIT_SLACK) return false
+  return lay.rows.some((row) => !rowOverflows(row, containerWidth, sidePad))
+}
+
+/** Is a row that does not fit the window inside the band [top, top + height)? */
+export function wideRowInView(
+  lay: RowLayout,
+  top: number,
+  height: number,
+  containerWidth: number,
+  sidePad: number
+): boolean {
+  const bottom = top + height
+  for (const row of lay.rows) {
+    if (row.top >= bottom) break
+    if (row.top + row.height > top && rowOverflows(row, containerWidth, sidePad)) return true
+  }
+  return false
+}
+
+/** How far every row moves between the whole column and the cut one. On a
+ *  whole device pixel, so the scrollLeft that answers it is one too. */
+export function columnShift(lay: RowLayout, containerWidth: number, dpr?: number): number {
+  return Math.max(0, snapToDevicePixels((lay.contentWidth - containerWidth) / 2, dpr))
+}
+
+/** The layout with its column cut to the window: every row where it was on
+ *  the axis, the rows too wide for the window hanging over both edges (the
+ *  viewer clips them — none of them is in view while this form is used). */
+export function narrowColumn(lay: RowLayout, containerWidth: number, dpr?: number): RowLayout {
+  if (lay.contentWidth <= containerWidth) return lay
+  return { ...shiftLayoutX(lay, -columnShift(lay, containerWidth, dpr), dpr), contentWidth: containerWidth }
+}
+
 export interface LayoutOpts {
   containerWidth: number
   pageGap: number
