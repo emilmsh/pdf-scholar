@@ -240,6 +240,7 @@ import { useReadAloud } from '../hooks/useReadAloud'
 import { PANEL_DEFAULTS, PANEL_LS_KEY, usePanelWidths } from '../hooks/usePanelWidths'
 import { useUndoStack } from '../hooks/useUndoStack'
 import { useDevicePixelRatio } from '../hooks/useDevicePixelRatio'
+import { useColumnInView } from '../hooks/useColumnInView'
 import { DEFAULT_SETTINGS } from '../../../shared/defaults'
 
 // openDocument/isPasswordException live in pdf-doc.ts, shared with the
@@ -576,6 +577,13 @@ async function printViaHiddenFrame(url: string): Promise<boolean> {
  *  enough to see which tool lit up, short enough that it never feels like the
  *  toolbar came back. The HUD's own idle fade is 2.6 s; this sits with it. */
 const KEY_PEEK_MS = 2500
+/** A peeked toolbar the pointer has left stays this long before it tucks
+ *  (issue #224): a slip past its lower edge is not a decision to put it away,
+ *  and coming back within the time keeps it */
+const TOOLBAR_LEAVE_MS = 350
+/** How long the toolbar takes to slide away — the `.toolbar-wrap` transition
+ *  in app.css. While it does, the strip it is leaving still brings it back. */
+const TOOLBAR_SLIDE_MS = 220
 
 /** The shortcuts that put the reader in a MODE rather than doing something at
  *  once (issue #61; the rule is Emil's, 2026-10-25): a tool armed and waiting
@@ -2338,7 +2346,9 @@ export default function PdfViewer({
   // Every page box on whole device pixels (issue #53): the layout re-runs
   // when the window lands on a monitor of another scale
   const devicePixelRatio = useDevicePixelRatio()
-  const layout = useMemo(() => {
+  /** The width the pages lay out in: the column less the margin view's cards */
+  const viewWidth = Math.max(containerWidth - marginGutter, 120)
+  const baseLayout = useMemo(() => {
     if (sizes.length === 0 || scale <= 0 || containerWidth === 0) return null
     const lay = buildRows(
       sizes,
@@ -2346,7 +2356,7 @@ export default function PdfViewer({
       rotation,
       spread,
       {
-        containerWidth: Math.max(containerWidth - marginGutter, 120),
+        containerWidth: viewWidth,
         pageGap: PAGE_GAP,
         padTop: PAD_TOP,
         padBottom: PAD_BOTTOM,
@@ -2363,7 +2373,15 @@ export default function PdfViewer({
     // A left-hand margin means the gutter sits BEFORE the pages: shift every
     // page right by the reserved width so the column has its space.
     return shiftLayoutX(lay, marginView.side === 'left' ? marginGutter : 0, devicePixelRatio)
-  }, [sizes, scale, containerWidth, rotation, spread, coverPage, marginGutter, marginView.side, pagedHeight, devicePixelRatio])
+  }, [sizes, scale, containerWidth, viewWidth, rotation, spread, coverPage, marginGutter, marginView.side, pagedHeight, devicePixelRatio])
+  // A document of mixed page widths scrolls sideways only while a page that
+  // does not fit the window is in view (issue #225; useColumnInView.ts)
+  const { layout, clipped: columnClipped, settle: settleColumn, scrolled: columnScrolled } = useColumnInView(
+    baseLayout,
+    containerRef,
+    viewWidth,
+    devicePixelRatio
+  )
   // A page whose comments run on below it: the scroll height reaches them
   const marginColumnBottom = useMarginColumnBottom(innerRef, payload.path, marginNotes)
   const layoutRef = useRef(layout)
@@ -2387,6 +2405,7 @@ export default function PdfViewer({
   const updateRange = useCallback(() => {
     const el = containerRef.current
     if (!el || !layout) return
+    settleColumn()
     const top = el.scrollTop - RENDER_MARGIN
     const bottom = el.scrollTop + el.clientHeight + RENDER_MARGIN
     let from = 1
@@ -2403,7 +2422,7 @@ export default function PdfViewer({
     setRange((prev) => (prev[0] === from && prev[1] === to ? prev : [from, Math.max(from, to)]))
     const current = computeCurrent()
     if (current) setCurrentPage(current.page)
-  }, [layout, computeCurrent, marginNotes, payload.path])
+  }, [layout, computeCurrent, marginNotes, payload.path, settleColumn])
   const updateRangeRef = useRef(updateRange)
   updateRangeRef.current = updateRange
 
@@ -2527,7 +2546,9 @@ export default function PdfViewer({
     if (!el || !layout || !anchor) return
     pendingAnchorRef.current = null
     el.scrollTop = Math.max(0, layout.tops[anchor.pageIndex] + anchor.pageY * scale - anchor.fy)
-    el.scrollLeft = Math.max(0, layout.lefts[anchor.pageIndex] + anchor.pageX * scale - anchor.fx)
+    // Through settleColumn, not a plain write: the column drawn may not be the
+    // one the new place calls for, and then the anchor lands with the swap
+    settleColumn(layout.lefts[anchor.pageIndex] + anchor.pageX * scale - anchor.fx)
     const inner = innerRef.current
     if (inner) {
       inner.style.transform = ''
@@ -2539,7 +2560,7 @@ export default function PdfViewer({
     // `rotation` is in the deps deliberately: a rotate that changes the layout
     // must never leave a pending anchor (set under the old rotation) to be
     // consumed here with stale coords (rotateView also clears it).
-  }, [scale, layout, rotation, updateRange])
+  }, [scale, layout, rotation, updateRange, settleColumn])
 
   // The paged view switched on or off — in this tab or in another (it is one
   // preference for every document): stay on the page that was being read, and
@@ -2587,17 +2608,86 @@ export default function PdfViewer({
   // below the tab bar: a window-level move check treats everything at or above
   // (viewer top + a small margin) as the reveal zone. Because the tab bar sits
   // above the viewer's top edge, hovering it — or just shoving the pointer to
-  // the very top of the screen — reveals the toolbar. Retract stays with the
-  // toolbar-wrap's onMouseLeave so open dropdowns are never yanked away.
+  // the very top of the screen — reveals the toolbar. The retract counts an
+  // open dropdown as the toolbar, so one is never yanked away.
+  //
+  // The retract waits a beat (issue #224): the pointer leaving the toolbar
+  // arms a timer and coming back — onto it, or into the strip above — calls
+  // it off, so a slip of a few pixels past the lower edge does not lose the
+  // toolbar. And once it does go, the strip it is sliding out of still calls
+  // it back for as long as it is on its way: without that the pointer could
+  // be back on a toolbar that kept on leaving under it.
+  //
+  // «On the toolbar» is read off every mouse move here, not off the wrap's
+  // mouseenter/mouseleave. A toolbar brought out while the pointer is above
+  // it (the tab strip) or already where it lands is never ENTERED, so it was
+  // never left either, and stayed out until the pointer happened to cross it.
+  const toolbarLeaveTimerRef = useRef<number | null>(null)
+  const toolbarTuckedAtRef = useRef(0)
+  const pointerOnToolbarRef = useRef(false)
+  const toolbarPeekRef = useRef(toolbarPeek)
+  toolbarPeekRef.current = toolbarPeek
+  const holdToolbar = useCallback(() => {
+    if (toolbarLeaveTimerRef.current === null) return
+    window.clearTimeout(toolbarLeaveTimerRef.current)
+    toolbarLeaveTimerRef.current = null
+  }, [])
+  const leaveToolbar = useCallback(() => {
+    if (!immersiveRef.current) return
+    holdToolbar()
+    toolbarLeaveTimerRef.current = window.setTimeout(() => {
+      toolbarLeaveTimerRef.current = null
+      if (!immersiveRef.current || pointerOnToolbarRef.current || !toolbarPeekRef.current) return
+      toolbarTuckedAtRef.current = performance.now()
+      setToolbarPeek(false)
+    }, TOOLBAR_LEAVE_MS)
+  }, [holdToolbar])
+  useEffect(() => holdToolbar, [holdToolbar])
   useEffect(() => {
     if (!active || !immersive) return
     const onMove = (e: MouseEvent): void => {
       const top = viewerRootRef.current?.getBoundingClientRect().top ?? 0
-      if (e.clientY <= top + 14) setToolbarPeek(true)
+      const wrap = toolbarWrapRef.current
+      const sliding = performance.now() - toolbarTuckedAtRef.current < TOOLBAR_SLIDE_MS
+      const bar = Math.max(14, wrap?.offsetHeight ?? 0)
+      const inStrip = e.clientY <= top + (sliding ? bar : 14)
+      // The toolbar's own band, by where it lies rather than by what the
+      // pointer hit: for a moment after the reveal the toolbar is still
+      // `pointer-events: none`, and a pointer that came to rest on it in that
+      // moment would be read as off it — and lose it. And everything the
+      // toolbar owns: an open menu hangs far below the band.
+      const on =
+        inStrip ||
+        (toolbarPeekRef.current &&
+          (e.clientY <= top + bar || (!!wrap && e.target instanceof Node && wrap.contains(e.target))))
+      if (on) {
+        pointerOnToolbarRef.current = true
+        holdToolbar()
+        if (inStrip) {
+          // Ahead of the render that will say the same: the next move may
+          // come before it
+          toolbarPeekRef.current = true
+          setToolbarPeek(true)
+        }
+      } else if (pointerOnToolbarRef.current) {
+        pointerOnToolbarRef.current = false
+        leaveToolbar()
+      }
+    }
+    // Out of the window altogether: no further move will say so
+    const onOut = (): void => {
+      if (!pointerOnToolbarRef.current) return
+      pointerOnToolbarRef.current = false
+      leaveToolbar()
     }
     window.addEventListener('mousemove', onMove)
-    return () => window.removeEventListener('mousemove', onMove)
-  }, [active, immersive])
+    document.documentElement.addEventListener('mouseleave', onOut)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      document.documentElement.removeEventListener('mouseleave', onOut)
+      pointerOnToolbarRef.current = false
+    }
+  }, [active, immersive, holdToolbar, leaveToolbar])
 
   // Edge-rail handles fade in when the pointer nears a side edge. This is a
   // pure visibility hint — no overlay strip intercepts events, so the pages
@@ -2738,13 +2828,14 @@ export default function PdfViewer({
   }, [splitOpen, lockedDocB])
 
   const onScroll = useCallback(() => {
+    columnScrolled()
     syncScrollFrom('a')
     updateRange()
     schedulePositionSave()
     setMenu((m) => (m ? null : m))
     setAnnotPopover((p) => (p ? null : p))
     if (immersiveRef.current) wakeHudRef.current()
-  }, [syncScrollFrom, updateRange, schedulePositionSave])
+  }, [columnScrolled, syncScrollFrom, updateRange, schedulePositionSave])
 
   /** Pane B scrolling: the same floating-bubble hygiene as pane A (a popover
    *  anchored to a screen point must not stay behind while the page moves under
@@ -8188,7 +8279,6 @@ export default function PdfViewer({
       <div
         ref={toolbarWrapRef}
         className={`toolbar-wrap${toolbarVisible ? '' : ' tucked'}`}
-        onMouseLeave={() => !toolbarPinned && setToolbarPeek(false)}
       >
         <Toolbar
           authorFieldAsk={authorFieldAsk}
@@ -8498,7 +8588,9 @@ export default function PdfViewer({
               ref={innerRef}
               style={{
                 height: Math.max(layout.total, marginColumnBottom + PAD_BOTTOM),
-                width: layout.contentWidth + marginGutter
+                width: layout.contentWidth + marginGutter,
+                // The rows too wide for the cut column hang over its edges
+                ...(columnClipped ? { overflowX: 'clip' as const } : {})
               }}
             >
               {paged && <PageSlots layout={layout} />}

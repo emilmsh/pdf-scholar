@@ -53,6 +53,7 @@ import {
 } from './MarginNotes'
 import type { MarginViewConfig } from './MarginNotes'
 import { makePaneHandle } from '../pane-handle'
+import { useColumnInView } from '../hooks/useColumnInView'
 import type { PaneHandle } from '../pane-handle'
 import { clampZoom } from '../zoom'
 import { createPagedWheel, holdSnap, PageSlots, releaseSnap } from '../paged-view'
@@ -287,7 +288,8 @@ export default function PagesPane({
   const pagedHeight = paged ? containerHeight : 0
   const pagedRef = useRef(paged)
   pagedRef.current = paged
-  const layout = useMemo(() => {
+  const viewWidth = Math.max(containerWidth - marginGutter, 120)
+  const baseLayout = useMemo(() => {
     if (sizes.length === 0 || scale <= 0 || containerWidth === 0) return null
     const lay = buildRows(
       sizes,
@@ -295,7 +297,7 @@ export default function PagesPane({
       rotation,
       spread,
       {
-        containerWidth: Math.max(containerWidth - marginGutter, 120),
+        containerWidth: viewWidth,
         pageGap: PAGE_GAP,
         padTop: PAD_TOP,
         padBottom: PAD_BOTTOM,
@@ -309,7 +311,13 @@ export default function PagesPane({
     // the first column)
     resetMarginStacks(innerRef.current)
     return shiftLayoutX(lay, marginView?.side === 'left' ? marginGutter : 0)
-  }, [sizes, scale, containerWidth, rotation, spread, coverPage, marginGutter, marginView?.side, pagedHeight])
+  }, [sizes, scale, containerWidth, viewWidth, rotation, spread, coverPage, marginGutter, marginView?.side, pagedHeight])
+  // Sideways reach by the rows in view, as in the main column (issue #225)
+  const { layout, clipped: columnClipped, settle: settleColumn, scrolled: columnScrolled } = useColumnInView(
+    baseLayout,
+    containerRef,
+    viewWidth
+  )
   const marginColumnBottom = useMarginColumnBottom(innerRef, docKey, !!marginView)
   const layoutRef = useRef(layout)
   layoutRef.current = layout
@@ -335,6 +343,7 @@ export default function PagesPane({
     const el = containerRef.current
     const lay = layoutRef.current
     if (!el || !lay) return
+    settleColumn()
     const top = el.scrollTop - RENDER_MARGIN
     const bottom = el.scrollTop + el.clientHeight + RENDER_MARGIN
     let from = 1
@@ -358,7 +367,7 @@ export default function PagesPane({
       currentPageRef.current = page
       onPageChange(page)
     }
-  }, [onPageChange, marginView, docKey])
+  }, [onPageChange, marginView, docKey, settleColumn])
   const updateRangeRef = useRef(updateRange)
   updateRangeRef.current = updateRange
 
@@ -427,7 +436,7 @@ export default function PagesPane({
     if (anchor) {
       anchorRef.current = null
       el.scrollTop = Math.max(0, layout.tops[anchor.pageIndex] + anchor.pageY * scale - anchor.fy)
-      el.scrollLeft = Math.max(0, layout.lefts[anchor.pageIndex] + anchor.pageX * scale - anchor.fx)
+      settleColumn(layout.lefts[anchor.pageIndex] + anchor.pageX * scale - anchor.fx)
     }
     const inner = innerRef.current
     if (inner && inner.style.transform) {
@@ -437,7 +446,7 @@ export default function PagesPane({
     }
     releaseSnap(el)
     updateRangeRef.current()
-  }, [layout, scale, rotation, spread, coverPage, paged])
+  }, [layout, scale, rotation, spread, coverPage, paged, settleColumn])
 
   const zoomTo = useCallback(
     (next: number, mode: FitMode, focalClientX?: number, focalClientY?: number) => {
@@ -718,9 +727,10 @@ export default function PagesPane({
   )
 
   const handleScroll = useCallback(() => {
+    columnScrolled()
     updateRangeRef.current()
     onScroll()
-  }, [onScroll])
+  }, [onScroll, columnScrolled])
 
   // A tab dragged in from the strip, or a PDF from the OS: both mean «show that
   // document in this column», and both get the same hint while hovering
@@ -756,7 +766,8 @@ export default function PagesPane({
             ref={innerRef}
             style={{
               height: Math.max(layout.total, marginColumnBottom + PAD_BOTTOM),
-              width: layout.contentWidth + marginGutter
+              width: layout.contentWidth + marginGutter,
+              ...(columnClipped ? { overflowX: 'clip' as const } : {})
             }}
           >
             {paged && <PageSlots layout={layout} />}
