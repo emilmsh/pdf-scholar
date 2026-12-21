@@ -200,14 +200,24 @@ export const MODELS: Record<
     // and reasoning rules stay in place further down / in
     // ai-provider-profile.ts.
     //
-    // Gemini 4 Hydrogen added 2026-11-16 alongside Carbon ("stable version
-    // for everyday coding and agentic workflows"), same unified budget as
-    // Argon/Carbon. Unlike Carbon, its `reasoning_effort` IS verified: the
-    // OpenAI-compat mapping table's "Gemini 4" column now covers Argon AND
-    // Hydrogen (renamed from an Argon-only column), with `xhigh` documented
-    // for Hydrogen specifically — see ai-provider-profile.ts. «Value»: the
-    // cheaper Gemini 4 ($1.50/$7.50 flat, with a free tier) under Carbon.
-    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', short: 'Gemini 4 Hydrogen', hint: 'ai.modelHintValue' },
+    // Gemini Helium replaced Gemini 4 Hydrogen in the same slot 2026-12-21.
+    // Google's own migration guide says it outright: "Gemini Helium succeeds
+    // Gemini Hydrogen for high-volume workloads, parallel subagents, computer
+    // use, coding" (aistudio.google.com/docs/whats-new-gemini-helium) — same
+    // price ($1.50/$7.50, same free tier, aistudio.google.com/docs/pricing),
+    // same shared 1,048,576 input+output budget as Carbon/Argon/Neon → same
+    // 900K floor further down this file. Text+image/video/audio/PDF in, text
+    // out (curated rule #2 met). `reasoning_effort` VERIFIED: the OpenAI-compat
+    // mapping table (aistudio.google.com/docs/openai) names `gemini-helium` in
+    // BOTH the `minimal` cell (the only Gemini 4 model where it doesn't 400)
+    // and the `xhigh` cell (with Neon and Hydrogen) — added to
+    // OPENAI_REASONING_RE/OPENAI_ALWAYS_REASONS_RE and XHIGH_AT
+    // (ai-provider-profile.ts) as a literal id, no `none` (same "cannot be
+    // turned off" wording as the rest of the Gemini 4 family). Hydrogen itself
+    // carries no deprecation notice — still served, so a stored selection
+    // stays pickable (kept in the context-floor table and both regexes
+    // below). See docs/agent-notes/modeller-api.md for the full note.
+    { id: 'gemini-helium', label: 'Gemini Helium', short: 'Gemini Helium', hint: 'ai.modelHintValue' },
     { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro', short: 'Gemini 3.1 Pro', hint: 'ai.modelHintCapable' },
     // Replaced gemini-3.7-flash this round (superseded 2026-09-04, same slot;
     // 3.7 itself had replaced 3.6 on 2026-08-13)
@@ -455,6 +465,12 @@ const MODEL_CONTEXT_TOKENS: Record<string, number> = {
   // budget as Carbon/Argon/Hydrogen, same 900K floor for the same reason
   // (aistudio.google.com/docs/models/gemini-4-neon, verified 2026-11-23)
   'gemini-4-neon': 900_000,
+  // Gemini Helium (added 2026-12-21, replaced Gemini 4 Hydrogen in the
+  // curated list — see MODELS.gemini): same shared budget, same 900K floor
+  // (aistudio.google.com/docs/models/gemini-helium, verified 2026-12-21)
+  'gemini-helium': 900_000,
+  // gemini-4-hydrogen kept here though no longer curated — a stored
+  // selection from before the swap must not regress to the 200k provider floor
   'gemini-4-hydrogen': 900_000,
   // Verified against provider docs 2026-08-12/13; entries missing here on
   // purpose (Gemini Flash-Lite) fall back to the provider floor because no

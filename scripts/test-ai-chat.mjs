@@ -593,6 +593,7 @@ section('the efforts offered are the ones each model takes (thinkingLevels)')
   ok(levels('xai', 'grok-4.7') === 'low medium high xhigh', 'Grok 4.7: low to xhigh, no off')
   ok(levels('xai', 'grok-4.3') === 'off low medium high xhigh', 'Grok 4.3: off to xhigh')
   ok(levels('gemini', 'gemini-4-hydrogen') === 'low medium high xhigh', 'Gemini 4 Hydrogen: low to xhigh')
+  ok(levels('gemini', 'gemini-helium') === 'low medium high xhigh', 'Gemini Helium: low to xhigh')
   ok(levels('gemini', 'gemini-4-argon') === 'low medium high', 'Gemini 4 Argon: low to high')
   ok(levels('gemini', 'gemini-4-carbon') === '', 'Gemini 4 Carbon: no control is sent, so none is offered')
   ok(levels('groq', 'openai/gpt-oss-120b') === 'low medium high', 'gpt-oss on Groq: low to high')
@@ -1390,6 +1391,15 @@ for (const [svc, info] of Object.entries(COMPAT_SERVICES)) {
   ok(calls[0]?.body?.reasoning_effort === 'medium', 'gemini-4-hydrogen gets reasoning_effort')
   await run({ provider: 'gemini', models: geminiModel('gemini-4-hydrogen'), thinking: 'off' })
   ok(calls[0]?.body?.reasoning_effort === 'low', `gemini-4-hydrogen off → low (got ${calls[0]?.body?.reasoning_effort})`)
+
+  // Gemini Helium (replaced Hydrogen in the curated list 2026-12-21): same
+  // generic "Gemini 4" column, named by id in its own `minimal`/`xhigh` cells
+  // this time — same off-behavior as the rest of the family (no `none` row)
+  responder = () => chatCompletionsSse({ deltas: ['ok'] })
+  await run({ provider: 'gemini', models: geminiModel('gemini-helium') })
+  ok(calls[0]?.body?.reasoning_effort === 'medium', 'gemini-helium gets reasoning_effort')
+  await run({ provider: 'gemini', models: geminiModel('gemini-helium'), thinking: 'off' })
+  ok(calls[0]?.body?.reasoning_effort === 'low', `gemini-helium off → low (got ${calls[0]?.body?.reasoning_effort})`)
   responder = () => chatCompletionsSse({ deltas: ['ok'] })
   await run({ provider: 'gemini', models: geminiModel('gemini-4-carbon') })
   ok(calls[0]?.body?.reasoning_effort === undefined, 'gemini-4-carbon sends no reasoning_effort (unverified)')
