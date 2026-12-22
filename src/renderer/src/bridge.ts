@@ -263,6 +263,8 @@ export const webApi: PdfxApi = {
   // the window) and a release is a no-op, so dev:web keeps working
   dragTabFile: async () => 'same',
   tabDropAtCursor: async () => 'same',
+  // A browser page has no title bar of its own to lose the pointer in
+  pointerInWindow: async () => null,
   fileDropLanded: () => {},
   // Browser preview: open the PDF in a new tab — its viewer has print
   printFile: async (path) => {

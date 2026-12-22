@@ -2639,12 +2639,22 @@ export default function PdfViewer({
   // mouseenter/mouseleave. A toolbar brought out while the pointer is above
   // it (the tab strip) or already where it lands is never ENTERED, so it was
   // never left either, and stayed out until the pointer happened to cross it.
+  //
+  // What the page cannot see is the empty part of the tab strip: to the system
+  // that is the window's title bar, and a pointer up there looks from here
+  // exactly like one that left the window. So before it tucks the toolbar asks
+  // main where the pointer is, and stays for as long as it rests anywhere
+  // between the top of the window and the toolbar's lower edge.
   const toolbarLeaveTimerRef = useRef<number | null>(null)
   const toolbarTuckedAtRef = useRef(0)
   const pointerOnToolbarRef = useRef(false)
   const toolbarPeekRef = useRef(toolbarPeek)
   toolbarPeekRef.current = toolbarPeek
+  /** Which wait is the current one: an answer from main that comes after the
+   *  wait it was asked for was called off must neither tuck nor wait on */
+  const toolbarWaitRef = useRef(0)
   const holdToolbar = useCallback(() => {
+    toolbarWaitRef.current++
     if (toolbarLeaveTimerRef.current === null) return
     window.clearTimeout(toolbarLeaveTimerRef.current)
     toolbarLeaveTimerRef.current = null
@@ -2652,12 +2662,29 @@ export default function PdfViewer({
   const leaveToolbar = useCallback(() => {
     if (!immersiveRef.current) return
     holdToolbar()
-    toolbarLeaveTimerRef.current = window.setTimeout(() => {
-      toolbarLeaveTimerRef.current = null
-      if (!immersiveRef.current || pointerOnToolbarRef.current || !toolbarPeekRef.current) return
-      toolbarTuckedAtRef.current = performance.now()
-      setToolbarPeek(false)
-    }, TOOLBAR_LEAVE_MS)
+    const wait = toolbarWaitRef.current
+    const over = (): boolean =>
+      wait !== toolbarWaitRef.current ||
+      !immersiveRef.current ||
+      pointerOnToolbarRef.current ||
+      !toolbarPeekRef.current
+    const arm = (): void => {
+      toolbarLeaveTimerRef.current = window.setTimeout(() => {
+        toolbarLeaveTimerRef.current = null
+        if (over()) return
+        void bridge
+          .pointerInWindow()
+          .catch(() => null)
+          .then((at) => {
+            if (over()) return
+            const top = viewerRootRef.current?.getBoundingClientRect().top ?? 0
+            if (at && at.y <= top + (toolbarWrapRef.current?.offsetHeight ?? 0)) return arm()
+            toolbarTuckedAtRef.current = performance.now()
+            setToolbarPeek(false)
+          })
+      }, TOOLBAR_LEAVE_MS)
+    }
+    arm()
   }, [holdToolbar])
   useEffect(() => holdToolbar, [holdToolbar])
   useEffect(() => {

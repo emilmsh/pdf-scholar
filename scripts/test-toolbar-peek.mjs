@@ -13,9 +13,18 @@
 //   · while it slides away, the strip it is leaving still calls it back — and
 //     only while it slides: a pointer at that height over the page a moment
 //     later is reading, and reveals nothing,
+//   · it stays for a pointer resting anywhere between the top of the window
+//     and its own lower edge — the empty part of the tab strip included, where
+//     the page gets no mouse events at all (it is the window's title bar to the
+//     system: WM_NCHITTEST answers HTCAPTION there, measured 2026-12-22),
 //   · a pinned toolbar never tucks.
 // Every move here is CDP's mouseMoved — the browser's own pointer path, which
-// is what mouseenter, mouseleave and :hover answer to.
+// is what mouseenter, mouseleave and :hover answer to. It never reaches the
+// system's pointer, though, so CDP alone cannot show the title bar: a CDP move
+// up there arrives in the page, a real one does not. Section 6 therefore says
+// the pointer left the page and stands in for the one system call main makes
+// (screen.getCursorScreenPoint, over Node's inspector) — which also keeps the
+// developer's own mouse out of every other section.
 import { existsSync, mkdtempSync, copyFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
@@ -25,6 +34,7 @@ import { cdp, openSocket, waitForPageTargets, launchApp, evaluate, sleep } from 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
 const PORT = 9383
+const INSPECT = 9384
 const SAMPLE = join(ROOT, 'src', 'renderer', 'public', 'sample.pdf')
 
 let failures = 0
@@ -57,6 +67,33 @@ const state = (send) =>
 const shown = async (send) => !(await state(send)).tucked
 const move = (send, x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(x), y: Math.round(y) })
 
+/** Main's own console: lets the test say where the system's pointer is */
+async function mainPointer() {
+  const [node] = await waitFor(
+    () => fetch(`http://127.0.0.1:${INSPECT}/json`).then((r) => r.json()).catch(() => []),
+    (l) => l.length > 0,
+    'the inspector of the main process'
+  )
+  const send = cdp(await openSocket(node.webSocketDebuggerUrl))
+  const run = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, includeCommandLineAPI: true, returnByValue: true })
+    if (r.exceptionDetails) throw new Error(`main: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text}`)
+    return r.result?.value
+  }
+  await run(`globalThis.__at = null; globalThis.__asked = 0;
+    { const { screen, BrowserWindow } = process.mainModule.require('electron');
+      screen.getCursorScreenPoint = () => {
+        globalThis.__asked++;
+        const b = BrowserWindow.getAllWindows()[0].getContentBounds();
+        return globalThis.__at ? { x: b.x + globalThis.__at.x, y: b.y + globalThis.__at.y } : { x: b.x - 500, y: b.y - 500 };
+      }; } 0`)
+  return {
+    /** In the window's own pixels; null = outside the window */
+    set: (at) => run(`globalThis.__at = ${JSON.stringify(at)}; 0`),
+    asked: () => run('globalThis.__asked')
+  }
+}
+
 async function key(send, keyName, code, keyCode) {
   await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: keyName, code, windowsVirtualKeyCode: keyCode })
   if (keyName.length === 1) await send('Input.dispatchKeyEvent', { type: 'char', key: keyName, code, text: keyName })
@@ -71,7 +108,7 @@ async function run() {
   const app = launchApp({
     root: ROOT,
     mainJs: join(ROOT, 'out', 'main', 'index.js'),
-    args: [DOC],
+    args: [DOC, `--inspect=${INSPECT}`],
     port: PORT,
     prepareProfile: (p) => writeFileSync(join(p, 'pdfx-state.json'), JSON.stringify({ settings: { language: 'nb' } }))
   })
@@ -79,6 +116,7 @@ async function run() {
     const [target] = await waitForPageTargets(PORT, 1)
     const send = cdp(await openSocket(target.webSocketDebuggerUrl))
     await send('Runtime.enable')
+    const pointer = await mainPointer()
     let s = await waitFor(() => state(send).catch(() => null), (x) => x && x.height > 0, 'the toolbar')
     await waitFor(
       () => evaluate(send, `return document.querySelectorAll('.tab-view.active .pdf-page').length`).catch(() => 0),
@@ -193,8 +231,43 @@ async function run() {
     await waitFor(() => state(send), (v) => !v.tucked, 'the peek')
     check('the top of the window still does', true)
 
-    // ---------- 6. A menu open ----------
-    console.log('\n6. inside one of its menus')
+    // ---------- 6. In the window's title bar ----------
+    // The pointer goes from the toolbar up into the empty part of the tab
+    // strip: the page is told that it left, and nothing after that
+    console.log('\n6. in the empty part of the tab strip')
+    const leavePage = () => evaluate(send, `document.documentElement.dispatchEvent(new MouseEvent('mouseleave')); return 0`)
+    await move(send, x, onBar)
+    await pointer.set({ x: Math.round(x), y: Math.round(s.top / 2) })
+    const before = await pointer.asked()
+    await leavePage()
+    await sleep(1500)
+    check('the toolbar stays for as long as the pointer rests there', await shown(send))
+    check('…because main was asked where it is', (await pointer.asked()) - before >= 2, `${(await pointer.asked()) - before} times`)
+    await pointer.set({ x: Math.round(x), y: Math.round(s.top + s.height - 2) })
+    await sleep(700)
+    check('…and just inside its lower edge', await shown(send))
+    await pointer.set({ x: Math.round(x), y: Math.round(s.top + s.height + 6) })
+    await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
+    check('below that edge it tucks', true)
+    const idle = await pointer.asked()
+    await sleep(900)
+    check('…and main is not asked again', (await pointer.asked()) === idle)
+
+    await move(send, x, page)
+    await move(send, x, strip)
+    await waitFor(() => state(send), (v) => !v.tucked, 'the peek')
+    await pointer.set({ x: Math.round(x), y: 4 })
+    await leavePage()
+    await sleep(700)
+    await pointer.set(null)
+    await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
+    check('out through the top of the window it tucks', true)
+    await move(send, x, page)
+    await move(send, x, strip)
+    await waitFor(() => state(send), (v) => !v.tucked, 'the peek')
+
+    // ---------- 7. A menu open ----------
+    console.log('\n7. inside one of its menus')
     await move(send, x, onBar)
     const menu = await evaluate(
       send,
@@ -216,8 +289,8 @@ async function run() {
       check('the pointer deep in an open menu keeps the toolbar', (await shown(send)) && menu.y > s.top + s.height + 30, `menu point at y=${Math.round(menu.y)}`)
     }
 
-    // ---------- 7. Pinned again ----------
-    console.log('\n7. pinned again')
+    // ---------- 8. Pinned again ----------
+    console.log('\n8. pinned again')
     await key(send, 'Escape', 'Escape', 27)
     await evaluate(send, `document.querySelector('.tab-view.active .pages').focus()`)
     await key(send, 'v', 'KeyV', 86)
