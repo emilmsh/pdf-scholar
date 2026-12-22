@@ -325,6 +325,20 @@ section('anthropic: family rules (fable / haiku / caps override)')
     ok(beta55.includes('server-side-fallback') || Array.isArray(calls[0]?.body?.betas), `opus 5.5 (${how}): fallback beta requested`)
     ok(calls[0]?.body?.tools?.[0]?.type === 'web_search_20260209', `opus 5.5 (${how}): modern web-search tool`)
   }
+  // Opus 5.6 and Sonnet 5.6 (curated since 2026-12-22) both refuse
+  // {type:'disabled'} AND {type:'between_tools'} — «Av» is the lowest effort with
+  // no thinking field (platform.claude.com, 2026-12-22)
+  for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6']) {
+    for (const catalog of [undefined, { anthropic: { fetchedAt: 1, models: [{ id, caps: opus55Caps }] } }]) {
+      const how = catalog ? 'live caps' : 'regex'
+      responder = () => anthropicSse({ model: id, deltas: ['ok'] })
+      await run({ models: { anthropic: id, openai: '', azure: '', mock: '' }, thinking: 'off', catalog })
+      ok(calls[0]?.body?.thinking === undefined, `${id} off (${how}): no thinking field`)
+      ok(calls[0]?.body?.output_config?.effort === 'low', `${id} off (${how}) → effort low`)
+      ok(calls[0]?.body?.fallbacks === 'default', `${id} (${how}): fallbacks default`)
+      ok(calls[0]?.body?.tools?.[0]?.type === 'web_search_20260209', `${id} (${how}): modern web-search tool`)
+    }
+  }
   // Opus 5 (stored selections) is a Claude 4.6+ model too — it was getting
   // the basic search tool because the regex only knew opus-4-[6-9]
   responder = () => anthropicSse({ model: 'claude-opus-5', deltas: ['ok'] })
@@ -593,6 +607,7 @@ section('the efforts offered are the ones each model takes (thinkingLevels)')
   ok(levels('xai', 'grok-4.7') === 'low medium high xhigh', 'Grok 4.7: low to xhigh, no off')
   ok(levels('xai', 'grok-4.3') === 'off low medium high xhigh', 'Grok 4.3: off to xhigh')
   ok(levels('gemini', 'gemini-4-hydrogen') === 'low medium high xhigh', 'Gemini 4 Hydrogen: low to xhigh')
+  ok(levels('gemini', 'gemini-helium') === 'low medium high xhigh', 'Gemini Helium: low to xhigh')
   ok(levels('gemini', 'gemini-4-argon') === 'low medium high', 'Gemini 4 Argon: low to high')
   ok(levels('gemini', 'gemini-4-carbon') === '', 'Gemini 4 Carbon: no control is sent, so none is offered')
   ok(levels('groq', 'openai/gpt-oss-120b') === 'low medium high', 'gpt-oss on Groq: low to high')
@@ -1390,6 +1405,15 @@ for (const [svc, info] of Object.entries(COMPAT_SERVICES)) {
   ok(calls[0]?.body?.reasoning_effort === 'medium', 'gemini-4-hydrogen gets reasoning_effort')
   await run({ provider: 'gemini', models: geminiModel('gemini-4-hydrogen'), thinking: 'off' })
   ok(calls[0]?.body?.reasoning_effort === 'low', `gemini-4-hydrogen off → low (got ${calls[0]?.body?.reasoning_effort})`)
+
+  // Gemini Helium (replaced Hydrogen in the curated list 2026-12-21): same
+  // generic "Gemini 4" column, named by id in its own `minimal`/`xhigh` cells
+  // this time — same off-behavior as the rest of the family (no `none` row)
+  responder = () => chatCompletionsSse({ deltas: ['ok'] })
+  await run({ provider: 'gemini', models: geminiModel('gemini-helium') })
+  ok(calls[0]?.body?.reasoning_effort === 'medium', 'gemini-helium gets reasoning_effort')
+  await run({ provider: 'gemini', models: geminiModel('gemini-helium'), thinking: 'off' })
+  ok(calls[0]?.body?.reasoning_effort === 'low', `gemini-helium off → low (got ${calls[0]?.body?.reasoning_effort})`)
   responder = () => chatCompletionsSse({ deltas: ['ok'] })
   await run({ provider: 'gemini', models: geminiModel('gemini-4-carbon') })
   ok(calls[0]?.body?.reasoning_effort === undefined, 'gemini-4-carbon sends no reasoning_effort (unverified)')

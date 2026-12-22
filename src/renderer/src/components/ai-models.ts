@@ -82,12 +82,16 @@ export const MODELS: Record<
     { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', short: 'Fable 5.2', hint: 'ai.modelHintHeaviest' },
     // Opus 5.5 replaced Opus 5 in the same slot 2026-09-26 (launched
     // 2026-09-22; Opus 5 moved to "Legacy models", still served) and became
-    // the default 2026-09-27 (Emil) — the «Anbefalt» hint follows the default
-    { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', short: 'Opus 5.5', hint: 'ai.modelHintRecommended' },
+    // the default 2026-09-27 (Emil) — the «Anbefalt» hint follows the default.
+    // Opus 5.6 replaced it in both (menu and default) 2026-12-22 (Emil; launched
+    // 2026-12-21, same $4/$20 and 1M). A stored 5.5 selection stays pickable.
+    { id: 'claude-opus-5-6', label: 'Claude Opus 5.6', short: 'Opus 5.6', hint: 'ai.modelHintRecommended' },
     // Sonnet 5.5 replaced Sonnet 5 in the same slot 2026-10-05 (launched
     // 2026-09-28; Sonnet 5 moved to "Legacy models", still served — a stored
     // Sonnet 5 selection stays pickable). Same price and context as Sonnet 5.
-    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', short: 'Sonnet 5.5', hint: 'ai.modelHintValue' },
+    // Sonnet 5.6 took the slot 2026-12-22 (launched 2026-12-21, same $2/$10 and
+    // 1M). Unlike 5.5 it cannot turn thinking off at all.
+    { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6', short: 'Sonnet 5.6', hint: 'ai.modelHintValue' },
     // Haiku 5.5 replaced Haiku 4.5 in the same slot 2026-10-12 (launched
     // 2026-10-07; Haiku 4.5 moved to Anthropic's "Legacy models" list, still
     // served — a stored Haiku 4.5 selection stays pickable). Unlike Haiku 4.5
@@ -200,14 +204,24 @@ export const MODELS: Record<
     // and reasoning rules stay in place further down / in
     // ai-provider-profile.ts.
     //
-    // Gemini 4 Hydrogen added 2026-11-16 alongside Carbon ("stable version
-    // for everyday coding and agentic workflows"), same unified budget as
-    // Argon/Carbon. Unlike Carbon, its `reasoning_effort` IS verified: the
-    // OpenAI-compat mapping table's "Gemini 4" column now covers Argon AND
-    // Hydrogen (renamed from an Argon-only column), with `xhigh` documented
-    // for Hydrogen specifically — see ai-provider-profile.ts. «Value»: the
-    // cheaper Gemini 4 ($1.50/$7.50 flat, with a free tier) under Carbon.
-    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen', short: 'Gemini 4 Hydrogen', hint: 'ai.modelHintValue' },
+    // Gemini Helium replaced Gemini 4 Hydrogen in the same slot 2026-12-21.
+    // Google's own migration guide says it outright: "Gemini Helium succeeds
+    // Gemini Hydrogen for high-volume workloads, parallel subagents, computer
+    // use, coding" (aistudio.google.com/docs/whats-new-gemini-helium) — same
+    // price ($1.50/$7.50, same free tier, aistudio.google.com/docs/pricing),
+    // same shared 1,048,576 input+output budget as Carbon/Argon/Neon → same
+    // 900K floor further down this file. Text+image/video/audio/PDF in, text
+    // out (curated rule #2 met). `reasoning_effort` VERIFIED: the OpenAI-compat
+    // mapping table (aistudio.google.com/docs/openai) names `gemini-helium` in
+    // BOTH the `minimal` cell (the only Gemini 4 model where it doesn't 400)
+    // and the `xhigh` cell (with Neon and Hydrogen) — added to
+    // OPENAI_REASONING_RE/OPENAI_ALWAYS_REASONS_RE and XHIGH_AT
+    // (ai-provider-profile.ts) as a literal id, no `none` (same "cannot be
+    // turned off" wording as the rest of the Gemini 4 family). Hydrogen itself
+    // carries no deprecation notice — still served, so a stored selection
+    // stays pickable (kept in the context-floor table and both regexes
+    // below). See docs/agent-notes/modeller-api.md for the full note.
+    { id: 'gemini-helium', label: 'Gemini Helium', short: 'Gemini Helium', hint: 'ai.modelHintValue' },
     { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro', short: 'Gemini 3.1 Pro', hint: 'ai.modelHintCapable' },
     // Replaced gemini-3.7-flash this round (superseded 2026-09-04, same slot;
     // 3.7 itself had replaced 3.6 on 2026-08-13)
@@ -274,7 +288,7 @@ export const MODELS: Record<
  *  storage defaults — MODELS is display-ordered by capability, so [0] is the
  *  heaviest model, NOT the default. */
 export const DEFAULT_MODELS: Partial<Record<AiProviderId, string>> = {
-  anthropic: 'claude-opus-5-5',
+  anthropic: 'claude-opus-5-6',
   openai: 'gpt-6.2-sol',
   chatgpt: 'gpt-6.2-sol'
 }
@@ -400,6 +414,10 @@ const MODEL_CONTEXT_TOKENS: Record<string, number> = {
   'claude-fable-5': 1_000_000,
   // Opus 5.5 added 2026-09-26 (same 1M window); claude-opus-5 stays for
   // stored selections, like claude-fable-5 above
+  // Opus 5.6 and Sonnet 5.6 added 2026-12-22 (same 1M window); the 5.5 pair
+  // stays for stored selections
+  'claude-opus-5-6': 1_000_000,
+  'claude-sonnet-5-6': 1_000_000,
   'claude-opus-5-5': 1_000_000,
   'claude-opus-5': 1_000_000,
   // Sonnet 5.5 added 2026-10-05 (same 1M window, platform.claude.com/docs/en/
@@ -455,6 +473,12 @@ const MODEL_CONTEXT_TOKENS: Record<string, number> = {
   // budget as Carbon/Argon/Hydrogen, same 900K floor for the same reason
   // (aistudio.google.com/docs/models/gemini-4-neon, verified 2026-11-23)
   'gemini-4-neon': 900_000,
+  // Gemini Helium (added 2026-12-21, replaced Gemini 4 Hydrogen in the
+  // curated list — see MODELS.gemini): same shared budget, same 900K floor
+  // (aistudio.google.com/docs/models/gemini-helium, verified 2026-12-21)
+  'gemini-helium': 900_000,
+  // gemini-4-hydrogen kept here though no longer curated — a stored
+  // selection from before the swap must not regress to the 200k provider floor
   'gemini-4-hydrogen': 900_000,
   // Verified against provider docs 2026-08-12/13; entries missing here on
   // purpose (Gemini Flash-Lite) fall back to the provider floor because no

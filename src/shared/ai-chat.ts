@@ -67,8 +67,8 @@ interface AnthropicTraits {
   effort: string[]
   /** Accepts thinking: {type:'adaptive'} */
   adaptive: boolean
-  /** Fable family and Opus 5.5: thinking cannot be configured — never send
-   *  the field */
+  /** Fable family, Opus 5.5/5.6 and Sonnet 5.6: thinking cannot be configured
+   *  — never send the field */
   alwaysThinks: boolean
   /** 'off' needs an explicit {type:'disabled'} because omitting the field
    *  means "thinking on" for this model (Sonnet 5, Opus 5) */
@@ -85,6 +85,9 @@ function anthropicTraits(model: string, caps?: AiModelCaps): AnthropicTraits {
   // Always-on thinking is a family behavior the capability tree does not
   // expose, so this test applies on both branches: the Fable family, and Opus
   // from 5.5 on (thinking: disabled → 400, platform.claude.com, 2026-09-26).
+  // Sonnet 5.6 joined them: `disabled` AND `between_tools` are both a 400 there
+  // (platform.claude.com/docs/en/models/sonnet-5-6/whats-new-sonnet-5-6,
+  // 2026-12-22).
   // Sonnet 5.5 is NOT in this set — its thinking is adaptive, not always-on
   // (platform.claude.com/docs/en/models/sonnet-5-5/overview, 2026-10-05).
   const alwaysThinks = ANTHROPIC_ALWAYS_THINKS_RE.test(model)
@@ -115,7 +118,7 @@ function anthropicTraits(model: string, caps?: AiModelCaps): AnthropicTraits {
     betweenToolsOff,
     // Opus 5 thinks by default too ("thinking is on by default and
     // {type:'disabled'} is accepted", platform.claude.com, 2026-09-26);
-    // Opus 5.5 never reaches this — alwaysThinks wins in anthropicThinking
+    // Opus 5.5/5.6 and Sonnet 5.6 never reach this — alwaysThinks wins
     explicitOff: /sonnet-[5-9]|opus-[5-9]|haiku-[5-9]/i.test(model)
   }
 }
@@ -463,7 +466,7 @@ async function chatAnthropic(
   const tuning = anthropicThinking(model, thinking, caps)
   // The models whose classifier declines get a server-side fallback retry (a
   // decline is HTTP 200 + stop_reason 'refusal' either way): Fable 5/5.1,
-  // Opus 5/5.5 and Sonnet 5.5 (not Sonnet 5), per Anthropic's
+  // Opus 5/5.5/5.6 and Sonnet 5.5/5.6 (not Sonnet 5), per Anthropic's
   // refusals-and-fallback page (Opus verified 2026-09-27; Sonnet 5.5 ships
   // five stop_details categories — cyber, bio, frontier_llm,
   // reasoning_extraction, general_harms — and fallback retries
@@ -473,7 +476,7 @@ async function chatAnthropic(
   // verified 2026-10-12) but is deliberately left out here: its own docs say
   // "Server-side fallback isn't available" for it, so a decline there still
   // ends in the plain refusal below — nothing to retry.
-  const hasClassifiers = /fable|mythos|opus-5|sonnet-5-5/i.test(model)
+  const hasClassifiers = /fable|mythos|opus-5|sonnet-5-[56]/i.test(model)
   const params: Record<string, unknown> = {
     model,
     max_tokens: tuning.maxTokens,
