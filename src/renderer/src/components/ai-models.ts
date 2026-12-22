@@ -11,7 +11,7 @@
 // ones get flagged. Refresh workflow for the curated data: docs/MODEL-UPDATE.md
 // (`npm run check:models` reports the drift).
 import type { AiModelCatalog, AiProviderId, ThinkingLevel } from '../../../shared/types'
-import { curateRemoteModels, isLocalEndpoint, remoteModel } from '../../../shared/ai-model-catalog'
+import { curateRemoteModels, isLocalEndpoint, modelReadsImages, remoteModel } from '../../../shared/ai-model-catalog'
 import type { CatalogProviderId } from '../../../shared/ai-model-catalog'
 import { isCompatService } from '../../../shared/ai-provider-profile'
 import { t } from '../i18n'
@@ -277,7 +277,8 @@ export const MODELS: Record<
     { id: 'mistral-5-nano', label: 'Mistral 5 Nano', short: 'Mistral 5 Nano', hint: 'ai.modelHintFast' }
   ],
   // Groq's PRODUCTION tier only (their own designation) — the Llama pair was
-  // deprecated 2026-06-17 with gpt-oss as the named replacement
+  // deprecated 2026-06-17 with gpt-oss as the named replacement. Both take
+  // text only; the menu says so and the image tools are off (2026-12-22, Emil)
   groq: [
     { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B', short: 'GPT-OSS 120B', hint: 'ai.modelHintRecommended' },
     { id: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B', short: 'GPT-OSS 20B', hint: 'ai.modelHintFast' }
@@ -568,17 +569,14 @@ export function contextTokensFor(
   return MODEL_CONTEXT_TOKENS[modelId] ?? PROVIDER_CONTEXT_FLOOR[provider] ?? 120_000
 }
 
-/** Whether the selected model can read images, as far as we know. Per-model
- *  answers exist only where a listing reports them (Ollama capabilities);
- *  unknown stays permissive — the degrade nets own the rest. */
+/** Whether the selected model can read images, as far as we know
+ *  (modelReadsImages); unknown stays permissive. */
 export function modelSupportsImages(
   provider: AiProviderId,
   modelId: string,
   catalog?: AiModelCatalog
 ): boolean {
-  const cat = catalogId(provider)
-  if (!cat) return true
-  return remoteModel(catalog, cat, modelId)?.vision !== false
+  return modelReadsImages(catalogId(provider) ?? provider, modelId, catalog)
 }
 
 // Where each provider lets you create an API key — linked from the key field

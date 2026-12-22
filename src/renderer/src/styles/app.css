@@ -5438,8 +5438,13 @@ html.pen-near .draw-layer {
   text-align: left;
 }
 
-.menu-item:hover {
+.menu-item:hover:not(:disabled) {
   background: var(--hover);
+}
+
+.menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .menu-sep {
@@ -6268,6 +6273,13 @@ button.bookmark-fold:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ai-menu-tag {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-secondary);
 }
 
 /* Provider rows carry a second line inside the same row: the name can be as

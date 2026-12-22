@@ -188,7 +188,9 @@ function baseParams(overrides) {
       gemini: 'gemini-3.8-flash',
       xai: 'grok-4.3',
       mistral: 'mistral-medium-2604',
-      groq: 'openai/gpt-oss-120b',
+      // Not a curated id: both of those take text only, and this request carries
+      // an image
+      groq: 'qwen/qwen3.8-27b',
       compat: 'llama3.1',
       mock: 'mock-1'
     },
@@ -1157,6 +1159,20 @@ section('images: a text-only model is named as such')
   ok(known.result.code === 'ai-model-no-images', `a known text-only model fails up front (got ${known.result.code})`)
   ok(calls.length === 0, 'and the images never leave the machine')
 
+  // Groq's listing says nothing about modalities, so gpt-oss is known by name
+  // (wherever it is served) — unless a listing says otherwise
+  for (const [provider, id] of [['groq', 'openai/gpt-oss-120b'], ['compat', 'gpt-oss:20b']]) {
+    const models = { anthropic: '', openai: '', azure: '', openrouter: '', gemini: '', xai: '', mistral: '', groq: '', compat: '', mock: '', [provider]: id }
+    calls.length = 0
+    const refused = await run({ provider, models })
+    ok(refused.result.code === 'ai-model-no-images' && calls.length === 0, `${provider} ${id}: an image is refused before it is sent`)
+    responder = () => chatCompletionsSse({ deltas: ['ok'] })
+    const text = await run({ provider, models, req: { requestId: 2, system: 'S', messages: [{ role: 'user', text: 'Hei' }], document: DOC } })
+    ok(text.result.ok === true, `${provider} ${id}: a text question goes out`)
+    const listed = await run({ provider, models, catalog: { [provider]: { fetchedAt: Date.now(), models: [{ id, vision: true }] } } })
+    ok(listed.result.ok === true, `${provider} ${id}: the listing's own answer wins over the name`)
+  }
+
   // vision:true and vision-unknown both still go out — an unverified model gets
   // to try, and the rejection net above catches it if the provider says no.
   responder = () => chatCompletionsSse({ deltas: ['ok'] })
@@ -1358,7 +1374,9 @@ for (const [svc, info] of Object.entries(COMPAT_SERVICES)) {
   // never a `none` neither documents
   await run({ provider: 'xai', models: xaiModel('grok-4.7'), thinking: 'off' })
   ok(calls[0]?.body?.reasoning_effort === 'low', `grok-4.7 off → low (got ${calls[0]?.body?.reasoning_effort})`)
-  await run({ provider: 'groq', thinking: 'off' })
+  const textReq = { requestId: 3, system: 'S', messages: [{ role: 'user', text: 'Hei' }], document: DOC }
+  const gptOss = { ...xaiModel(''), groq: 'openai/gpt-oss-120b' }
+  await run({ provider: 'groq', models: gptOss, thinking: 'off', req: textReq })
   ok(calls[0]?.body?.reasoning_effort === 'low', `gpt-oss off → low (got ${calls[0]?.body?.reasoning_effort})`)
   await run({ provider: 'xai', models: xaiModel('grok-4.6') })
   ok(calls[0]?.body?.reasoning_effort === 'medium', 'grok-4.6 (retired, still stored) gets reasoning_effort')

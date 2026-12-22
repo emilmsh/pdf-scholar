@@ -982,6 +982,8 @@ export const zh: Partial<Dict> = {
   'ai.modelTypedHint': '此模型不在精选列表中。ID 将按原样发送给 {provider}；服务商不认识的 ID 会返回错误。',
   'ai.ollamaDetected': 'Ollama 正在本机运行——点击填入地址',
   'ai.noVisionTip': '所选模型（{model}）无法读取图片',
+  'ai.textOnly': '仅文本',
+  'ai.textOnlyTip': '此模型无法读取图片',
   'ai.keyCapHint': '为密钥设置消费上限——同一页面会显示您的实际用量。本应用只统计令牌，价格只有服务商知道。',
   'ai.keyCreate': '创建密钥',
   'ai.keyCap': '设置消费上限',

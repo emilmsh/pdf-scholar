@@ -30,7 +30,10 @@ and they bound the live-fetched lists too (Emil, 2026-08-13).
    enough that `[KILDE s.N: "…"]` survives into citation chips. Note that
    `PROVIDER_PROFILES` declares `vision: true` for every provider — the profile
    is per provider by design, so it is the model list that has to keep that
-   declaration honest.
+   declaration honest. The one exception is a provider with no multimodal
+   model in production (Groq's gpt-oss, Emil 2026-12-22): a text-only model may
+   then stay, but it must be in `TEXT_ONLY_MODEL_RE` (`ai-provider-profile.ts`),
+   which marks it «Kun tekst» in the menu and turns the image tools off.
 3. **A `short` label has ~85 px in the header chip** at the default panel width
    (340 px, measured). That is about 15 characters — «Gemini 3.5 Flash-Lite» did
    not fit and shows as «Gemini 3.5 Lite», while the menu keeps the provider's

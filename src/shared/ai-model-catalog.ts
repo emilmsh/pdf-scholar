@@ -19,7 +19,7 @@
 // the previous snapshot, so a flaky network can never make the app dumber than
 // the shipped curated list.
 import type { AiModelCaps, AiModelCatalog, AiRemoteModel } from './types'
-import { COMPAT_SERVICES, isCompatService } from './ai-provider-profile'
+import { COMPAT_SERVICES, isCompatService, TEXT_ONLY_MODEL_RE } from './ai-provider-profile'
 
 /** How long a fetched snapshot counts as fresh. Model launches are rare enough
  *  that a day-old list is fine for the hosted providers, and the TTL keeps the
@@ -78,6 +78,18 @@ export function remoteModel(
   id: string
 ): AiRemoteModel | undefined {
   return catalog?.[provider]?.models.find((m) => m.id === id)
+}
+
+/** Whether a model reads images, as far as we know. The provider's own listing
+ *  wins where it says (OpenRouter, Ollama); then the names known to be text
+ *  only; anything else is let through, and the provider's refusal is named. */
+export function modelReadsImages(
+  provider: string,
+  id: string,
+  catalog?: AiModelCatalog
+): boolean {
+  const listed = isCatalogProvider(provider) ? remoteModel(catalog, provider, id)?.vision : undefined
+  return listed ?? !TEXT_ONLY_MODEL_RE.test(id)
 }
 
 // ---------- Anthropic ----------
