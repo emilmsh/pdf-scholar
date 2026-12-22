@@ -61,8 +61,8 @@ export const RECENTS_MAX = 20
  *  CHANGING THESE CHANGES WHICH MODEL USERS GET. That is a product decision, not
  *  a refactor: do not touch them without asking. */
 export const DEFAULT_AI_MODELS: Record<AiProviderId, string> = {
-  // Emil, 2026-09-27: Opus 5.5 and GPT-6 Sol (were Sonnet 5 and GPT-5.6 Terra)
-  anthropic: 'claude-opus-5-5',
+  // Emil, 2026-12-22: Opus 5.6 (was Opus 5.5) — same price, stronger
+  anthropic: 'claude-opus-5-6',
   // Emil, 2026-11-19: GPT-6.2 Sol (was GPT-6 Sol) — same price, stronger;
   // verified live 9/9 on the API and on the ChatGPT plan that day
   openai: 'gpt-6.2-sol',

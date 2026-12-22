@@ -325,6 +325,20 @@ section('anthropic: family rules (fable / haiku / caps override)')
     ok(beta55.includes('server-side-fallback') || Array.isArray(calls[0]?.body?.betas), `opus 5.5 (${how}): fallback beta requested`)
     ok(calls[0]?.body?.tools?.[0]?.type === 'web_search_20260209', `opus 5.5 (${how}): modern web-search tool`)
   }
+  // Opus 5.6 and Sonnet 5.6 (curated since 2026-12-22) both refuse
+  // {type:'disabled'} AND {type:'between_tools'} — «Av» is the lowest effort with
+  // no thinking field (platform.claude.com, 2026-12-22)
+  for (const id of ['claude-opus-5-6', 'claude-sonnet-5-6']) {
+    for (const catalog of [undefined, { anthropic: { fetchedAt: 1, models: [{ id, caps: opus55Caps }] } }]) {
+      const how = catalog ? 'live caps' : 'regex'
+      responder = () => anthropicSse({ model: id, deltas: ['ok'] })
+      await run({ models: { anthropic: id, openai: '', azure: '', mock: '' }, thinking: 'off', catalog })
+      ok(calls[0]?.body?.thinking === undefined, `${id} off (${how}): no thinking field`)
+      ok(calls[0]?.body?.output_config?.effort === 'low', `${id} off (${how}) → effort low`)
+      ok(calls[0]?.body?.fallbacks === 'default', `${id} (${how}): fallbacks default`)
+      ok(calls[0]?.body?.tools?.[0]?.type === 'web_search_20260209', `${id} (${how}): modern web-search tool`)
+    }
+  }
   // Opus 5 (stored selections) is a Claude 4.6+ model too — it was getting
   // the basic search tool because the regex only knew opus-4-[6-9]
   responder = () => anthropicSse({ model: 'claude-opus-5', deltas: ['ok'] })

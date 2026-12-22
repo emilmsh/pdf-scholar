@@ -1,4 +1,4 @@
-# API-katalog (agentverifisert juli 2026, sist oppdatert 2026-12-21) — grunnlag for modell/tenkeinnsats-implementasjon
+# API-katalog (agentverifisert juli 2026, sist oppdatert 2026-12-22) — grunnlag for modell/tenkeinnsats-implementasjon
 
 > Vedlikehold: kjør `npm run check:models` og følg `docs/MODEL-UPDATE.md` når
 > katalogen skal fornyes. Appen henter nå modell-lister og kapabiliteter live
@@ -20,9 +20,11 @@ ikke på Opus-generasjon, så ingen kodeendring der).
 |---|---|---|---|
 | Claude Fable 5.2 | `claude-fable-5-2` | 1M | $8/$40 (cache-lesing $0.20, 0,025× inn-pris — samme multiplikator som 5.1) |
 | Claude Fable 5.1 (legacy fra 9.11.2026, kun lagrede valg) | `claude-fable-5-1` | 1M | $10/$50 (cache-lesing $0.25, en fjerdedel av Fable 5) |
-| Claude Opus 5.5 | `claude-opus-5-5` | 1M | $4/$20 (cache-lesing $0.20, 0,05× inn-pris) |
+| Claude Opus 5.6 | `claude-opus-5-6` | 1M | $4/$20 (cache-lesing $0.20) |
+| Claude Opus 5.5 (ute av menyen 22.12.2026, kun lagrede valg) | `claude-opus-5-5` | 1M | $4/$20 (cache-lesing $0.20, 0,05× inn-pris) |
 | Claude Opus 5 (legacy fra 22.9.2026, kun lagrede valg) | `claude-opus-5` | 1M | $5/$25 |
-| Claude Sonnet 5.5 | `claude-sonnet-5-5` | 1M | $2/$10 |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | 1M | $2/$10 (cache-lesing $0.10) |
+| Claude Sonnet 5.5 (ute av menyen 22.12.2026, kun lagrede valg) | `claude-sonnet-5-5` | 1M | $2/$10 |
 | Claude Sonnet 5 (legacy fra 28.9.2026, kun lagrede valg) | `claude-sonnet-5` | 1M | $2/$10 |
 | Claude Haiku 5.5 | `claude-haiku-5-5` | 1M | From $0.10/$0.50 (tiered: $0.50/$2.50 over 100K tokens) |
 | Claude Haiku 4.5 (legacy fra 7.10.2026, kun lagrede valg) | `claude-haiku-4-5-20251001` (alias `claude-haiku-4-5`) | 200K | $1/$5 |
@@ -1659,9 +1661,31 @@ keyless):
   modeller, alle fire felt intakte. `npm run typecheck`, `test:ai-chat` og
   `test:model-curation` kjørt grønt etter Helium-endringen.
 
+## Claude Opus 5.6 og Sonnet 5.6 (22.12.2026)
+
+Lansert 21.12.2026, samme pris og 1M-vindu som 5.5-paret, som de erstatter i
+menyen. Opus 5.6 er også ny standard (Emil, 22.12.2026). Den ukentlige
+reviewen 21.12 så dem ikke. Kilder, alle lest 22.12.2026:
+platform.claude.com/docs/en/models/{opus,sonnet}-5-6/{overview,whats-new-*},
+/build-with-claude/effort, /thinking/reference/configuration og
+/refusals-and-fallback.
+
+- Thinking kan ikke slås av på noen av dem: `disabled` og `between_tools` er
+  begge 400. Begge står derfor i `ANTHROPIC_ALWAYS_THINKS_RE` («Av» → effort
+  low, ikke noe thinking-felt).
+- Effort low..max, default `medium` (Sonnet 5.5 hadde `high`; vi setter alltid
+  effort selv).
+- Klassifikatorer og server-side fallback som for 5.5 (`hasClassifiers`).
+- Øvrige brudd fra 5.5 treffer ikke forespørselen vår: ingen tvunget
+  `tool_choice`, ingen samplingparametre, ingen computer/text-editor-verktøy.
+- Krever 30 dagers datalagring hos Anthropic; en organisasjon med zero data
+  retention uten unntak får 400 fra Opus 5.6.
+- **Uverifisert:** ingen live forespørsel med nøkkel, og websøk-verktøyets
+  versjon er ikke dokumentert per modell (vi sender samme som til 5.5).
+
 ## Standardmodeller og fallback (Emil, 27.9.2026)
 
-- **Standard:** `claude-opus-5-5` for Anthropic og `gpt-6-sol` for OpenAI
+- **Standard:** `claude-opus-5-6` for Anthropic (fra 22.12.2026) og `gpt-6.2-sol` for OpenAI
   (`DEFAULT_AI_MODELS` i `src/shared/defaults.ts`, speilet i `DEFAULT_MODELS`
   i `ai-models.ts`). Gjelder bare brukere uten lagret modell — et lagret valg
   står. «Anbefalt»-hinten følger standarden; Sonnet 5 (nå Sonnet 5.5, se
@@ -1757,17 +1781,17 @@ får nærmeste nivå over, ellers sitt høyeste (`effectiveThinking`) – Maksim
 på Astra er Høy på en modell som stopper der og Maksimal igjen ved retur, og
 «Av» på en modell som ikke kan slutte å resonnere er dens laveste.
 
-| Valg | Opus 5 / Sonnet 5 / Haiku 5.5 | Fable 5 / 5.1 / 5.2, Opus 5.5 | Sonnet 5.5 | Haiku 4.5 (legacy) | gpt-5.6, GPT-6 Sol/Luna | GPT-6.3 Astra, GPT-6 Astra, GPT-6.1 Sol, grok 4.5–4.7, gpt-oss, gemini-4-argon/hydrogen/neon | Mistral Medium 3.5 / Small 4 |
+| Valg | Opus 5 / Sonnet 5 / Haiku 5.5 | Fable 5 / 5.1 / 5.2, Opus 5.5 / 5.6, Sonnet 5.6 | Sonnet 5.5 | Haiku 4.5 (legacy) | gpt-5.6, GPT-6 Sol/Luna | GPT-6.3 Astra, GPT-6 Astra, GPT-6.1 Sol, grok 4.5–4.7, gpt-oss, gemini-4-argon/hydrogen/neon | Mistral Medium 3.5 / Small 4 |
 |---|---|---|---|---|---|---|---|
 | Av | `{type:"disabled"}` | umulig (→ effort low) | `{type:"between_tools"}` | utelat | `none` | umulig (→ `low`) | `none` |
 | Lav/Middels/Høy | `adaptive` + effort low/medium/high | effort low/medium/high | `adaptive` + effort low/medium/high | ikke støttet (utelat) | low/medium/high | low/medium/high | `high` (eneste på-verdi) |
 
-Defaults: anthropic `claude-opus-5-5` + Middels; openai `gpt-6-sol` + medium
-(fra 27.9.2026; var `claude-sonnet-5` og `gpt-5.6-terra`).
+Defaults: anthropic `claude-opus-5-6` + Middels (fra 22.12.2026); openai
+`gpt-6.2-sol` + medium.
 Heuristikk: effort kun når id matcher `haiku-[5-9]` ELLER ikke matcher `haiku`
 i det hele tatt (fallback i `anthropicTraits` skiller ikke videre på
 Opus/Sonnet/Fable-generasjon — «alwaysThinks» slår bare inn for
-`fable|mythos|opus-5-5`, og explicit-off for `sonnet-[5-9]|opus-[5-9]|haiku-[5-9]`,
+`fable|mythos|opus-5-[56]|sonnet-5-6`, og explicit-off for `sonnet-[5-9]|opus-[5-9]|haiku-[5-9]`,
 som Sonnet 5.5 også treffer; den AV-mekanismen («disabled» vs «between_tools»)
 avgjøres separat av en egen `betweenToolsOff`-sjekk, `/sonnet-5-5/i`, som Haiku
 5.5 ikke treffer — den får plain `disabled` som Opus 5/Sonnet 5). Haiku 4.5 og

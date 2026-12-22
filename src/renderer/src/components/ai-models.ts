@@ -82,12 +82,16 @@ export const MODELS: Record<
     { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', short: 'Fable 5.2', hint: 'ai.modelHintHeaviest' },
     // Opus 5.5 replaced Opus 5 in the same slot 2026-09-26 (launched
     // 2026-09-22; Opus 5 moved to "Legacy models", still served) and became
-    // the default 2026-09-27 (Emil) — the «Anbefalt» hint follows the default
-    { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', short: 'Opus 5.5', hint: 'ai.modelHintRecommended' },
+    // the default 2026-09-27 (Emil) — the «Anbefalt» hint follows the default.
+    // Opus 5.6 replaced it in both (menu and default) 2026-12-22 (Emil; launched
+    // 2026-12-21, same $4/$20 and 1M). A stored 5.5 selection stays pickable.
+    { id: 'claude-opus-5-6', label: 'Claude Opus 5.6', short: 'Opus 5.6', hint: 'ai.modelHintRecommended' },
     // Sonnet 5.5 replaced Sonnet 5 in the same slot 2026-10-05 (launched
     // 2026-09-28; Sonnet 5 moved to "Legacy models", still served — a stored
     // Sonnet 5 selection stays pickable). Same price and context as Sonnet 5.
-    { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', short: 'Sonnet 5.5', hint: 'ai.modelHintValue' },
+    // Sonnet 5.6 took the slot 2026-12-22 (launched 2026-12-21, same $2/$10 and
+    // 1M). Unlike 5.5 it cannot turn thinking off at all.
+    { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6', short: 'Sonnet 5.6', hint: 'ai.modelHintValue' },
     // Haiku 5.5 replaced Haiku 4.5 in the same slot 2026-10-12 (launched
     // 2026-10-07; Haiku 4.5 moved to Anthropic's "Legacy models" list, still
     // served — a stored Haiku 4.5 selection stays pickable). Unlike Haiku 4.5
@@ -284,7 +288,7 @@ export const MODELS: Record<
  *  storage defaults — MODELS is display-ordered by capability, so [0] is the
  *  heaviest model, NOT the default. */
 export const DEFAULT_MODELS: Partial<Record<AiProviderId, string>> = {
-  anthropic: 'claude-opus-5-5',
+  anthropic: 'claude-opus-5-6',
   openai: 'gpt-6.2-sol',
   chatgpt: 'gpt-6.2-sol'
 }
@@ -410,6 +414,10 @@ const MODEL_CONTEXT_TOKENS: Record<string, number> = {
   'claude-fable-5': 1_000_000,
   // Opus 5.5 added 2026-09-26 (same 1M window); claude-opus-5 stays for
   // stored selections, like claude-fable-5 above
+  // Opus 5.6 and Sonnet 5.6 added 2026-12-22 (same 1M window); the 5.5 pair
+  // stays for stored selections
+  'claude-opus-5-6': 1_000_000,
+  'claude-sonnet-5-6': 1_000_000,
   'claude-opus-5-5': 1_000_000,
   'claude-opus-5': 1_000_000,
   // Sonnet 5.5 added 2026-10-05 (same 1M window, platform.claude.com/docs/en/

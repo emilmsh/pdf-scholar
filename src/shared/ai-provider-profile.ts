@@ -28,7 +28,7 @@ import {
 /** Anthropic models whose thinking cannot be configured at all: the Fable
  *  family and Opus from 5.5 on. Shared with request shaping (anthropicTraits
  *  in ai-chat.ts), where the sources are. */
-export const ANTHROPIC_ALWAYS_THINKS_RE = /fable|mythos|opus-5-5/i
+export const ANTHROPIC_ALWAYS_THINKS_RE = /fable|mythos|opus-5-[56]|sonnet-5-6/i
 
 /** Haiku 4.5 and older: no effort parameter and no adaptive thinking, so the
  *  request carries no reasoning control at all (Haiku 5.5 has both). */
