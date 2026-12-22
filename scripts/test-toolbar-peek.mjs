@@ -13,6 +13,11 @@
 //   · the top 20 px of the page bring it out at once, as in Edge, and the empty
 //     part of the tab strip once the pointer has rested there — not while it
 //     passes, not over the window's own buttons, not while the window is dragged,
+//   · the tabs themselves ask for the same rest, and a press on one calls it
+//     off: whoever goes there to switch tabs gets no toolbar on the way — and
+//     the document they leave does not keep its toolbar out,
+//   · it slides out from behind the tab strip: a tab stays under the pointer
+//     all the way (its buttons used to pass over the tabs, and took the click),
 //   · staying away tucks it — also when the pointer was never ON it: brought
 //     out from the tab strip above and left without crossing it, the toolbar
 //     used to stay out for good (nothing had entered it, so nothing left it),
@@ -31,11 +36,12 @@
 // the pointer left the page and stands in for the one system call main makes
 // (screen.getCursorScreenPoint, over Node's inspector) — which also keeps the
 // developer's own mouse out of every other section.
+import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, copyFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { cdp, openSocket, waitForPageTargets, launchApp, evaluate, sleep } from './lib/cdp.mjs'
+import { cdp, openSocket, waitForPageTargets, launchApp, electronBinary, evaluate, sleep } from './lib/cdp.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '..')
@@ -117,6 +123,8 @@ async function run() {
   const dir = mkdtempSync(join(tmpdir(), 'pdfx-peek-'))
   const DOC = join(dir, 'peek.pdf')
   copyFileSync(SAMPLE, DOC)
+  const OTHER = join(dir, 'other.pdf')
+  copyFileSync(SAMPLE, OTHER)
   const app = launchApp({
     root: ROOT,
     mainJs: join(ROOT, 'out', 'main', 'index.js'),
@@ -350,6 +358,7 @@ async function run() {
     const asks = await pointer.asked()
     await sleep(700)
     check('back on the page before it has rested: nothing comes, and main is left alone', !(await shown(send)) && (await pointer.asked()) === asks)
+    await pointer.set(null)
     await move(send, x, page)
     await move(send, x, strip)
     await waitFor(() => state(send), (v) => !v.tucked, 'the peek')
@@ -377,8 +386,86 @@ async function run() {
       check('the pointer deep in an open menu keeps the toolbar', (await shown(send)) && menu.y > s.top + s.height + 30, `menu point at y=${Math.round(menu.y)}`)
     }
 
-    // ---------- 8. Pinned again ----------
-    console.log('\n8. pinned again')
+    // ---------- 8. The tabs ----------
+    console.log('\n8. going to a tab')
+    // The menu hangs over the middle of the page: put it away first
+    await evaluate(
+      send,
+      `if (document.querySelector('.tab-view.active .toolbar-wrap .theme-menu'))
+         document.querySelector('.tab-view.active .toolbar-wrap button[title^="Zoom og sidevisning"]').click();
+       return 0`
+    )
+    await move(send, x, page)
+    await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
+    await evaluate(send, `document.querySelector('.tab-view.active .pages').focus(); return 0`)
+    // The single-instance route: the running app takes the file as a new tab
+    spawn(electronBinary(ROOT), [join(ROOT, 'out', 'main', 'index.js'), OTHER, `--user-data-dir=${app.profile}`], { stdio: 'ignore' })
+    const tabs = await waitFor(
+      () =>
+        evaluate(
+          send,
+          `return [...document.querySelectorAll('[data-tab-id]')].map((e) => {
+             const r = e.getBoundingClientRect();
+             return { name: e.textContent, x: r.left + 40, y: r.top + r.height / 2 };
+           });`
+        ),
+      (l) => l.length === 2,
+      'the second tab'
+    )
+    await waitFor(() => state(send), (v) => v && v.height > 0 && v.tucked, 'its toolbar tucked')
+    await sleep(500)
+    const [first, last] = tabs
+    const press = async (at) => {
+      for (const type of ['mousePressed', 'mouseReleased'])
+        await send('Input.dispatchMouseEvent', { type, x: Math.round(at.x), y: Math.round(at.y), button: 'left', clickCount: 1 })
+    }
+    const inFront = () => evaluate(send, `return document.querySelector('.tab.active')?.textContent ?? ''`)
+    await move(send, x, page)
+    await move(send, first.x + 30, first.y)
+    await sleep(60)
+    await move(send, first.x, first.y)
+    await sleep(100)
+    check('a pointer on its way to a tab brings nothing out', !(await shown(send)))
+    await press(first)
+    await waitFor(inFront, (n) => n.includes('peek'), 'the first tab in front')
+    await sleep(700)
+    check('…nor after the press, resting on the tab', !(await shown(send)))
+    await move(send, first.x + 20, first.y)
+    await waitFor(() => state(send), (v) => !v.tucked, 'the peek')
+    check('a rest over a tab without a press does', true)
+    // Still sliding: what is under the pointer is the tab, every frame of it
+    const covered = await evaluate(
+      send,
+      `const seen = new Set();
+       const until = performance.now() + 350;
+       while (performance.now() < until) {
+         for (const t of document.querySelectorAll('[data-tab-id]')) {
+           const r = t.getBoundingClientRect();
+           for (const y of [r.top + 6, r.top + r.height / 2, r.bottom - 2]) {
+             const e = document.elementFromPoint(r.left + 40, y);
+             if (!t.contains(e)) seen.add(e?.closest('.toolbar-wrap') ? 'toolbar' : String(e?.className));
+           }
+         }
+         await new Promise((r) => requestAnimationFrame(r));
+       }
+       return [...seen];`
+    )
+    check('it slides out behind the tabs, not over them', covered.length === 0, covered.join(', '))
+    // Switched away from with the toolbar out, and back by the keyboard with
+    // the pointer in the page: it used to be out still, for good
+    await move(send, last.x, last.y)
+    await press(last)
+    await waitFor(inFront, (n) => n.includes('other'), 'the second tab in front')
+    await move(send, x, page)
+    await sleep(100)
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 2 })
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 2 })
+    await waitFor(inFront, (n) => n.includes('peek'), 'the first tab in front again')
+    await sleep(400)
+    check('the document left behind has put its toolbar away', !(await shown(send)))
+
+    // ---------- 9. Pinned again ----------
+    console.log('\n9. pinned again')
     await key(send, 'Escape', 'Escape', 27)
     await evaluate(send, `document.querySelector('.tab-view.active .pages').focus()`)
     await key(send, 'v', 'KeyV', 86)

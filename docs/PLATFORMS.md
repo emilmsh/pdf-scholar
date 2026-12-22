@@ -836,8 +836,8 @@ regressions are treated as bugs, not as acceptable platform lag.
     and the page gets no mouse events there, so main is asked. Windows is
     where that was measured; macOS and X11 answer the same call, not tried.
     **Wayland** tells no program where the pointer is, so there the toolbar
-    tucks after its usual wait, and only a tab or the top of the page brings
-    it out. The extension has no title bar of its own:
+    tucks after its usual wait, and only a rest over a tab or the top of the
+    page brings it out. The extension has no title bar of its own:
     nothing to lose the pointer in.
 
 ## Maintenance rules

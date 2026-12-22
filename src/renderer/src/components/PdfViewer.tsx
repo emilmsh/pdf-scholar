@@ -585,8 +585,8 @@ const KEY_PEEK_MS = 2500
 const TOOLBAR_LEAVE_MS = 500
 /** The top of the page that brings a tucked toolbar out: Edge's 20 px */
 const TOOLBAR_REVEAL_PX = 20
-/** In the empty part of the tab strip the pointer must rest this long before
- *  it brings the toolbar out: people go there to move or close the window too */
+/** In the tab strip the pointer must rest this long before it brings the
+ *  toolbar out: people go there for the tabs, or to move or close the window */
 const TOOLBAR_STRIP_REST_MS = 300
 /** A hand resting on the mouse still moves it a pixel or two */
 const POINTER_REST_PX = 3
@@ -2658,7 +2658,9 @@ export default function PdfViewer({
   // The same question brings a tucked toolbar out from up there: the pointer
   // that leaves the page is followed for as long as it is in the strip, and
   // once it has rested the toolbar comes. A quick flick upwards ends in the
-  // strip, past the 20 px of page that would have caught it.
+  // strip, past the 20 px of page that would have caught it. Over a tab the
+  // page does get the moves, and the same rest is asked for: a pointer on its
+  // way to a tab is there for the tab, and a press says so outright.
   const toolbarLeaveTimerRef = useRef<number | null>(null)
   const toolbarTuckedAtRef = useRef(0)
   const pointerOnToolbarRef = useRef(false)
@@ -2710,9 +2712,28 @@ export default function PdfViewer({
     if (!active || !immersive) return
     let strip = 0
     let stripTimer: number | undefined
+    /** Where the pointer came to rest over a tab, or was pressed there */
+    let tabRest: { x: number; y: number } | null = null
     const stopStrip = (): void => {
       strip++
       window.clearTimeout(stripTimer)
+      tabRest = null
+    }
+    const restOnTabs = (e: MouseEvent): void => {
+      if (tabRest && Math.hypot(e.clientX - tabRest.x, e.clientY - tabRest.y) <= POINTER_REST_PX) return
+      stopStrip()
+      tabRest = { x: e.clientX, y: e.clientY }
+      // Dragging a tab, or text up out of the page
+      if (e.buttons !== 0) return
+      stripTimer = window.setTimeout(() => {
+        pointerOnToolbarRef.current = true
+        toolbarPeekRef.current = true
+        setToolbarPeek(true)
+      }, TOOLBAR_STRIP_REST_MS)
+    }
+    const onDown = (e: MouseEvent): void => {
+      stopStrip()
+      tabRest = { x: e.clientX, y: e.clientY }
     }
     // Measured on the screen, not in the window: a window being dragged by its
     // title bar goes along with the pointer, which is not resting then
@@ -2750,11 +2771,12 @@ export default function PdfViewer({
       look()
     }
     const onMove = (e: MouseEvent): void => {
-      stopStrip()
       const top = viewerRootRef.current?.getBoundingClientRect().top ?? 0
       const wrap = toolbarWrapRef.current
       const sliding = performance.now() - toolbarTuckedAtRef.current < TOOLBAR_SLIDE_MS
       const bar = Math.max(TOOLBAR_REVEAL_PX, wrap?.offsetHeight ?? 0)
+      if (e.clientY < top && !sliding && !toolbarPeekRef.current) return restOnTabs(e)
+      stopStrip()
       const inStrip = e.clientY <= top + (sliding ? bar : TOOLBAR_REVEAL_PX)
       // The toolbar's own band, by where it lies rather than by what the
       // pointer hit: for a moment after the reveal the toolbar is still
@@ -2795,14 +2817,23 @@ export default function PdfViewer({
       } else if (!toolbarPeekRef.current) followStrip()
     }
     window.addEventListener('mousemove', onMove)
+    window.addEventListener('mousedown', onDown, true)
     document.documentElement.addEventListener('mouseleave', onOut)
     return () => {
       window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mousedown', onDown, true)
       document.documentElement.removeEventListener('mouseleave', onOut)
       stopStrip()
       pointerOnToolbarRef.current = false
     }
   }, [active, immersive, holdToolbar, leaveToolbar])
+  // A document put away puts its toolbar away: the pointer that brought it out
+  // is over another document now, and nothing here would hear it leave
+  useEffect(() => {
+    if (active) return
+    holdToolbar()
+    setToolbarPeek(false)
+  }, [active, holdToolbar])
 
   // Edge-rail handles fade in when the pointer nears a side edge. This is a
   // pure visibility hint — no overlay strip intercepts events, so the pages

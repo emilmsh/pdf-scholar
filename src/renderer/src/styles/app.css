@@ -2237,6 +2237,14 @@ html.touch-ui .convs-row {
   transition: transform 0.22s ease, opacity 0.22s ease;
 }
 
+/* It slides out from BEHIND the tab strip, never across it: for the 0.22 s of
+   the slide its buttons lay over the tabs, and a click on a tab armed a tool
+   (issue #224). `clip`, not `hidden`: no scroll container, no stacking context,
+   and the clipped part takes no clicks either. */
+.viewer.toolbar-unpinned {
+  overflow: clip;
+}
+
 /* Unpinned toolbar overlays the pages from the top edge. It sits BELOW the
    titlebar tab strip (which stays put), so it never lands under the native
    window controls — the reason the old distraction mode trapped the user. */

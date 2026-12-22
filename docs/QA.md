@@ -387,6 +387,7 @@ er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
 - [ ] Hent den fram, og la pekeren gli opp i den tomme delen av fanelinja (til
       høyre for fanene): verktøylinja blir stående så lenge pekeren er der, og
       gjemmer seg når den forlater vinduet eller går ned på siden.
+- [ ] Bytt, lukk og dra faner med linja løsnet: den kommer ikke i veien.
 - [ ] Hent den fram ved å peke på fanelinja og gå rett ned på siden uten å
       stoppe på verktøylinja: den gjemmer seg likevel.
 
