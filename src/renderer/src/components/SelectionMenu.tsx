@@ -322,6 +322,9 @@ interface MenuProps {
   /** false while the dead-man switch is off — hides every AI entry (the chip
    *  grid, snip-to-explain) rather than offering actions that cannot fire */
   aiEnabled: boolean
+  /** Why «Forklar område» cannot run (the chosen model reads no images): the
+   *  row stays, greyed, with this on hover. null when it can. */
+  snipBlocked?: string | null
   /** The SAME menu at a smaller scale (Settings.selectionMenuCompact): tighter
    *  colour rows, every action as an icon with its name on hover, the
    *  assistant's labelled chips behind ✦. Nothing is left out — which action
@@ -330,7 +333,7 @@ interface MenuProps {
   compact?: boolean
 }
 
-export function SelectionMenu({ menu, onAction, aiEnabled, compact = false }: MenuProps): React.JSX.Element {
+export function SelectionMenu({ menu, onAction, aiEnabled, snipBlocked = null, compact = false }: MenuProps): React.JSX.Element {
   useLang()
   const isSelection = menu.mode === 'selection'
   // Compact: the assistant chips unfold under the ✦, and «⋯» swaps in the
@@ -644,7 +647,12 @@ export function SelectionMenu({ menu, onAction, aiEnabled, compact = false }: Me
             <span className="menu-icon"><IconImageGrab size={15} /></span> {t('menu.grabImage')}
           </button>
           {aiEnabled && !menu.foreign && (
-            <button className="menu-item" title={t('menu.snipTip')} onClick={() => onAction({ kind: 'snip' })}>
+            <button
+              className="menu-item"
+              disabled={snipBlocked !== null}
+              title={snipBlocked ?? t('menu.snipTip')}
+              onClick={() => onAction({ kind: 'snip' })}
+            >
               <span className="menu-icon"><IconSparkle size={15} /></span> {t('menu.snip')}
             </button>
           )}

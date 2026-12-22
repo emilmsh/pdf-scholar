@@ -47,7 +47,7 @@ import { MAX_ORIGIN_QUOTE, MAX_ORIGIN_RECTS } from '../../../shared/chat-history
 import { isSharedWith, markSharedWith } from '../ai-sharing'
 import { useDropTarget } from './useDropTarget'
 import { useDocumentDrag } from './useDocumentDrag'
-import { prettyModelName } from './ai-models'
+import { modelSupportsImages, prettyModelName } from './ai-models'
 import { commandForEvent, isKeyboardCaptured, shortcutLabel } from '../keymap'
 import type { CommandId } from '../keymap'
 import { READ_ALOUD } from '../flags'
@@ -1678,6 +1678,23 @@ export default function PdfViewer({
     window.addEventListener('pdfx:ai-config', refresh)
     return () => window.removeEventListener('pdfx:ai-config', refresh)
   }, [])
+  /** Why «Forklar område» cannot run: the chosen model reads no images. Asked
+   *  each time the menu opens or the tool is armed, since the model can have
+   *  been switched in the assistant panel, or another window, in between. */
+  const [snipBlocked, setSnipBlocked] = useState<string | null>(null)
+  const checkSnipModel = useCallback(async (): Promise<string | null> => {
+    const c = await bridge.aiGetConfig()
+    const model = c.models[c.provider] ?? ''
+    const why = modelSupportsImages(c.provider, model, c.catalog)
+      ? null
+      : t('ai.noVisionTip', { model: prettyModelName(c.provider, model) })
+    setSnipBlocked(why)
+    return why
+  }, [])
+  const menuOpen = menu !== null
+  useEffect(() => {
+    if (menuOpen) void checkSnipModel()
+  }, [menuOpen, checkSnipModel])
   const [aiQuick, setAiQuick] = useState<AiQuickState | null>(null)
   /** Every bubble opened gets the next number — its popover's key */
   const aiQuickSeqRef = useRef(0)
@@ -3572,10 +3589,15 @@ export default function PdfViewer({
       // «Kopier bilde» is the SAME full-window overlay; two of them up at once
       // would put the second one's hint over the first and hand the drag to
       // whichever mounted last.
-      disarmImageGrab()
-      setSnip({ target })
+      const arm = (): void => {
+        disarmImageGrab()
+        setSnip({ target })
+      }
+      // The composer's own button is already off for a text-only model
+      if (target === 'chat') return arm()
+      void checkSnipModel().then((why) => (why ? showToast(why) : arm()))
     },
-    [showToast, disarmImageGrab]
+    [showToast, disarmImageGrab, checkSnipModel]
   )
 
   // Hide all annotations (clean reading view) — hit-testing pauses too so
@@ -8974,6 +8996,7 @@ export default function PdfViewer({
           menu={menu}
           onAction={onMenuAction}
           aiEnabled={aiAccess !== 'off'}
+          snipBlocked={snipBlocked}
           compact={settings.selectionMenuCompact}
         />
       )}

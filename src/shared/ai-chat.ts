@@ -27,7 +27,7 @@ import type {
   FileError,
   ThinkingLevel
 } from './types'
-import { isCatalogProvider, remoteModel } from './ai-model-catalog'
+import { isCatalogProvider, modelReadsImages, remoteModel } from './ai-model-catalog'
 import {
   ANTHROPIC_ALWAYS_THINKS_RE,
   COMPAT_SERVICES,
@@ -1293,14 +1293,13 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
     plan: false
   }
   try {
-    // A picture in the question, and a catalogue that already says this model
-    // is text-only (OpenRouter's modalities, Ollama's capabilities): say so
-    // here rather than sending the images off to be refused. Only a listing
-    // that made the claim counts — `undefined` is "we do not know", and an
-    // unknown model still gets to try and be told no by the provider.
+    // A picture in the question, and a model known to be text-only (from
+    // OpenRouter's modalities, Ollama's capabilities, or by name): say so here
+    // rather than sending the images off to be refused. An unknown model still
+    // gets to try and be told no by the provider.
     if (carriesImages(req) && isCatalogProvider(provider)) {
       const id = models[provider]?.trim() ?? ''
-      if (id && remoteModel(catalog, provider, id)?.vision === false)
+      if (id && !modelReadsImages(provider, id, catalog))
         return AI_ERRORS.modelNoImages(id)
     }
     // The first-class hosted services (OpenRouter, Gemini, xAI, Mistral,

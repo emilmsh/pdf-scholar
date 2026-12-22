@@ -125,7 +125,9 @@ export interface AiProviderProfile {
    *  catalog/family rules decide per model), 'effort' = OpenAI-style
    *  reasoning_effort, 'none' = no control (the selector is hidden) */
   thinking: 'per-model' | 'effort' | 'none'
-  /** Accepts image parts in user turns */
+  /** Accepts image parts in user turns. The provider's path, not every model
+   *  on it: a text-only model is TEXT_ONLY_MODEL_RE's or the live listing's
+   *  to name (modelReadsImages in ai-model-catalog.ts) */
   vision: boolean
   /** A request cannot run without an API key (false = keyless, e.g. mock now,
    *  local servers later) */
@@ -234,6 +236,12 @@ export const OPENAI_ALWAYS_REASONS_RE =
  *  menu the same day (see MODELS.mistral), but a stored or typed id still
  *  gets the documented mapping. */
 export const MISTRAL_REASONING_RE = /^mistral-(medium-(2604|3[-.]5|latest)|small-(2603|latest))$/i
+
+/** Models known to take text only, wherever they are served: OpenAI's open
+ *  weights (console.groq.com/docs/model/openai/gpt-oss-120b and OpenRouter's
+ *  listing both give text as the one input, 2026-12-22). Groq's own model
+ *  listing says nothing about modalities, so the name has to. */
+export const TEXT_ONLY_MODEL_RE = /gpt-oss/i
 
 /** Mistral Small 4 answers BLIND when reasoning is on: the same red square it
  *  names «Rød.» under `reasoning_effort: "none"` becomes «Jeg kan ikke se

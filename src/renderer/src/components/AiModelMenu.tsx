@@ -11,7 +11,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AiConfigView, AiProviderId, ThinkingLevel } from '../../../shared/types'
 import { effectiveThinking, thinkingLevels } from '../../../shared/ai-provider-profile'
 import { foldForSearch } from '../../../shared/text-fold'
-import { compareVendors, remoteModel } from '../../../shared/ai-model-catalog'
+import { compareVendors, modelReadsImages, remoteModel } from '../../../shared/ai-model-catalog'
 import { bridge } from '../bridge'
 import { t, useLang } from '../i18n'
 import {
@@ -55,6 +55,8 @@ interface ModelEntry {
   hint?: string | undefined
   /** The vendor prefix inside an aggregator id (anthropic/claude-… → anthropic) */
   vendor: string
+  /** Cannot read images: the row says so */
+  textOnly?: boolean
 }
 
 interface ProviderGroup {
@@ -246,6 +248,8 @@ export function ModelQuickMenu({
         entries.push({ value: `${id}:${stored}`, label: stored, vendor: vendorOf(stored) })
       // compat opens on the base URL alone: the model that completes the setup
       // is picked from exactly this list once the endpoint's models are fetched
+      for (const e of entries)
+        e.textOnly = !modelReadsImages(id, e.value.slice(id.length + 1), config.catalog)
       const enabled = config.hasKey[id] || (id === 'compat' && config.compat.baseUrl.trim() !== '')
       return { id, name, enabled, entries }
       // Platforms that cannot store keys (plain-web preview) hide the keyless
@@ -355,6 +359,11 @@ export function ModelQuickMenu({
         {prefix && <span className="ai-menu-prefix">{prefix}</span>}
         {e.label}
       </span>
+      {e.textOnly && (
+        <span className="ai-menu-tag" title={t('ai.textOnlyTip')}>
+          {t('ai.textOnly')}
+        </span>
+      )}
     </button>
   )
 

@@ -262,6 +262,54 @@ try {
     'paperclip + snip enabled (vision unknown → permissive)'
   )
 
+  // ---------- A text-only model (Emil, 2026-12-22) ----------
+  // gpt-oss takes text only: usable, marked in the menu, its image tools off —
+  // the composer's snip AND «Forklar område» in the page's right-click menu,
+  // which never asked before. The menu's mount refresh is how the panel learns
+  // of the config written behind React's back (as for the typed id below).
+  const setCompat = (id) => evaluate(send, `
+    const c = await window.api.aiGetConfig()
+    await window.api.aiSetConfig({ models: { ...c.models, compat: '${id}' } })
+    document.querySelector('.ai-model').click()
+    for (let i = 0; i < 30 && !document.querySelector('.ai-model-menu'); i++) await sleep(100)
+    await sleep(800)
+    const row = document.querySelector('.ai-model-menu [data-value="compat:${id}"]')
+    const tag = row?.querySelector('.ai-menu-tag')?.textContent ?? ''
+    document.querySelector('.ai-model').click()
+    for (let i = 0; i < 30 && document.querySelector('.ai-model-menu'); i++) await sleep(100)
+    const page = document.querySelector('.pdf-page')
+    const r = page.getBoundingClientRect()
+    page.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 8, clientY: Math.max(r.top, 120) + 8, button: 2 }))
+    await sleep(500)
+    const item = [...document.querySelectorAll('.menu-item')].find((b) => /Forklar område|Explain area/.test(b.textContent))
+    const out = {
+      row: !!row, tag,
+      snipOff: [...document.querySelectorAll('.ai-attach-add')].filter((b) => !b.classList.contains('ai-attach-clip')).every((b) => b.disabled),
+      clipOn: !document.querySelector('.ai-attach-clip')?.disabled,
+      item: item ? { disabled: item.disabled, title: item.title } : null,
+      send: document.querySelector('.ai-send')?.title ?? '',
+      copy: [...document.querySelectorAll('.tb-btn')].some((b) => b.disabled && /Ingen samtale å kopiere|No conversation to copy/.test(b.title)),
+      mute: [...document.querySelectorAll('.ai-composer-controls button:disabled')].filter((b) => !b.title).length
+    }
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await sleep(200)
+    return out
+  `, PRELUDE)
+  const blind = await setCompat('gpt-oss:20b')
+  ok(/Kun tekst|Text only/.test(blind.tag), `a text-only model is marked in the menu (got «${blind.tag}»)`)
+  ok(blind.snipOff && blind.clipOn, 'its composer snip is off, the paperclip still attaches text')
+  ok(
+    blind.item?.disabled === true && /kan ikke lese bilder|cannot read images/.test(blind.item.title),
+    `«Forklar område» is greyed and says why (got ${JSON.stringify(blind.item)})`
+  )
+  ok(
+    /Skriv et spørsmål|Type a question/.test(blind.send) && blind.copy && blind.mute === 0,
+    `every greyed button in the panel says why on hover (send: «${blind.send}», copy: ${blind.copy}, silent: ${blind.mute})`
+  )
+  const seeing = await setCompat('llama3.1')
+  ok(seeing.row && seeing.tag === '' && !seeing.snipOff, 'back on a model not known to be blind: no mark, the snip on')
+  ok(seeing.item?.disabled === false, `and «Forklar område» can run (got ${JSON.stringify(seeing.item)})`)
+
   // The model menu with the server OFFLINE: configured id stays pickable,
   // reasoning selector hidden for a non-reasoning id
   await evaluate(send, `

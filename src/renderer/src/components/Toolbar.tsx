@@ -467,6 +467,9 @@ const fitTip = (whole: boolean): string => {
  *  reset confirmation before the menu that contains it. */
 const NO_ESCAPE = { escape: false } as const
 
+/** The folded rows the tool group's lock greys (the inline fieldset's twins) */
+const LOCKED_TOOLS = new Set(['signature', 'note', 'shapes', 'text', 'eraser', 'markup', 'marker', 'pen'])
+
 export default function Toolbar({
   authorFieldAsk = 0,
   page,
@@ -1284,6 +1287,8 @@ export default function Toolbar({
   const maxHidden = overflowActions.length
   const hiddenKeys = new Set(overflowActions.slice(0, Math.min(hiddenCount, maxHidden)).map((a) => a.key))
   const inline = (key: string): boolean => !hiddenKeys.has(key)
+  // A locked tool says why on hover; anything else keeps its own hint
+  const toolTip = (tip: string): string => (toolsLocked ? t('tb.xfaToolsOffTip') : tip)
   const hiddenActions = overflowActions.filter((a) => hiddenKeys.has(a.key))
 
   // Fold one more secondary button away when the toolbar overflows; bring one
@@ -1768,11 +1773,11 @@ export default function Toolbar({
         )}
         {toolMenu === 'hand' && inline('hand') ? toolPopover : null}
         {/* A fieldset, so one `disabled` reaches every tool button and chevron
-            in the group at once when the document takes no marks */}
+            in the group at once when the document takes no marks. The reason is
+            on each button (toolTip): a title here loses to the button's own. */}
         <fieldset
           className="tool-group"
           disabled={toolsLocked}
-          title={toolsLocked ? t('tb.xfaToolsOffTip') : undefined}
         >
           {(['pen', 'marker'] as const)
             .filter((tool) => inline(tool))
@@ -1781,13 +1786,13 @@ export default function Toolbar({
               <button
                 className={`tb-btn${activeTool === tool ? ' is-active' : ''}`}
                 onClick={() => selectTool(tool)}
-                title={tool === 'pen' ? t('tb.penTip') : t('tb.markerTip')}
+                title={toolTip(tool === 'pen' ? t('tb.penTip') : t('tb.markerTip'))}
               >
                 {tool === 'pen' ? <IconPen /> : <IconMarker />}
               </button>
               <button
                 className={`tb-chevron${toolMenu === tool ? ' is-active' : ''}`}
-                title={t('tb.toolOptionsTip')}
+                title={toolTip(t('tb.toolOptionsTip'))}
                 onClick={() => {
                   if (activeTool !== tool) onToolSelect(tool)
                   setToolMenu((m) => (m === tool ? null : tool))
@@ -1802,13 +1807,13 @@ export default function Toolbar({
               <button
                 className={`tb-btn${activeMarkup ? ' is-active' : ''}`}
                 onClick={() => onMarkupSelect(activeMarkup ? null : markupType)}
-                title={t('tb.markupTip')}
+                title={toolTip(t('tb.markupTip'))}
               >
                 <IconTextMarkup />
               </button>
               <button
                 className={`tb-chevron${toolMenu === 'markup' ? ' is-active' : ''}`}
-                title={t('tb.markupOptionsTip')}
+                title={toolTip(t('tb.markupOptionsTip'))}
                 onClick={() => {
                   if (!activeMarkup) onMarkupSelect(markupType)
                   setToolMenu((m) => (m === 'markup' ? null : 'markup'))
@@ -1822,7 +1827,7 @@ export default function Toolbar({
             <button
               className={`tb-btn${shapeActive ? ' is-active' : ''}`}
               onClick={() => setToolMenu((m) => (m === 'shape' ? null : 'shape'))}
-              title={t('tb.shapesTip')}
+              title={toolTip(t('tb.shapesTip'))}
             >
               <IconShapes />
             </button>
@@ -1832,13 +1837,13 @@ export default function Toolbar({
               <button
                 className={`tb-btn${activeTool === 'text' ? ' is-active' : ''}`}
                 onClick={() => onToolSelect(activeTool === 'text' ? null : 'text')}
-                title={t('tb.textTip')}
+                title={toolTip(t('tb.textTip'))}
               >
                 <IconText />
               </button>
               <button
                 className={`tb-chevron${toolMenu === 'text' ? ' is-active' : ''}`}
-                title={t('tb.textOptionsTip')}
+                title={toolTip(t('tb.textOptionsTip'))}
                 onClick={() => {
                   if (activeTool !== 'text') onToolSelect('text')
                   setToolMenu((m) => (m === 'text' ? null : 'text'))
@@ -1852,7 +1857,7 @@ export default function Toolbar({
             <button
               className={`tb-btn${noteActive ? ' is-active' : ''}`}
               onClick={onToggleNote}
-              title={withShortcut(t('tb.noteTip'), 'tool.note')}
+              title={toolTip(withShortcut(t('tb.noteTip'), 'tool.note'))}
             >
               <IconNote />
             </button>
@@ -1865,13 +1870,13 @@ export default function Toolbar({
               <button
                 className={`tb-btn${signatureActive ? ' is-active' : ''}`}
                 onClick={onSignaturePrimary}
-                title={withShortcut(t('tb.signatureTip'), 'tool.signature')}
+                title={toolTip(withShortcut(t('tb.signatureTip'), 'tool.signature'))}
               >
                 <IconSignature />
               </button>
               <button
                 className={`tb-chevron${toolMenu === 'signature' ? ' is-active' : ''}`}
-                title={t('tb.signatureOptionsTip')}
+                title={toolTip(t('tb.signatureOptionsTip'))}
                 onClick={() => setToolMenu((m) => (m === 'signature' ? null : 'signature'))}
               >
                 <IconChevronDown size={11} />
@@ -1888,13 +1893,13 @@ export default function Toolbar({
               <button
                 className={`tb-btn${activeTool === 'eraser' ? ' is-active' : ''}`}
                 onClick={() => selectTool('eraser')}
-                title={eraserScope === 'all' ? t('tb.eraserAllTip') : t('tb.eraserTip')}
+                title={toolTip(eraserScope === 'all' ? t('tb.eraserAllTip') : t('tb.eraserTip'))}
               >
                 <IconEraser />
               </button>
               <button
                 className={`tb-chevron${toolMenu === 'eraser' ? ' is-active' : ''}`}
-                title={t('tb.eraserOptionsTip')}
+                title={toolTip(t('tb.eraserOptionsTip'))}
                 onClick={() => setToolMenu((m) => (m === 'eraser' ? null : 'eraser'))}
               >
                 <IconChevronDown size={11} />
@@ -1902,12 +1907,12 @@ export default function Toolbar({
             </span>
           )}
           {inline('undo') && (
-            <button className="tb-btn" onClick={onUndo} disabled={!canUndo} title={withShortcut(t('tb.undoTip'), 'edit.undo')}>
+            <button className="tb-btn" onClick={onUndo} disabled={!canUndo} title={toolTip(withShortcut(t('tb.undoTip'), 'edit.undo'))}>
               <IconUndo />
             </button>
           )}
           {inline('redo') && (
-            <button className="tb-btn" onClick={onRedo} disabled={!canRedo} title={withShortcut(t('tb.redoTip'), 'edit.redo')}>
+            <button className="tb-btn" onClick={onRedo} disabled={!canRedo} title={toolTip(withShortcut(t('tb.redoTip'), 'edit.redo'))}>
               <IconRedo />
             </button>
           )}
@@ -2039,6 +2044,7 @@ export default function Toolbar({
                   hidden so the layout choice stays discoverable */}
               <label
                 className={`theme-menu-toggle view-row-toggle view-row-sub${spread ? '' : ' is-disabled'}`}
+                title={spread ? undefined : t('tb.coverPageOffTip')}
               >
                 <input
                   type="checkbox"
@@ -2179,11 +2185,14 @@ export default function Toolbar({
           // The three copy rows both citation sections share. Disabled rather
           // than hidden while a text is missing (an item that exports no
           // BibTeX), so rows do not appear and vanish between documents.
+          const missing = (text: string | null | undefined): string | undefined =>
+            text ? undefined : t('cite.missingTip')
           const copyRows = (section: string, item: CitedItem | null): React.JSX.Element => (
             <>
               <button
                 className="menu-action"
                 disabled={!item?.citation}
+                title={missing(item?.citation)}
                 onClick={() => item && copyRow(`${section}:citation`, item.citation)}
               >
                 <IconCopy size={15} />
@@ -2192,6 +2201,7 @@ export default function Toolbar({
               <button
                 className="menu-action"
                 disabled={!item?.bib}
+                title={missing(item?.bib)}
                 onClick={() => item && copyRow(`${section}:bib`, item.bib)}
               >
                 <IconCopy size={15} />
@@ -2201,6 +2211,7 @@ export default function Toolbar({
               <button
                 className="menu-action"
                 disabled={!item?.bibtex}
+                title={missing(item?.bibtex)}
                 onClick={() => item && copyRow(`${section}:bibtex`, item.bibtex)}
               >
                 <IconCopy size={15} />
@@ -2303,7 +2314,7 @@ export default function Toolbar({
                 className={`tb-btn tb-save${dirty ? ' has-changes' : ''}`}
                 onClick={onSave}
                 disabled={!dirty}
-                title={withShortcut(t('tb.saveTip'), 'file.save')}
+                title={dirty ? withShortcut(t('tb.saveTip'), 'file.save') : t('tb.saveOffTip')}
               >
                 <IconSave />
               </button>
@@ -2699,7 +2710,10 @@ export default function Toolbar({
                 />
                 {t('settings.linkPreview')}
               </label>
-              <div className="link-preview-delays" title={t('settings.linkPreviewDelayTip')}>
+              <div
+                className="link-preview-delays"
+                title={t(settings.linkPreview ? 'settings.linkPreviewDelayTip' : 'settings.linkPreviewDelayOffTip')}
+              >
                 {/* Named: three bare pills under a checkbox read as sizes, not
                     as the wait before the window opens (Emil, 2026-10-13) */}
                 <span className="link-preview-delay-caption">{t('settings.linkPreviewDelay')}</span>
@@ -3010,6 +3024,7 @@ export default function Toolbar({
                     <button
                       className={`menu-action${a.active ? ' is-active' : ''}`}
                       disabled={a.disabled}
+                      title={a.disabled && toolsLocked && LOCKED_TOOLS.has(a.key) ? t('tb.xfaToolsOffTip') : undefined}
                       onClick={() => {
                         if (!a.opts) setOverflowMenuOpen(false)
                         a.onClick()
