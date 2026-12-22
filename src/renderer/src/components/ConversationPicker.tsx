@@ -110,7 +110,11 @@ export default function ConversationPicker({ docPath, activeId, attached, receiv
           rows.map((h) => {
             const on = isPicked(h)
             return (
-              <label key={`${h.docPath}\u0000${h.id}`} className={`ai-conv-pick${on ? ' is-on' : ''}`}>
+              <label
+                key={`${h.docPath}\u0000${h.id}`}
+                className={`ai-conv-pick${on ? ' is-on' : ''}`}
+                title={!on && full ? t('ai.attachConvsFullTip', { max: String(MAX_ATTACHED) }) : undefined}
+              >
                 <input type="checkbox" checked={on} disabled={!on && full} onChange={() => toggle(h)} />
                 <span className="ai-conv-pick-text">
                   <span className="ai-history-title">{h.title}</span>

@@ -431,6 +431,7 @@ export default function ConversationsLibrary({
               className={`convs-chip${filter.missing ? ' is-on' : ''}`}
               aria-pressed={filter.missing}
               disabled={!filter.missing && goneSet.size === 0}
+              title={!filter.missing && goneSet.size === 0 ? t('lib.filterMissingOffTip') : undefined}
               onClick={() => setFilter((f) => ({ ...f, missing: !f.missing }))}
             >
               {t('lib.filterMissing')}
@@ -439,6 +440,7 @@ export default function ConversationsLibrary({
               className={`convs-chip${filter.images ? ' is-on' : ''}`}
               aria-pressed={filter.images}
               disabled={!filter.images && totals.images === 0}
+              title={!filter.images && totals.images === 0 ? t('lib.filterImagesOffTip') : undefined}
               onClick={() => setFilter((f) => ({ ...f, images: !f.images }))}
             >
               {t('lib.filterImages')}

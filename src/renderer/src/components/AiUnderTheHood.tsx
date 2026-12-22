@@ -189,7 +189,10 @@ function OwnView({ prompts, onDraft }: { prompts: AiPrompts; onDraft(open: boole
   return (
     <>
       <p className="hood-desc">{t('hood.desc_own')}</p>
-      <label className="theme-menu-toggle ai-tools-row hood-own-switch">
+      <label
+        className="theme-menu-toggle ai-tools-row hood-own-switch"
+        title={prompts.own.text.trim() === '' && draft === null ? t('hood.ownEmptyTip') : undefined}
+      >
         <span className="ai-tools-text">
           <span className="ai-tools-name">{t('hood.ownSwitch')}</span>
           <span className="ai-tools-sub">{t(on ? 'hood.ownOnSub' : 'hood.ownOffSub')}</span>

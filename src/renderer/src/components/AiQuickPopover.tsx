@@ -628,7 +628,15 @@ export function AiQuickPopover({
         {onSaveComment && (
           <button
             className="btn-secondary"
-            title={t(isFigure ? 'ai.saveAsNoteTip' : 'ai.saveAsCommentTip')}
+            title={t(
+              error
+                ? 'ai.noAnswerTip'
+                : !done
+                  ? 'ai.busyTip'
+                  : isFigure
+                    ? 'ai.saveAsNoteTip'
+                    : 'ai.saveAsCommentTip'
+            )}
             disabled={!done || !!error || commentSaved}
             onClick={() => {
               // The answer's source chips go along as text — «[s. 4]» and the
@@ -652,7 +660,7 @@ export function AiQuickPopover({
             to go on asking — the bubble stays, as it did for «Send til chat» */}
         <button
           className="btn-secondary"
-          title={t('ai.continueTip')}
+          title={t(kept ? 'ai.continueTip' : error ? 'ai.noAnswerTip' : 'ai.busyTip')}
           disabled={!kept}
           onClick={() => onContinueInChat(conversationId)}
         >

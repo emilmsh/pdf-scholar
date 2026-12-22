@@ -1455,7 +1455,7 @@ export default function AiPanel({
           <div className="ai-attach-menu-acts">
             <button
               className="btn-secondary"
-              title={t('ai.attachConvsTip')}
+              title={pendingSend ? t('ai.pendingTip') : busy ? t('ai.busyTip') : t('ai.attachConvsTip')}
               disabled={busy || !!pendingSend}
               onClick={() => setPickerOpen(true)}
             >
@@ -1585,7 +1585,7 @@ export default function AiPanel({
           />
           <button
             className={`ai-attach-add ai-attach-clip${attachCount ? ' is-on' : ''}`}
-            title={t('ai.attachBtnTip')}
+            title={pendingSend ? t('ai.pendingTip') : t('ai.attachBtnTip')}
             aria-expanded={attachMenuOpen}
             disabled={!!pendingSend}
             onClick={() => {
@@ -1613,7 +1613,7 @@ export default function AiPanel({
           ) : (
             <button
               className="ai-send"
-              title={t('ai.sendTip')}
+              title={pendingSend ? t('ai.pendingTip') : input.trim() ? t('ai.sendTip') : t('ai.sendEmptyTip')}
               disabled={!input.trim() || !!pendingSend}
               onClick={sendFromComposer}
             >
@@ -1758,7 +1758,7 @@ export default function AiPanel({
         </div>
         <button
           className="tb-btn"
-          title={t('ai.newChatTip')}
+          title={busy ? t('ai.busyTip') : t('ai.newChatTip')}
           disabled={busy}
           onClick={startNewChat}
         >
@@ -1766,7 +1766,7 @@ export default function AiPanel({
         </button>
         <button
           className={`tb-btn${showHistory ? ' is-active' : ''}`}
-          title={t('ai.historyTip')}
+          title={busy ? t('ai.busyTip') : t('ai.historyTip')}
           disabled={busy}
           onClick={toggleHistory}
         >
@@ -1774,7 +1774,15 @@ export default function AiPanel({
         </button>
         <button
           className="tb-btn"
-          title={copied ? t('ai.copyMdDone') : t('ai.copyMdTip')}
+          title={
+            copied
+              ? t('ai.copyMdDone')
+              : busy
+                ? t('ai.busyTip')
+                : messages.length === 0
+                  ? t('ai.copyMdEmptyTip')
+                  : t('ai.copyMdTip')
+          }
           disabled={messages.length === 0 || busy}
           onClick={copyConversation}
         >

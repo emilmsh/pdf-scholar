@@ -286,7 +286,10 @@ try {
       row: !!row, tag,
       snipOff: [...document.querySelectorAll('.ai-attach-add')].filter((b) => !b.classList.contains('ai-attach-clip')).every((b) => b.disabled),
       clipOn: !document.querySelector('.ai-attach-clip')?.disabled,
-      item: item ? { disabled: item.disabled, title: item.title } : null
+      item: item ? { disabled: item.disabled, title: item.title } : null,
+      send: document.querySelector('.ai-send')?.title ?? '',
+      copy: [...document.querySelectorAll('.tb-btn')].some((b) => b.disabled && /Ingen samtale å kopiere|No conversation to copy/.test(b.title)),
+      mute: [...document.querySelectorAll('.ai-composer-controls button:disabled')].filter((b) => !b.title).length
     }
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await sleep(200)
@@ -298,6 +301,10 @@ try {
   ok(
     blind.item?.disabled === true && /kan ikke lese bilder|cannot read images/.test(blind.item.title),
     `«Forklar område» is greyed and says why (got ${JSON.stringify(blind.item)})`
+  )
+  ok(
+    /Skriv et spørsmål|Type a question/.test(blind.send) && blind.copy && blind.mute === 0,
+    `every greyed button in the panel says why on hover (send: «${blind.send}», copy: ${blind.copy}, silent: ${blind.mute})`
   )
   const seeing = await setCompat('llama3.1')
   ok(seeing.row && seeing.tag === '' && !seeing.snipOff, 'back on a model not known to be blind: no mark, the snip on')

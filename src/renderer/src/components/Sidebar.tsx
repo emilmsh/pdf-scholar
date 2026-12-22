@@ -620,7 +620,7 @@ function BookmarkList({
               </button>
               <button
                 className="bookmark-nest"
-                title={t('side.bookmarkIndent')}
+                title={t(indentBookmark(bookmarks, b.page) === bookmarks ? 'side.bookmarkIndentOff' : 'side.bookmarkIndent')}
                 disabled={indentBookmark(bookmarks, b.page) === bookmarks}
                 onClick={() => onIndent(b.page)}
               >
@@ -628,7 +628,7 @@ function BookmarkList({
               </button>
               <button
                 className="bookmark-nest"
-                title={t('side.bookmarkOutdent')}
+                title={t(depth === 0 ? 'side.bookmarkOutdentOff' : 'side.bookmarkOutdent')}
                 disabled={depth === 0}
                 onClick={() => onOutdent(b.page)}
               >
@@ -844,6 +844,7 @@ function AnnotationList({
   // the tab can do by seeing it — but the actions that need marks to act on
   // are disabled rather than gone.
   const empty = flat.length === 0
+  const emptyTip = empty ? t('side.noAnnotsTip') : undefined
 
   let lastPage = 0
   return (
@@ -858,18 +859,18 @@ function AnnotationList({
           <span>{t('side.export')}</span>
         </div>
         <div className="annot-export-row">
-          <button disabled={empty} onClick={() => onExport('markdown')}>
+          <button disabled={empty} title={emptyTip} onClick={() => onExport('markdown')}>
             MD
           </button>
-          <button disabled={empty} onClick={() => onExport('html')}>
+          <button disabled={empty} title={emptyTip} onClick={() => onExport('html')}>
             HTML
           </button>
-          <button disabled={empty} onClick={() => onExport('docx')}>
+          <button disabled={empty} title={emptyTip} onClick={() => onExport('docx')}>
             Word
           </button>
         </div>
         <div className="annot-export-row">
-          <button disabled={empty} onClick={onExportMargin}>
+          <button disabled={empty} title={emptyTip} onClick={onExportMargin}>
             {t('side.exportMarginBtn')}
           </button>
           {/* Enabled with no marks too: the document's conversations come
@@ -890,7 +891,7 @@ function AnnotationList({
             </button>
           </div>
         )}
-        <button className="annot-ask-ai" disabled={empty} onClick={onAskAi} title={t('side.askAiTip')}>
+        <button className="annot-ask-ai" disabled={empty} onClick={onAskAi} title={emptyTip ?? t('side.askAiTip')}>
           <span className="annot-ask-ai-glyph">✦</span>
           {t('ai.annotsBtn')}
         </button>
@@ -898,7 +899,7 @@ function AnnotationList({
           className="annot-clear-all"
           disabled={empty}
           onClick={() => setClearAsk(true)}
-          title={t('side.clearAllTip')}
+          title={emptyTip ?? t('side.clearAllTip')}
         >
           {t('side.clearAll', { count: flat.length })}
         </button>
