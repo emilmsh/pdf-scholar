@@ -232,14 +232,16 @@ export function shiftLayoutX(lay: RowLayout, dx: number, dpr?: number): RowLayou
 // the column wide for every page, so a page that fitted the window with room
 // to spare sat off-centre and could be scrolled out of view sideways.
 //
-// The reach therefore follows the rows IN VIEW: while none of them is wider
-// than the window the column is cut to the window (`narrowColumn`) and there
-// is nothing to scroll sideways; a row that does not fit coming into view
-// gives the whole column back. Both forms have every row on the same axis,
-// `columnShift` apart, so the viewer moves scrollLeft by that much as it
-// swaps them and nothing moves on screen. A document where every row fits, or
-// none does, has one form only (`columnIsMixed`) and is left exactly as it
-// was.
+// The reach therefore follows the rows IN VIEW: the column is cut to the
+// widest of them (`cutColumn`), and to the window while they all fit it. It is
+// the widest row in view and never merely «one of them does not fit, so the
+// whole column»: that was the first form of this rule (v0.95.1), and a page
+// zoomed a hair past the window got the reach of a plate 350 pages away — a
+// scanned book of 393 pt pages with one of 730 pt could still be dragged clean
+// off the screen. Every cut has every row on the same axis, `columnShift`
+// apart, so the viewer moves scrollLeft by the difference as it swaps them and
+// nothing moves on screen. A document whose rows are all as wide as its widest
+// has one form only (`columnIsMixed`) and is left exactly as it was.
 
 /** A row's own width: its pages and the gap between them. */
 function rowWidth(row: LayoutRow): number {
@@ -248,53 +250,62 @@ function rowWidth(row: LayoutRow): number {
   return first && last ? last.left + last.width - first.left : 0
 }
 
-/** A row this much over the window still fits it. A page fitted to the width
- *  is snapped to whole device pixels afterwards, and at a fractional ratio
- *  that can leave it a fraction of a pixel wide of the fit (631.2 px + padding
- *  in a 639 px column at 1.25×) — which is a fitted page, not one to scroll. */
+/** A row this much over the window still fits it, and two rows this close are
+ *  one width. A page fitted to the width is snapped to whole device pixels
+ *  afterwards, and at a fractional ratio that can leave it a fraction of a
+ *  pixel wide of the fit (631.2 px + padding in a 639 px column at 1.25×) —
+ *  which is a fitted page, not one to scroll. */
 const FIT_SLACK = 1
 
-/** Does this row need more than the window gives it? The rule `buildRows`
- *  widens the column by, less the slack. */
-function rowOverflows(row: LayoutRow, containerWidth: number, sidePad: number): boolean {
-  return rowWidth(row) + sidePad > containerWidth + FIT_SLACK
-}
-
-/** True when some rows fit the window and some do not — the only layout whose
- *  sideways reach depends on what is in view. */
+/** True when the column is wider than the window and some row is narrower than
+ *  the column — the only layout whose sideways reach depends on what is in
+ *  view. */
 export function columnIsMixed(lay: RowLayout, containerWidth: number, sidePad: number): boolean {
   if (lay.contentWidth <= containerWidth + FIT_SLACK) return false
-  return lay.rows.some((row) => !rowOverflows(row, containerWidth, sidePad))
+  return lay.rows.some((row) => rowWidth(row) + sidePad < lay.contentWidth - FIT_SLACK)
 }
 
-/** Is a row that does not fit the window inside the band [top, top + height)? */
-export function wideRowInView(
-  lay: RowLayout,
-  top: number,
-  height: number,
-  containerWidth: number,
-  sidePad: number
-): boolean {
+/** The first page of the widest row inside the band [top, top + height), or -1
+ *  with no row in it. A page rather than a width: the answer is kept across a
+ *  zoom, which changes every width and no page. */
+export function widestInView(lay: RowLayout, top: number, height: number): number {
   const bottom = top + height
+  let page = -1
+  let widest = 0
   for (const row of lay.rows) {
     if (row.top >= bottom) break
-    if (row.top + row.height > top && rowOverflows(row, containerWidth, sidePad)) return true
+    if (row.top + row.height <= top) continue
+    const w = rowWidth(row)
+    if (w > widest) {
+      widest = w
+      page = row.pages[0].index
+    }
   }
-  return false
+  return page
 }
 
-/** How far every row moves between the whole column and the cut one. On a
- *  whole device pixel, so the scrollLeft that answers it is one too. */
-export function columnShift(lay: RowLayout, containerWidth: number, dpr?: number): number {
-  return Math.max(0, snapToDevicePixels((lay.contentWidth - containerWidth) / 2, dpr))
+/** How wide the column is when `page`'s row is the widest in view: what
+ *  `buildRows` would have made it for that row alone. The window's width for a
+ *  row that fits (or no row), the whole column's for the document's widest. */
+export function columnReach(lay: RowLayout, page: number, containerWidth: number, sidePad: number): number {
+  const row = lay.rows.find((r) => r.pages.some((p) => p.index === page))
+  const need = row ? rowWidth(row) + sidePad : 0
+  if (need <= containerWidth + FIT_SLACK) return containerWidth
+  return need >= lay.contentWidth - FIT_SLACK ? lay.contentWidth : need
 }
 
-/** The layout with its column cut to the window: every row where it was on
- *  the axis, the rows too wide for the window hanging over both edges (the
- *  viewer clips them — none of them is in view while this form is used). */
-export function narrowColumn(lay: RowLayout, containerWidth: number, dpr?: number): RowLayout {
-  if (lay.contentWidth <= containerWidth) return lay
-  return { ...shiftLayoutX(lay, -columnShift(lay, containerWidth, dpr), dpr), contentWidth: containerWidth }
+/** How far every row moves between the whole column and one cut to `reach`. On
+ *  a whole device pixel, so the scrollLeft that answers it is one too. */
+export function columnShift(lay: RowLayout, reach: number, dpr?: number): number {
+  return Math.max(0, snapToDevicePixels((lay.contentWidth - reach) / 2, dpr))
+}
+
+/** The layout with its column cut to `reach`: every row where it was on the
+ *  axis, the rows wider than that hanging over both edges (the viewer clips
+ *  them — none of them is in view while this form is used). */
+export function cutColumn(lay: RowLayout, reach: number, dpr?: number): RowLayout {
+  if (lay.contentWidth <= reach) return lay
+  return { ...shiftLayoutX(lay, -columnShift(lay, reach, dpr), dpr), contentWidth: reach }
 }
 
 export interface LayoutOpts {

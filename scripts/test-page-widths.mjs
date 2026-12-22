@@ -7,8 +7,8 @@
 // wide as the sheet for the whole document: a portrait page that fitted the
 // window twice over sat off-centre and could be scrolled out of view
 // sideways. The rule now (rotation.ts § the column's sideways reach,
-// hooks/useColumnInView.ts): the column reaches sideways only while a page
-// that does not fit is IN VIEW. The arithmetic has a pure-Node test
+// hooks/useColumnInView.ts): the column reaches as far sideways as the widest
+// page IN VIEW needs, and no further. The arithmetic has a pure-Node test
 // (test:rotation §10); what only the real app can show is here —
 //   · a page that fits is centred and a sideways wheel moves nothing,
 //   · the wide page coming into view moves nothing that was on screen, the
@@ -20,7 +20,9 @@
 //   · with it in view the column scrolls sideways, and once it is gone the
 //     pages that fit are back in the middle with nothing to scroll,
 //   · a zoom across the line where the page stops fitting keeps the point it
-//     was anchored on, and
+//     was anchored on, and past it the page reaches its own width, never the
+//     wide page's: it cannot be dragged out of the window (v0.95.1 gave a page
+//     a hair too wide the whole column — the case the reporter came back with),
 //   · the split's second column does the same.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -266,7 +268,32 @@ async function run() {
     // The toolbar's zoom anchors on the middle of the column: the page's own
     // middle was there before the step and must be there after it
     check('…and its middle is still in the middle of the column', near(centreOff(v, 1), 0, 1.5), `off by ${centreOff(v, 1).toFixed(2)} px`)
-    check('…with the column reaching sideways', v.sw > v.cw, `scrollWidth ${v.sw}`)
+    // Its own width and the padding, not the sheet's
+    const wide = v.pages[0].right - v.pages[0].left
+    check('…with the column reaching sideways as far as this page needs', near(v.sw, wide + 8, 1.5), `scrollWidth ${v.sw}, the page is ${wide.toFixed(1)}`)
+    const start = v.left
+    for (let i = 0; i < 8; i++) v = await wheel(send, at, 0, 400)
+    check('scrolled all the way right, the page still fills the window', v.pages[0].right > v.cw - 12 && v.pages[0].right <= v.cw && v.pages[0].left <= 8, `page from ${v.pages[0].left.toFixed(1)} to ${v.pages[0].right.toFixed(1)} of ${v.cw}`)
+    for (let i = 0; i < 8; i++) v = await wheel(send, at, 0, -400)
+    check('…and all the way left', v.left === 0 && v.pages[0].left >= 0 && v.pages[0].left < 12 && v.pages[0].right >= v.cw - 8, `page from ${v.pages[0].left.toFixed(1)} to ${v.pages[0].right.toFixed(1)}`)
+    // Over the sheet and past it at this zoom: both columns are wider than the
+    // window, and each swap keeps what is on screen where it is
+    const jump = async (n) => {
+      await evaluate(send, `const el = document.querySelector('.tab-view.active .pages[data-pane="a"]'); el.scrollTop = el.querySelectorAll('.pdf-page')[${n - 1}].offsetTop + 40;`)
+      await settled(send)
+      await sleep(250)
+      return settled(send)
+    }
+    await evaluate(send, `document.querySelector('.tab-view.active .pages[data-pane="a"]').scrollLeft = ${start}`)
+    await settled(send)
+    v = await jump(3)
+    const big = v.pages[2].right - v.pages[2].left
+    check('on the sheet the column reaches as far as the sheet', near(v.sw, big + 8, 1.5) && near(centreOff(v, 3), 0, 1.5), `scrollWidth ${v.sw}, the sheet is ${big.toFixed(1)}, off by ${centreOff(v, 3).toFixed(2)}`)
+    for (let i = 0; i < 12; i++) v = await wheel(send, at, 0, 400)
+    v = await jump(4)
+    check('from the sheet’s far right to the page after it: that page fills the window', near(v.sw, wide + 8, 1.5) && v.pages[3].right > v.cw - 12 && v.pages[3].left <= 8, `scrollWidth ${v.sw}, page from ${v.pages[3].left.toFixed(1)} to ${v.pages[3].right.toFixed(1)}`)
+    await evaluate(send, `const el = document.querySelector('.tab-view.active .pages[data-pane="a"]'); el.scrollTop = 0; el.scrollLeft = ${start};`)
+    v = await settled(send)
     for (let i = 0; i < grew; i++) {
       await zoomBy('Zoom ut')
       await sleep(350)

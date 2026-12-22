@@ -2374,8 +2374,8 @@ export default function PdfViewer({
     // page right by the reserved width so the column has its space.
     return shiftLayoutX(lay, marginView.side === 'left' ? marginGutter : 0, devicePixelRatio)
   }, [sizes, scale, containerWidth, viewWidth, rotation, spread, coverPage, marginGutter, marginView.side, pagedHeight, devicePixelRatio])
-  // A document of mixed page widths scrolls sideways only while a page that
-  // does not fit the window is in view (issue #225; useColumnInView.ts)
+  // A document of mixed page widths scrolls sideways only as far as the widest
+  // page in view needs (issue #225; useColumnInView.ts)
   const { layout, clipped: columnClipped, settle: settleColumn, scrolled: columnScrolled } = useColumnInView(
     baseLayout,
     containerRef,

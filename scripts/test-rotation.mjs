@@ -385,23 +385,25 @@ console.log('10) the column reaches sideways only for the rows in view (issue #2
   const PAD = 8
   const opts = { containerWidth: CW, pageGap: 16, padTop: 10, padBottom: 10, sidePad: PAD, spreadGap: 4 }
   const mixedSizes = [A4, A4, A3L, A4, A4]
+  // Does a row in the band [top, top + h) make the column wider than the window?
+  const wideInView = (l, top, h, cw) => R.columnReach(l, R.widestInView(l, top, h), cw, PAD) > cw
   const lay = R.buildRows(mixedSizes, 1, 0, false, opts)
   ok(lay.contentWidth === A3L.w + PAD, 'the whole column is as wide as its widest row')
-  ok(R.columnIsMixed(lay, CW, PAD), 'some rows fit and one does not: the reach depends on what is in view')
+  ok(R.columnIsMixed(lay, CW, PAD), 'some rows are narrower than the column: the reach depends on what is in view')
 
   // What is in view
   const wideTop = lay.tops[2]
   const VH = 700
-  ok(!R.wideRowInView(lay, 0, VH, CW, PAD), 'at the top only pages that fit are in view')
-  ok(!R.wideRowInView(lay, wideTop - VH, VH, CW, PAD), 'a wide page touching the lower edge is not in view yet')
-  ok(R.wideRowInView(lay, wideTop - VH + 1, VH, CW, PAD), '… one pixel of it is')
-  ok(R.wideRowInView(lay, wideTop + 300, VH, CW, PAD), 'in the middle of the wide page')
-  ok(R.wideRowInView(lay, wideTop + A3L.h - 1, VH, CW, PAD), 'its last pixel still counts')
-  ok(!R.wideRowInView(lay, wideTop + A3L.h, VH, CW, PAD), 'gone from view, it no longer does')
-  ok(!R.wideRowInView(lay, lay.total, VH, CW, PAD), 'past the end nothing is in view')
+  ok(!wideInView(lay, 0, VH, CW), 'at the top only pages that fit are in view')
+  ok(!wideInView(lay, wideTop - VH, VH, CW), 'a wide page touching the lower edge is not in view yet')
+  ok(wideInView(lay, wideTop - VH + 1, VH, CW), '… one pixel of it is')
+  ok(wideInView(lay, wideTop + 300, VH, CW), 'in the middle of the wide page')
+  ok(wideInView(lay, wideTop + A3L.h - 1, VH, CW), 'its last pixel still counts')
+  ok(!wideInView(lay, wideTop + A3L.h, VH, CW), 'gone from view, it no longer does')
+  ok(!wideInView(lay, lay.total, VH, CW), 'past the end nothing is in view')
 
   // The cut column
-  const cut = R.narrowColumn(lay, CW)
+  const cut = R.cutColumn(lay, CW)
   const shift = R.columnShift(lay, CW)
   ok(cut.contentWidth === CW, 'the cut column is the window: nothing to scroll sideways')
   close(shift, (A3L.w + PAD - CW) / 2, 'the shift is half of what the column loses')
@@ -419,14 +421,34 @@ console.log('10) the column reaches sideways only for the rows in view (issue #2
   )
   ok(JSON.stringify(cut.tops) === JSON.stringify(lay.tops) && cut.total === lay.total, 'nothing moved up or down')
 
+  // Zoomed until NO page fits: each page still gets the reach of its own width
+  // and never the sheet's (the report that followed v0.95.1: a scanned book of
+  // 393 pt pages with one 730 pt plate 350 pages on — a page a hair wider than
+  // the window could be dragged clean out of it)
+  const near = R.buildRows(mixedSizes, (CW + 4) / A4.w, 0, false, opts)
+  ok(R.columnIsMixed(near, CW, PAD), 'no page fits, one is wider than the rest: still mixed')
+  const nearReach = R.columnReach(near, R.widestInView(near, 0, VH), CW, PAD)
+  close(nearReach, CW + 4 + PAD, 'a page 4 px wider than the window reaches 4 px and the padding')
+  const nearCut = R.cutColumn(near, nearReach)
+  ok(nearCut.contentWidth === nearReach, 'the cut column is that wide')
+  ok(nearCut.lefts[0] >= 0 && nearCut.lefts[0] <= PAD, 'scrolled to the left the page starts at the edge')
+  ok(nearCut.lefts[0] + near.widths[0] - (nearReach - CW) >= CW - PAD, 'scrolled to the right it still fills the window')
+  ok(
+    R.columnReach(near, R.widestInView(near, near.tops[2], VH), CW, PAD) === near.contentWidth,
+    'the sheet in view gets the whole column'
+  )
+  ok(R.cutColumn(near, near.contentWidth) === near, '… which is the very same layout')
+  ok(R.widestInView(near, near.tops[2] - 100, VH) === 2, 'with a page and the sheet both in view the sheet decides')
+  ok(R.widestInView(near, near.total, VH) === -1 && R.columnReach(near, -1, CW, PAD) === CW, 'no row in view: the window')
+
   // The documents that have one form only, and stay exactly as they were
   const uniform = [A4, A4, A4]
   const fits = R.buildRows(uniform, 1, 0, false, opts)
   ok(!R.columnIsMixed(fits, CW, PAD), 'every page fits: not mixed')
-  ok(R.narrowColumn(fits, CW) === fits, '… and the cut column is the very same layout')
+  ok(R.cutColumn(fits, CW) === fits, '… and the cut column is the very same layout')
   const zoomed = R.buildRows(uniform, 2, 0, false, opts)
   ok(zoomed.contentWidth > CW && !R.columnIsMixed(zoomed, CW, PAD), 'every page too wide (zoomed in): not mixed')
-  ok(R.wideRowInView(zoomed, 0, VH, CW, PAD), '… a page that does not fit is always in view there')
+  ok(R.columnReach(zoomed, 0, CW, PAD) === zoomed.contentWidth, '… and any page of it has the whole column')
   // A page within sidePad of the window counts as not fitting — the rule
   // buildRows widens the column by — but for a pixel of slack: a page FITTED
   // to the width is snapped to device pixels afterwards and can come out a
@@ -434,13 +456,13 @@ console.log('10) the column reaches sideways only for the rows in view (issue #2
   // + 8 in a 639 px split column, and the fitted page counted as too wide)
   const nearly = R.buildRows([{ w: CW - PAD + 2, h: 800 }, A4], 1, 0, false, opts)
   ok(nearly.contentWidth === CW + 2 && R.columnIsMixed(nearly, CW, PAD), 'a page two pixels into the side padding does not fit')
-  ok(R.wideRowInView(nearly, 0, VH, CW, PAD), '… and is a wide row')
+  ok(wideInView(nearly, 0, VH, CW), '… and is a wide row')
   const just = R.buildRows([{ w: CW - PAD, h: 800 }, A4], 1, 0, false, opts)
   ok(just.contentWidth === CW && !R.columnIsMixed(just, CW, PAD), 'a page that exactly fills the window less the padding fits')
   const fitted = R.buildRows([A4, A4, A3L, A4], (639 - PAD) / A4.w, 0, false, { ...opts, containerWidth: 639, devicePixelRatio: 1.25 })
   ok(fitted.widths[0] + PAD > 639, `a page fitted to a 639 px column at 1.25× is snapped a fraction wide of it (${fitted.widths[0]} px)`)
-  ok(R.columnIsMixed(fitted, 639, PAD) && !R.wideRowInView(fitted, 0, VH, 639, PAD), '… and still fits: only the sheet is a wide row')
-  const fittedCut = R.narrowColumn(fitted, 639, 1.25)
+  ok(R.columnIsMixed(fitted, 639, PAD) && !wideInView(fitted, 0, VH, 639), '… and still fits: only the sheet is a wide row')
+  const fittedCut = R.cutColumn(fitted, 639, 1.25)
   ok(fittedCut.lefts[0] >= 0 && fittedCut.lefts[0] + fittedCut.widths[0] <= 639, 'the fitted page lies inside the cut column')
   const allFitted = R.buildRows([A4, A4], (639 - PAD) / A4.w, 0, false, { ...opts, containerWidth: 639, devicePixelRatio: 1.25 })
   ok(!R.columnIsMixed(allFitted, 639, PAD), 'a document of fitted pages alone is not mixed')
@@ -448,23 +470,23 @@ console.log('10) the column reaches sideways only for the rows in view (issue #2
   // Two pages side by side: a lone last page fits where the pairs do not
   const pairs = R.buildRows([A4, A4, A4], 1, 0, true, opts)
   ok(R.columnIsMixed(pairs, CW, PAD), 'spread: the pair is too wide, the lone page fits')
-  ok(R.wideRowInView(pairs, 0, VH, CW, PAD), 'the pair is in view at the top')
-  ok(!R.wideRowInView(pairs, pairs.tops[2], VH, CW, PAD), 'the lone page alone is not a wide row')
-  const pairsCut = R.narrowColumn(pairs, CW)
+  ok(wideInView(pairs, 0, VH, CW), 'the pair is in view at the top')
+  ok(!wideInView(pairs, pairs.tops[2], VH, CW), 'the lone page alone is not a wide row')
+  const pairsCut = R.cutColumn(pairs, CW)
   close(pairsCut.lefts[2] + A4.w / 2, CW / 2, 'the lone page is centred in the window')
   close(pairsCut.lefts[1] - pairsCut.lefts[0], pairs.lefts[1] - pairs.lefts[0], 'the pair keeps its gap')
 
   // The paged view: a row is in view by its SLOT
   const slots = R.buildRows(mixedSizes, 1, 0, false, { ...opts, pagedHeight: VH })
-  ok(!R.wideRowInView(slots, slots.rows[1].top, VH, CW, PAD), 'paged: the slot before the wide page shows no wide row')
-  ok(R.wideRowInView(slots, slots.rows[2].top, VH, CW, PAD), 'paged: the wide page’s own slot does')
+  ok(!wideInView(slots, slots.rows[1].top, VH, CW), 'paged: the slot before the wide page shows no wide row')
+  ok(wideInView(slots, slots.rows[2].top, VH, CW), 'paged: the wide page’s own slot does')
 
   // On whole device pixels: the shift, and so every left in both forms
   const onGrid = (v, dpr) => Math.abs(v * dpr - Math.round(v * dpr)) < 1e-6
   for (const dpr of [1, 1.25, 1.5, 1.75, 2]) {
     const snapped = R.buildRows(mixedSizes, 1.137, 0, false, { ...opts, containerWidth: 1022, devicePixelRatio: dpr })
     const s = R.columnShift(snapped, 1022, dpr)
-    const c = R.narrowColumn(snapped, 1022, dpr)
+    const c = R.cutColumn(snapped, 1022, dpr)
     ok(onGrid(s, dpr), `dpr ${dpr}: the shift is on a device pixel`)
     ok(c.lefts.every((v) => onGrid(v, dpr)), `dpr ${dpr}: every left of the cut column is too`)
     ok(snapped.lefts.every((l, i) => Math.abs(l - s - c.lefts[i]) < 1e-6), `dpr ${dpr}: the two forms differ by the shift alone`)
@@ -475,8 +497,8 @@ console.log('10) the column reaches sideways only for the rows in view (issue #2
   // With the margin view's cards on the LEFT the pages start a gutter in:
   // the rule reads row widths, so the gutter changes nothing
   const gutter = R.shiftLayoutX(lay, 300)
-  ok(R.columnIsMixed(gutter, CW, PAD) && !R.wideRowInView(gutter, 0, VH, CW, PAD), 'a left-hand gutter does not make a page wide')
-  close(R.narrowColumn(gutter, CW).lefts[0], cut.lefts[0] + 300, 'the cut column keeps the gutter')
+  ok(R.columnIsMixed(gutter, CW, PAD) && !wideInView(gutter, 0, VH, CW), 'a left-hand gutter does not make a page wide')
+  close(R.cutColumn(gutter, CW).lefts[0], cut.lefts[0] + 300, 'the cut column keeps the gutter')
 }
 
 if (failures === 0) {
