@@ -108,6 +108,7 @@ const api: PdfxApi = {
   newWindow: (path?: string) => ipcRenderer.send('window:new', path),
   dragTabFile: (path: string) => ipcRenderer.invoke('tab:drag-file', path),
   tabDropAtCursor: (path: string) => ipcRenderer.invoke('tab:drop-at-cursor', path),
+  pointerInWindow: () => ipcRenderer.invoke('window:pointer'),
   fileDropLanded: (path: string) => ipcRenderer.send('file:drop-landed', path),
   docOpened: (path: string) => ipcRenderer.send('doc:opened', path),
   docClosed: (path: string) => ipcRenderer.send('doc:closed', path),

@@ -1219,6 +1219,12 @@ export interface PdfxApi {
    *  fresh window, 'same' = dropped back on the source (no-op). The source
    *  closes its tab for 'window'/'new'. */
   tabDropAtCursor(path: string): Promise<TabDropResult>
+  /** Where the mouse is in this window's page, in CSS pixels, by the OS's own
+   *  account — or null: outside the window, or nobody can say (a browser,
+   *  Wayland). For the one place the page cannot see for itself: the empty
+   *  part of the tab strip is the window's title bar to the system (a drag
+   *  region), and no mouse event reaches the page from there. */
+  pointerInWindow(): Promise<{ x: number; y: number } | null>
   /** This window just received a dropped PDF with a real path — its own
    *  drop handler is opening it. Main matches the path against a tab drag in
    *  flight from another window, which is how THAT window learns its tab

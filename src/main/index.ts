@@ -1186,6 +1186,24 @@ function registerIpc(): void {
     return 'new'
   })
 
+  // Where the mouse is in the window that asks, in its page's CSS pixels (the
+  // unpinned toolbar, issue #224: over the empty part of the tab strip the
+  // page gets no mouse events, so it cannot tell that from outside the window).
+  // Wayland tells no program where the pointer is — Electron answers with the
+  // screen's corner there, which would read as «resting in the strip».
+  const pointerUnknown = process.platform === 'linux' && !!process.env.WAYLAND_DISPLAY
+  ipcMain.handle('window:pointer', (e): { x: number; y: number } | null => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (pointerUnknown || !win || win.isMinimized() || !win.isVisible()) return null
+    const pt = screen.getCursorScreenPoint()
+    const b = win.getContentBounds()
+    const x = pt.x - b.x
+    const y = pt.y - b.y
+    if (x < 0 || y < 0 || x >= b.width || y >= b.height) return null
+    const zoom = e.sender.getZoomFactor()
+    return { x: x / zoom, y: y / zoom }
+  })
+
   ipcMain.handle('file:read', (_e, path: string, opts?: { awaitSettled?: boolean }) =>
     loadPdf(path, opts?.awaitSettled === true)
   )

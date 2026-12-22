@@ -829,6 +829,17 @@ regressions are treated as bugs, not as acceptable platform lag.
     the numbers in the answer and the list in the app, which is the whole
     feature without the shortcut.
 
+38. **The unpinned toolbar answers to a pointer in the empty part of the tab
+    strip — stays out for it, comes out once it rests there — where the
+    system says where the pointer is** (issue #224, `window:pointer` in main).
+    The empty part of the tab strip is the window's title bar to the system,
+    and the page gets no mouse events there, so main is asked. Windows is
+    where that was measured; macOS and X11 answer the same call, not tried.
+    **Wayland** tells no program where the pointer is, so there the toolbar
+    tucks after its usual wait, and only a rest over a tab or the top of the
+    page brings it out. The extension has no title bar of its own:
+    nothing to lose the pointer in.
+
 ## Maintenance rules
 
 - **CI is the parity backbone**: `.github/workflows/ci.yml` builds, typechecks,
