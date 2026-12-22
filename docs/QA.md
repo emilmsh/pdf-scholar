@@ -373,6 +373,8 @@ er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
       like jevnt som ellers, ingenting hopper sidelengs, og et hakk etter at
       den har stanset kan du rulle sidelengs.
 - [ ] Rull videre forbi: de stående sidene står midt i vinduet igjen.
+- [ ] Knip med styreflaten til en stående side er litt bredere enn vinduet, og
+      sveip sidelengs: siden kan ikke dras ut av vinduet, bare til kantene.
 - [ ] Det samme med fingeren på en berøringsskjerm, og i delt visning.
 - [ ] V (løsne verktøylinja). Hent den fram fra toppen, la pekeren gli et par
       piksler under den og tilbake: den blir stående. La pekeren bli borte:
