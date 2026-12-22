@@ -1399,7 +1399,7 @@ for (const [svc, info] of Object.entries(COMPAT_SERVICES)) {
   // Gemini 4 Argon documents reasoning_effort minimal/low/medium/high mapped
   // to thinking_level (ai.google.dev/gemini-api/docs/openai, verified
   // 2026-10-19) — the only Gemini id that matches the table by name, so
-  // gemini-3.8-flash (the other curated id) must still send nothing
+  // gemini-3.8-flash (out of the menu, still stored) must still send nothing
   const geminiModel = (id) => ({ anthropic: '', openai: '', azure: '', openrouter: '', gemini: id, xai: '', mistral: '', groq: '', compat: '', mock: '' })
   responder = () => chatCompletionsSse({ deltas: ['ok'] })
   await run({ provider: 'gemini', models: geminiModel('gemini-4-argon') })

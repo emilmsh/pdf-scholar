@@ -1706,8 +1706,9 @@ radene overstyrer eldre tekst og de åpne spørsmålene de svarer på.
   kreditt på kontoene, så ingenting prøvd live.
 - **Gemini 3.1 Pro Preview:** ikke lenger dyrere enn Carbon (Carbon er $4/$20
   fra 1.12.2026), så grunnlaget for å fjerne den er borte. Beholdt.
-- **Åpent, Gemini 3.8 Flash:** fra 1.1.2027 koster den det samme som Helium
-  ($1.50/$7.50). Vurder da om den fortsatt fortjener plassen og «Anbefalt».
+- **Gemini 3.8 Flash ut av menyen** (Emil, 22.12.2026): Helium er nyere, har
+  flere tenkenivåer og koster det samme fra 1.1.2027 ($1.50/$7.50). Helium er
+  ny «Anbefalt». Et lagret valg av 3.8 Flash virker fortsatt.
 - **Groq:** `openai/gpt-oss-120b`/`-20b` tar **kun tekst inn** (Groqs
   modellsider og OpenRouters liste sier det samme). Bildemodellene deres er
   bare Preview. Emils valg 22.12.2026: de blir stående, merket «Kun tekst», med

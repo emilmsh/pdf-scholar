@@ -221,11 +221,11 @@ export const MODELS: Record<
     // carries no deprecation notice — still served, so a stored selection
     // stays pickable (kept in the context-floor table and both regexes
     // below). See docs/agent-notes/modeller-api.md for the full note.
-    { id: 'gemini-helium', label: 'Gemini Helium', short: 'Gemini Helium', hint: 'ai.modelHintValue' },
+    { id: 'gemini-helium', label: 'Gemini Helium', short: 'Gemini Helium', hint: 'ai.modelHintRecommended' },
     { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro', short: 'Gemini 3.1 Pro', hint: 'ai.modelHintCapable' },
-    // Replaced gemini-3.7-flash this round (superseded 2026-09-04, same slot;
-    // 3.7 itself had replaced 3.6 on 2026-08-13)
-    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', short: 'Gemini 3.8 Flash', hint: 'ai.modelHintRecommended' },
+    // Gemini 3.8 Flash left the menu 2026-12-22 (Emil): Helium is newer, takes
+    // more reasoning levels and costs the same from 2027-01-01. Still served: a
+    // stored selection stays pickable, and its context floor below stays.
     // `short` drops "Flash-" — the full name is the widest label in the whole
     // catalogue and the only one the header chip still cannot fit at the
     // default panel width. The menu keeps the provider's own name.
