@@ -176,7 +176,11 @@ export interface AiProviderProfile {
  *  stays unverified (open question in docs/agent-notes/modeller-api.md), and
  *  the table's other columns (3.1 Flash-Lite, 3 Flash, 2.5) still don't
  *  correspond to any of our curated Gemini ids either. */
-export const OPENAI_REASONING_RE = /gpt-[5-9]|o[0-9]|grok-4\.[3567]|gpt-oss|gemini-4-(argon|hydrogen|neon)|gemini-helium/i
+// gemini-4-carbon and mistral-large-4 joined 2026-12-22: both providers now
+// document low/medium/high for them, with no off value (aistudio.google.com/
+// docs/openai; docs.mistral.ai/models/mistral-large-4-0)
+export const OPENAI_REASONING_RE =
+  /gpt-[5-9]|o[0-9]|grok-4\.[3567]|gpt-oss|gemini-4-(argon|hydrogen|neon|carbon)|gemini-helium|^mistral-large-4/i
 
 /** Models whose reasoning cannot be switched off, so «Av» maps to the lowest
  *  effort instead of `none` — the same honest mapping the Anthropic path uses
@@ -212,7 +216,7 @@ export const OPENAI_REASONING_RE = /gpt-[5-9]|o[0-9]|grok-4\.[3567]|gpt-oss|gemi
  *  Until 2026-09-26 «Av» sent `none` to the last two — a value neither
  *  documents — and leaned on the degrade-on-400 net when it was refused. */
 export const OPENAI_ALWAYS_REASONS_RE =
-  /gpt-6\.3-astra|gpt-6-astra|gpt-6\.1-sol|gpt-6\.2-(astra|sol)|grok-4\.[5-7]|gpt-oss|gemini-4-(argon|hydrogen|neon)|gemini-helium/i
+  /gpt-6\.3-astra|gpt-6-astra|gpt-6\.1-sol|gpt-6\.2-(astra|sol)|grok-4\.[5-7]|gpt-oss|gemini-4-(argon|hydrogen|neon|carbon)|gemini-helium|^mistral-large-4/i
 
 /** Mistral's reasoning switch is `reasoning_effort` too, but with a two-value
  *  domain: `"high"` (thinking on) or `"none"` (off — «the model thinks

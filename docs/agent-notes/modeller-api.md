@@ -567,6 +567,8 @@ console.groq.com/docs/models, /docs/reasoning og /docs/deprecations.
 | xAI | `grok-4.6` | 500K | Ute av menyen 26.9.2026 (erstattet av 4.7); beholdt i `MODEL_CONTEXT_TOKENS` og begge regexene for lagrede valg. Det åpne spørsmålet om 4.5/4.6s av-verdi er LUKKET samme dag: reasoning kan ikke slås av, så `none` var aldri en gyldig verdi |
 | xAI | `grok-4.3` | 1M | Standard-tier ($1.25/$2.50). **`reasoning_effort` VERIFISERT 9.11.2026** (docs.x.ai/developers/models/grok-4.3, egen modellside): «Reasoning efforts (supported): none, low, medium, high, xhigh», default `low` — lukker et åpent spørsmål fra 17.8.2026. Den generelle reasoning-kapabilitetssiden (/developers/model-capabilities/text/reasoning) nevner fortsatt ikke 4.3 i det hele tatt (kun 4.5/4.6/4.7 og multi-agent-varianten), som er hvorfor dette sto åpent så lenge — modellens egen side, samme mal som grok-4.7s (kryssjekket samme dag: 4.7 viser «low, medium, high, xhigh» UTEN `none`, stemmer med alt annet vi vet om 4.7), avgjør det. I motsetning til 4.5–4.7 tar 4.3 `none` → lagt til `OPENAI_REASONING_RE` (`ai-provider-profile.ts`), IKKE i `OPENAI_ALWAYS_REASONS_RE` — «Av» sender `none` i ÉN forespørsel. Testet i `test:ai-chat`. **Live spørsmål med ekte nøkkel gjenstår (Emil).** |
 | Mistral | `mistral-large-4` | 500K (GULV: model-card docs.mistral.ai/models/mistral-large-4-0.md oppgir 1M, OpenRouter 524 288 — ingen av dem /v1/models eller changelog, så gulvet ligger under begge) | **Inn 2.11.2026** øverst (Public Preview siden 6.10.2026, versjon 26.10). API-id-tvetydigheten lukket: eierens /v1/models lister BÅDE `mistral-large-4` og `mistral-large-4-0`, og `mistral-large-4` svarte — test:live 9/9 (svar 5,4 s, sitat, dokumentet brukt, bildet lest «Rød», spansk på spansk, tenkedeltaer etter 0,7 s). Bildesjekken som felte Large 3 er altså bestått. Tekst+bilde inn, «reasoning and text» ut. $0.70/$2.10, cached $0.07. `reasoning_effort` fortsatt udokumentert → IKKE i `MISTRAL_REASONING_RE`, ingen parameter sendes (Large 3 avviste den med 400); den resonnerer selv, «Av» slår det ikke av. **Gjensjekket 7.12.2026:** docs.mistral.ai/models/mistral-large-4-0.md bærer nå badge «GA», ikke lenger «Public Preview». Siden navngir fortsatt kun `mistral-large-4-0`, ikke `mistral-large-4` — samme kilde-tvetydighet som 19.10/2.11-rundene — men test:live 2.11.2026s direkte sonde mot eierens /v1/models (som listet BEGGE id-er og fikk svar fra `mistral-large-4`) er en sterkere kilde enn ordlyden på denne siden, så id-en i koden er uendret. `reasoning_effort` fortsatt udokumentert på modellkortet |
+| Mistral | `mistral-5-flash` | 500K (GULV: modellkortet sier 1M) | **Inn 22.12.2026** (Public Preview), mellomsjiktet. $0.21/$0.60. Tekst+bilde inn, test:live 9/9. Ingen `reasoning_effort` dokumentert → ingen parameter sendes |
+| Mistral | `mistral-5-nano` | 500K (GULV: modellkortet sier 1M) | **Inn 22.12.2026** (Public Preview), tok den raske plassen fra `ministral-14b-2512` (lagrede valg består). $0.105/$0.30. test:live 9/9. Ingen `reasoning_effort` dokumentert |
 | Mistral | ~~`mistral-medium-2604`~~ | 256K (model-card docs.mistral.ai/models/model-cards/mistral-medium-3-5-26-04, verifisert 13.8.2026; **id-en rettet 5.10.2026**, se review) | **UT av menyen 2.11.2026** — docs.mistral.ai/models/mistral-medium-3-5-26-04 har fått en pensjonerings-merknad ordrett «This model is deprecated. Use Mistral Large 4 for new integrations.», deprecation-dato 31.10.2026 (allerede passert), retirement 30.4.2027 (datoene fra den samlede oversikten, docs.mistral.ai/getting-started/models). docs.mistral.ai/inference/model-lifecycle bekrefter at en deprecated modell fortsatt svarer fram til retirement — samme mønster som Anthropics «Legacy models». Beholdt i `MODEL_CONTEXT_TOKENS` og `MISTRAL_REASONING_RE`/`MISTRAL_BLIND_WHEN_REASONING_RE` for et lagret valg. `reasoning_effort` high/none fortsatt dokumentert (docs.mistral.ai/capabilities/reasoning). Alias `mistral-medium-latest`/`mistral-medium-3-5` |
 | Mistral | `ministral-14b-2512` | 256K (model-card docs.mistral.ai/models/model-cards/ministral-3-14b-25-12, lest 5.10.2026) | **Inn 5.10.2026** som rask modell: test:live 7/7 (svar 1,1 s, sitat, bildet lest «Rød.»), ingen reasoning_effort (ikke dokumentert, ikke sendt). $0.2/$0.2. Alias `ministral-14b-latest`. Apache 2.0 |
 | Mistral | ~~`mistral-small-2603`~~ | — (utenfor koden; vinduet står i model-card) | **IKKE kuratert** fra 5.10.2026 (var inne noen timer samme dag): blind for bilder under `reasoning_effort: "high"`, og under `none` kalte den et rødt kvadrat «et blankt dokument» med assistentens systemprompt — test:live 6/7 to ganger. `MISTRAL_REASONING_RE`/`MISTRAL_BLIND_WHEN_REASONING_RE` dekker den fortsatt for et lagret/skrevet valg. $0.15/$0.6 |
@@ -1682,6 +1684,33 @@ platform.claude.com/docs/en/models/{opus,sonnet}-5-6/{overview,whats-new-*},
   retention uten unntak får 400 fra Opus 5.6.
 - **Uverifisert:** ingen live forespørsel med nøkkel, og websøk-verktøyets
   versjon er ikke dokumentert per modell (vi sender samme som til 5.5).
+
+## Full gjennomgang 22.12.2026 (bedt om av Emil)
+
+Alle leverandørers dokumentasjon lest, og test:live med appens nøkler. Disse
+radene overstyrer eldre tekst og de åpne spørsmålene de svarer på.
+
+- **Gemini 4 Carbon:** tenkenivåer lukket. aistudio.google.com/docs/openai sin
+  «Gemini 4»-kolonne omfatter Carbon (navngitt i `minimal`-fotnoten): low,
+  medium, high, ingen av. Lagt i begge regex. **Ikke prøvd live** (429, ingen
+  gratiskvote).
+- **Mistral Large 4:** docs.mistral.ai/models/mistral-large-4-0 oppgir nå
+  `reasoning_effort` low/medium/high (standard high), ingen `none`. Lagt i
+  begge regex; test:live besto på medium, high og av (→ low).
+- **Mistral 5 Nano/Flash:** lukket, se tabellen over hostede tjenester.
+- **Claude Opus/Sonnet 5.6, Haiku 5.5, Fable 5.2:** test:live 36/36; 5.6 også
+  med av, og Opus 5.6 med max, uten degrade-retry.
+- **Gemini Helium** 9/9 (xhigh/av ikke prøvd, 503). 3.8 Flash overbelastet,
+  Carbon/Neon/3.1 Pro 429.
+- **OpenAI og xAI:** ingen nyere modeller, ingen utfasing av våre. Ingen
+  kreditt på kontoene, så ingenting prøvd live.
+- **Gemini 3.1 Pro Preview:** ikke lenger dyrere enn Carbon (Carbon er $4/$20
+  fra 1.12.2026), så grunnlaget for å fjerne den er borte. Beholdt.
+- **Åpent, Gemini 3.8 Flash:** fra 1.1.2027 koster den det samme som Helium
+  ($1.50/$7.50). Vurder da om den fortsatt fortjener plassen og «Anbefalt».
+- **Åpent, Groq:** `openai/gpt-oss-120b`/`-20b` oppgis som **kun tekst inn**
+  (console.groq.com/docs/model/…), i strid med kuratert-regel 2.
+  Bildemodellene deres er bare Preview. Ikke prøvd (ingen nøkkel). Emils valg.
 
 ## Standardmodeller og fallback (Emil, 27.9.2026)
 

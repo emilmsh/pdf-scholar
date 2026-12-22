@@ -266,9 +266,15 @@ export const MODELS: Record<
   // context-floor table further down, and in MISTRAL_REASONING_RE/
   // MISTRAL_BLIND_WHEN_REASONING_RE, for a stored selection — same pattern as
   // every other same-slot replacement in this file.
+  // Mistral 5 Flash and Nano added 2026-12-22 (public preview; text+image in),
+  // 9/9 each in test:live with Emil's key. $0.21/$0.60 and $0.105/$0.30 per
+  // MTok (docs.mistral.ai/inference/pricing). Nano took Ministral 3 14B's fast
+  // seat: newer generation, half the input price. No reasoning_effort is sent —
+  // none is documented for either.
   mistral: [
     { id: 'mistral-large-4', label: 'Mistral Large 4', short: 'Mistral Large 4', hint: 'ai.modelHintCapable' },
-    { id: 'ministral-14b-2512', label: 'Ministral 3 14B', short: 'Ministral 14B', hint: 'ai.modelHintFast' }
+    { id: 'mistral-5-flash', label: 'Mistral 5 Flash', short: 'Mistral 5 Flash', hint: 'ai.modelHintValue' },
+    { id: 'mistral-5-nano', label: 'Mistral 5 Nano', short: 'Mistral 5 Nano', hint: 'ai.modelHintFast' }
   ],
   // Groq's PRODUCTION tier only (their own designation) — the Llama pair was
   // deprecated 2026-06-17 with gpt-oss as the named replacement
@@ -512,7 +518,11 @@ const MODEL_CONTEXT_TOKENS: Record<string, number> = {
   // Mistral Large 4 (2026-11-02): the model card says 1M, OpenRouter's listing
   // 524 288, and neither is /v1/models or a changelog — floored to 500K, the
   // cheap direction (an early excerpt) rather than a mid-question refusal
-  'mistral-large-4': 500_000
+  'mistral-large-4': 500_000,
+  // Mistral 5 (2026-12-22): the model cards say 1M; same cautious floor as
+  // Large 4 until a second source says so
+  'mistral-5-flash': 500_000,
+  'mistral-5-nano': 500_000
 }
 
 const PROVIDER_CONTEXT_FLOOR: Record<AiProviderId, number> = {
