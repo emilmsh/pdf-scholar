@@ -609,11 +609,11 @@ section('the efforts offered are the ones each model takes (thinkingLevels)')
   ok(levels('gemini', 'gemini-4-hydrogen') === 'low medium high xhigh', 'Gemini 4 Hydrogen: low to xhigh')
   ok(levels('gemini', 'gemini-helium') === 'low medium high xhigh', 'Gemini Helium: low to xhigh')
   ok(levels('gemini', 'gemini-4-argon') === 'low medium high', 'Gemini 4 Argon: low to high')
-  ok(levels('gemini', 'gemini-4-carbon') === '', 'Gemini 4 Carbon: no control is sent, so none is offered')
+  ok(levels('gemini', 'gemini-4-carbon') === 'low medium high', 'Gemini 4 Carbon: low to high')
   ok(levels('groq', 'openai/gpt-oss-120b') === 'low medium high', 'gpt-oss on Groq: low to high')
   // Mistral: off and on
   ok(levels('mistral', 'mistral-medium-2604') === 'off high', 'Mistral Medium 3.5: off or high')
-  ok(levels('mistral', 'mistral-large-4') === '', 'Mistral Large 4: none')
+  ok(levels('mistral', 'mistral-large-4') === 'low medium high', 'Mistral Large 4: low to high')
   // Anthropic: the family rule, and the API's own list when there is one
   ok(levels('anthropic', 'claude-sonnet-5') === four, 'Sonnet 5: the four')
   ok(levels('anthropic', 'claude-haiku-5-5') === four, 'Haiku 5.5 takes effort, and is offered it')
@@ -629,7 +629,7 @@ section('the efforts offered are the ones each model takes (thinkingLevels)')
   ok(effectiveThinking('xai', 'grok-4.7', 'max') === 'xhigh', '«Maximum» where xhigh is the top is xhigh')
   ok(effectiveThinking('mistral', 'mistral-medium-2604', 'low') === 'high', '«Low» on Mistral is on')
   ok(effectiveThinking('openai', 'gpt-6-ui-test', 'max') === 'high', '«Maximum» on a model with the four is high')
-  ok(effectiveThinking('gemini', 'gemini-4-carbon', 'max') === 'max', 'with no control the preference is left alone')
+  ok(effectiveThinking('gemini', 'gemini-3.8-flash', 'max') === 'max', 'with no control the preference is left alone')
   for (const provider of Object.keys(PROVIDER_PROFILES)) {
     for (const model of ['gpt-6.2-astra', 'claude-fable-5-2', 'grok-4.3', 'mistral-medium-2604', 'x']) {
       const offered = thinkingLevels(provider, model)
@@ -1416,7 +1416,7 @@ for (const [svc, info] of Object.entries(COMPAT_SERVICES)) {
   ok(calls[0]?.body?.reasoning_effort === 'low', `gemini-helium off → low (got ${calls[0]?.body?.reasoning_effort})`)
   responder = () => chatCompletionsSse({ deltas: ['ok'] })
   await run({ provider: 'gemini', models: geminiModel('gemini-4-carbon') })
-  ok(calls[0]?.body?.reasoning_effort === undefined, 'gemini-4-carbon sends no reasoning_effort (unverified)')
+  ok(calls[0]?.body?.reasoning_effort === 'medium', 'gemini-4-carbon gets reasoning_effort')
 
   // Mistral documents exactly two reasoning_effort values, high and none
   // (docs.mistral.ai/capabilities/reasoning, 2026-10-05): every «on» level is
