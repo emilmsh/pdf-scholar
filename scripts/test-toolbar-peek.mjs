@@ -7,6 +7,12 @@
 // slip of a few pixels past its lower edge lost it, and the pointer could be
 // back on a toolbar that kept on sliding away under it. Now
 //   · leaving it arms a short wait, and coming back within the wait keeps it,
+//   · the wait is for a pointer at REST (Emil, 2026-12-22; Edge's PDF viewer
+//     does the same): every move starts it over, except the pixel or two of a
+//     resting hand and a drag with the button down, which is work on the page,
+//   · the top 20 px of the page bring it out at once, as in Edge, and the empty
+//     part of the tab strip once the pointer has rested there — not while it
+//     passes, not over the window's own buttons, not while the window is dragged,
 //   · staying away tucks it — also when the pointer was never ON it: brought
 //     out from the tab strip above and left without crossing it, the toolbar
 //     used to stay out for good (nothing had entered it, so nothing left it),
@@ -65,7 +71,13 @@ const state = (send) =>
               top: r.top, height: wrap.offsetHeight, x: r.left + r.width / 2 };`
   )
 const shown = async (send) => !(await state(send)).tucked
-const move = (send, x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.round(x), y: Math.round(y) })
+const move = (send, x, y, held = false) =>
+  send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: Math.round(x),
+    y: Math.round(y),
+    ...(held ? { button: 'left', buttons: 1 } : {})
+  })
 
 /** Main's own console: lets the test say where the system's pointer is */
 async function mainPointer() {
@@ -124,7 +136,7 @@ async function run() {
       'the pages'
     )
     const x = s.x
-    // Heights down the window: the strip above the toolbar that reveals it,
+    // Heights down the window: the top of the page, which reveals it,
     // the toolbar itself, a slip just past its lower edge, and the page
     const strip = s.top + 5
     const onBar = s.top + s.height / 2
@@ -182,7 +194,45 @@ async function run() {
     check('the toolbar waits a beat', await shown(send))
     await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
     const took = Date.now() - left
-    check('then tucks', took >= 250 && took < 1200, `after ${took} ms`)
+    check('then tucks', took >= 450 && took < 1300, `after ${took} ms`)
+
+    // A pointer still on the move is not a decision yet
+    const bringOut = async () => {
+      await move(send, x, strip)
+      await waitFor(() => state(send), (v) => !v.tucked, 'the peek')
+      await move(send, x, onBar)
+      await sleep(300)
+    }
+    await bringOut()
+    for (let i = 0; i < 10; i++) {
+      await move(send, x + i * 12, page + (i % 2) * 20)
+      await sleep(150)
+    }
+    check('a pointer that keeps moving over the page keeps it out', await shown(send), '1.5 s')
+    const still = Date.now()
+    await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
+    check('…until it comes to rest', Date.now() - still >= 300, `${Date.now() - still} ms after the last move`)
+
+    await bringOut()
+    await move(send, x, page)
+    for (let i = 0; i < 6; i++) {
+      await sleep(150)
+      await move(send, x + (i % 2), page)
+    }
+    check('a hand that only trembles is at rest', !(await shown(send)))
+
+    await bringOut()
+    await move(send, x, page)
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: Math.round(x), y: Math.round(page), button: 'left', buttons: 1, clickCount: 1 })
+    for (let i = 0; i < 7; i++) {
+      await sleep(130)
+      await move(send, x + i * 10, page + i * 4, true)
+    }
+    check('dragging over the text does not hold it out', !(await shown(send)))
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: Math.round(x + 60), y: Math.round(page + 24), button: 'left', clickCount: 1 })
+    await evaluate(send, `getSelection().removeAllRanges(); return 0`)
+    await sleep(100)
+    await key(send, 'Escape', 'Escape', 27)
 
     // Brought out from the tab strip above it, and left in one move that never
     // touches the toolbar itself
@@ -205,7 +255,7 @@ async function run() {
     await sleep(350)
     await move(send, x, slip)
     // The moment it starts to go, the pointer is back where the toolbar still
-    // is on screen — below the 14 px strip that reveals a tucked one
+    // is on screen — below the 20 px strip that reveals a tucked one
     await evaluate(
       send,
       `const wrap = document.querySelector('.tab-view.active .toolbar-wrap');
@@ -224,12 +274,12 @@ async function run() {
     await move(send, x, page)
     await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
     await sleep(600)
-    await move(send, x, onBar + 2)
+    await move(send, x, s.top + 24)
     await sleep(250)
     check('once it is gone, a pointer at that height is over the page and reveals nothing', !(await shown(send)))
-    await move(send, x, strip)
+    await move(send, x, s.top + 18)
     await waitFor(() => state(send), (v) => !v.tucked, 'the peek')
-    check('the top of the window still does', true)
+    check('the top 20 px still do', true)
 
     // ---------- 6. In the window's title bar ----------
     // The pointer goes from the toolbar up into the empty part of the tab
@@ -262,6 +312,44 @@ async function run() {
     await pointer.set(null)
     await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
     check('out through the top of the window it tucks', true)
+
+    // And brought OUT from there: the pointer leaves the page straight into
+    // the empty strip, past the 20 px that would have caught it
+    const midStrip = Math.round(s.top / 2)
+    await move(send, x, page)
+    await pointer.set({ x: Math.round(x), y: midStrip })
+    await leavePage()
+    for (let i = 1; i <= 8; i++) {
+      await sleep(90)
+      await pointer.set({ x: Math.round(x) + i * 14, y: midStrip })
+    }
+    check('a pointer passing through the strip does not bring it out', !(await shown(send)))
+    const rested = Date.now()
+    await waitFor(() => state(send), (v) => !v.tucked, 'the peek from the strip', 3000)
+    check('…one that comes to rest there does', Date.now() - rested >= 200, `after ${Date.now() - rested} ms`)
+    await sleep(900)
+    check('…and it stays while the pointer does', await shown(send))
+    await pointer.set(null)
+    await waitFor(() => state(send), (v) => v.tucked, 'the toolbar to tuck', 3000)
+
+    const buttons = await evaluate(send, `const o = navigator.windowControlsOverlay; if (!o?.visible) return null; const r = o.getTitlebarAreaRect(); return r.right < innerWidth - 20 ? (r.right + innerWidth) / 2 : null`)
+    if (buttons !== null) {
+      await move(send, x, page)
+      await pointer.set({ x: Math.round(buttons), y: midStrip })
+      await leavePage()
+      await sleep(900)
+      check("resting on the window's own buttons does not", !(await shown(send)))
+      await pointer.set(null)
+      await sleep(200)
+    }
+    await move(send, x, page)
+    await pointer.set({ x: Math.round(x), y: midStrip })
+    await leavePage()
+    await sleep(120)
+    await move(send, x, page - 30)
+    const asks = await pointer.asked()
+    await sleep(700)
+    check('back on the page before it has rested: nothing comes, and main is left alone', !(await shown(send)) && (await pointer.asked()) === asks)
     await move(send, x, page)
     await move(send, x, strip)
     await waitFor(() => state(send), (v) => !v.tucked, 'the peek')

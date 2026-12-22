@@ -2259,7 +2259,7 @@ html.touch-ui .convs-row {
   top: 0;
   left: 0;
   right: 0;
-  height: 14px;
+  height: 20px; /* TOOLBAR_REVEAL_PX in PdfViewer.tsx */
   z-index: 29;
 }
 

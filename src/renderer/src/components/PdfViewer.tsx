@@ -577,10 +577,19 @@ async function printViaHiddenFrame(url: string): Promise<boolean> {
  *  enough to see which tool lit up, short enough that it never feels like the
  *  toolbar came back. The HUD's own idle fade is 2.6 s; this sits with it. */
 const KEY_PEEK_MS = 2500
-/** A peeked toolbar the pointer has left stays this long before it tucks
- *  (issue #224): a slip past its lower edge is not a decision to put it away,
- *  and coming back within the time keeps it */
-const TOOLBAR_LEAVE_MS = 350
+/** A peeked toolbar tucks once the pointer has left it and then RESTED this
+ *  long (issue #224; Emil, 2026-12-22): a slip past its lower edge is not a
+ *  decision to put it away, and while the pointer is still on the move the
+ *  reader may be on the way back. Edge's PDF viewer has the same rule with
+ *  2 s; ours lies over the text, so it is shorter. */
+const TOOLBAR_LEAVE_MS = 500
+/** The top of the page that brings a tucked toolbar out: Edge's 20 px */
+const TOOLBAR_REVEAL_PX = 20
+/** In the empty part of the tab strip the pointer must rest this long before
+ *  it brings the toolbar out: people go there to move or close the window too */
+const TOOLBAR_STRIP_REST_MS = 300
+/** A hand resting on the mouse still moves it a pixel or two */
+const POINTER_REST_PX = 3
 /** How long the toolbar takes to slide away — the `.toolbar-wrap` transition
  *  in app.css. While it does, the strip it is leaving still brings it back. */
 const TOOLBAR_SLIDE_MS = 220
@@ -2645,6 +2654,11 @@ export default function PdfViewer({
   // exactly like one that left the window. So before it tucks the toolbar asks
   // main where the pointer is, and stays for as long as it rests anywhere
   // between the top of the window and the toolbar's lower edge.
+  //
+  // The same question brings a tucked toolbar out from up there: the pointer
+  // that leaves the page is followed for as long as it is in the strip, and
+  // once it has rested the toolbar comes. A quick flick upwards ends in the
+  // strip, past the 20 px of page that would have caught it.
   const toolbarLeaveTimerRef = useRef<number | null>(null)
   const toolbarTuckedAtRef = useRef(0)
   const pointerOnToolbarRef = useRef(false)
@@ -2653,15 +2667,19 @@ export default function PdfViewer({
   /** Which wait is the current one: an answer from main that comes after the
    *  wait it was asked for was called off must neither tuck nor wait on */
   const toolbarWaitRef = useRef(0)
+  /** Where the pointer was when the running wait began; null = none runs */
+  const toolbarRestRef = useRef<{ x: number; y: number } | null>(null)
   const holdToolbar = useCallback(() => {
     toolbarWaitRef.current++
+    toolbarRestRef.current = null
     if (toolbarLeaveTimerRef.current === null) return
     window.clearTimeout(toolbarLeaveTimerRef.current)
     toolbarLeaveTimerRef.current = null
   }, [])
-  const leaveToolbar = useCallback(() => {
+  const leaveToolbar = useCallback((from: { x: number; y: number }) => {
     if (!immersiveRef.current) return
     holdToolbar()
+    toolbarRestRef.current = from
     const wait = toolbarWaitRef.current
     const over = (): boolean =>
       wait !== toolbarWaitRef.current ||
@@ -2679,6 +2697,7 @@ export default function PdfViewer({
             if (over()) return
             const top = viewerRootRef.current?.getBoundingClientRect().top ?? 0
             if (at && at.y <= top + (toolbarWrapRef.current?.offsetHeight ?? 0)) return arm()
+            toolbarRestRef.current = null
             toolbarTuckedAtRef.current = performance.now()
             setToolbarPeek(false)
           })
@@ -2689,12 +2708,54 @@ export default function PdfViewer({
   useEffect(() => holdToolbar, [holdToolbar])
   useEffect(() => {
     if (!active || !immersive) return
+    let strip = 0
+    let stripTimer: number | undefined
+    const stopStrip = (): void => {
+      strip++
+      window.clearTimeout(stripTimer)
+    }
+    // Measured on the screen, not in the window: a window being dragged by its
+    // title bar goes along with the pointer, which is not resting then
+    const followStrip = (): void => {
+      stopStrip()
+      const mine = strip
+      let rest: { x: number; y: number; since: number } | null = null
+      const look = (): void => {
+        void bridge
+          .pointerInWindow()
+          .catch(() => null)
+          .then((at) => {
+            if (mine !== strip || !at) return
+            const top = viewerRootRef.current?.getBoundingClientRect().top ?? 0
+            if (at.y >= top) return
+            // Not over the window's own buttons, which are on their way to a click
+            const bar = (
+              navigator as { windowControlsOverlay?: { visible: boolean; getTitlebarAreaRect(): DOMRect } }
+            ).windowControlsOverlay
+            const free = bar?.visible ? bar.getTitlebarAreaRect() : null
+            const now = performance.now()
+            const x = at.x + window.screenX
+            const y = at.y + window.screenY
+            if (free && (at.x < free.left || at.x > free.right)) rest = null
+            else if (!rest || Math.hypot(x - rest.x, y - rest.y) > POINTER_REST_PX) rest = { x, y, since: now }
+            else if (now - rest.since >= TOOLBAR_STRIP_REST_MS) {
+              toolbarPeekRef.current = true
+              setToolbarPeek(true)
+              leaveToolbar({ x: at.x, y: at.y })
+              return
+            }
+            stripTimer = window.setTimeout(look, 100)
+          })
+      }
+      look()
+    }
     const onMove = (e: MouseEvent): void => {
+      stopStrip()
       const top = viewerRootRef.current?.getBoundingClientRect().top ?? 0
       const wrap = toolbarWrapRef.current
       const sliding = performance.now() - toolbarTuckedAtRef.current < TOOLBAR_SLIDE_MS
-      const bar = Math.max(14, wrap?.offsetHeight ?? 0)
-      const inStrip = e.clientY <= top + (sliding ? bar : 14)
+      const bar = Math.max(TOOLBAR_REVEAL_PX, wrap?.offsetHeight ?? 0)
+      const inStrip = e.clientY <= top + (sliding ? bar : TOOLBAR_REVEAL_PX)
       // The toolbar's own band, by where it lies rather than by what the
       // pointer hit: for a moment after the reveal the toolbar is still
       // `pointer-events: none`, and a pointer that came to rest on it in that
@@ -2715,20 +2776,30 @@ export default function PdfViewer({
         }
       } else if (pointerOnToolbarRef.current) {
         pointerOnToolbarRef.current = false
-        leaveToolbar()
+        leaveToolbar({ x: e.clientX, y: e.clientY })
+      } else if (toolbarRestRef.current && e.buttons === 0) {
+        // Still on the move: the wait starts over. With a button down the
+        // pointer is at work on the page — marking text the toolbar may lie
+        // over — and the wait runs out as it was.
+        const from = toolbarRestRef.current
+        if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > POINTER_REST_PX)
+          leaveToolbar({ x: e.clientX, y: e.clientY })
       }
     }
-    // Out of the window altogether: no further move will say so
-    const onOut = (): void => {
-      if (!pointerOnToolbarRef.current) return
-      pointerOnToolbarRef.current = false
-      leaveToolbar()
+    // Out of the page: into the title bar, or out of the window altogether.
+    // No further move will say which.
+    const onOut = (e: MouseEvent): void => {
+      if (pointerOnToolbarRef.current) {
+        pointerOnToolbarRef.current = false
+        leaveToolbar({ x: e.clientX, y: e.clientY })
+      } else if (!toolbarPeekRef.current) followStrip()
     }
     window.addEventListener('mousemove', onMove)
     document.documentElement.addEventListener('mouseleave', onOut)
     return () => {
       window.removeEventListener('mousemove', onMove)
       document.documentElement.removeEventListener('mouseleave', onOut)
+      stopStrip()
       pointerOnToolbarRef.current = false
     }
   }, [active, immersive, holdToolbar, leaveToolbar])
