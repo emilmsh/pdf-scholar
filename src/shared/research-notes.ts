@@ -82,8 +82,9 @@ export function plausibleTitle(raw: unknown): string | undefined {
   if (t.length < 4 || t.length > 300) return undefined
   if (/^(microsoft (word|powerpoint) - |untitled\b)/i.test(t)) return undefined
   if (/\.(pdf|docx?|tex|dvi|ps|indd|pages|odt|rtf)$/i.test(t)) return undefined
-  // A bare identifier (a manuscript number, a hash) is not a title
-  if (!/\s/.test(t) && !/[a-zæøå]{4}/i.test(t)) return undefined
+  // A bare identifier (a manuscript number, a hash) is not a title; allow
+  // CJK titles which normally contain no whitespace.
+  if (!/\s/.test(t) && !/[a-zæøå]{4}/i.test(t) && !/\p{Script=Han}{2}/u.test(t)) return undefined
   return t
 }
 

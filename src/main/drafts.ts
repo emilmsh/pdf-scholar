@@ -7,6 +7,7 @@
 import { app } from 'electron'
 import { createHash } from 'node:crypto'
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -38,12 +39,23 @@ export function hasDraft(originalPath: string): boolean {
   return existsSync(draftPathFor(originalPath))
 }
 
+function makeWritableSync(filePath: string): void {
+  try {
+    chmodSync(filePath, 0o666)
+  } catch {
+    // Best-effort: non-existent or non-chmodable filesystem
+  }
+}
+
 /** The path engine writes should target; creates the draft copy on first use */
 export function ensureDraft(originalPath: string): string {
   const draft = draftPathFor(originalPath)
   if (!existsSync(draft)) {
     mkdirSync(draftDir(), { recursive: true })
     copyFileSync(originalPath, draft)
+    // Windows copyFileSync preserves the ReadOnly bit (common on WeChat and
+    // downloaded PDFs); a read-only draft makes flush() rename fail with EPERM.
+    makeWritableSync(draft)
     try {
       writeFileSync(
         baselinePathFor(originalPath),
@@ -53,6 +65,9 @@ export function ensureDraft(originalPath: string): string {
       // Best-effort — a missing baseline just means the external-change
       // check below stays silent (no false positive, no crash).
     }
+  } else {
+    // Also heal pre-existing read-only drafts created before this fix
+    makeWritableSync(draft)
   }
   return draft
 }
@@ -91,12 +106,33 @@ export function saveDraft(originalPath: string): void {
   const target = toLongPath(originalPath)
   const tmp = `${target}.pdfx-tmp`
   copyFileSync(draft, tmp)
-  renameSync(tmp, target)
+  makeWritableSync(tmp)
+  try {
+    try {
+      renameSync(tmp, target)
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code === 'EPERM' || code === 'EACCES') {
+        // On Windows, renaming over a ReadOnly original (e.g. WeChat files)
+        // throws EPERM until the target's ReadOnly attribute is cleared.
+        makeWritableSync(target)
+        renameSync(tmp, target)
+      } else {
+        throw err
+      }
+    }
+  } catch (err) {
+    rmSync(tmp, { force: true })
+    throw err
+  }
+  makeWritableSync(draft)
   rmSync(draft, { force: true })
   rmSync(baselinePathFor(originalPath), { force: true })
 }
 
 export function discardDraft(originalPath: string): void {
-  rmSync(draftPathFor(originalPath), { force: true })
+  const draft = draftPathFor(originalPath)
+  makeWritableSync(draft)
+  rmSync(draft, { force: true })
   rmSync(baselinePathFor(originalPath), { force: true })
 }

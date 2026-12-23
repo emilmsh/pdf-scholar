@@ -91,6 +91,31 @@ interface WrapLine {
  *  never clipped text. The same slack is what lets a card be CUT on one of
  *  these lines: the head holds at most as many real lines as estimated, so
  *  it fits the room it was cut for. */
+const isWideChar = (ch: string): boolean => /[\u2E80-\u9FFF\uF900-\uFAFF\uFF00-\uFFEF]/.test(ch)
+
+function charUnits(ch: string): number {
+  return isWideChar(ch) ? 1.85 : 1
+}
+
+function splitLongToken(token: string, maxUnits: number): string[] {
+  const chunks: string[] = []
+  let cur = ''
+  let units = 0
+  for (const ch of token) {
+    const u = charUnits(ch)
+    if (units + u > maxUnits && cur.length > 0) {
+      chunks.push(cur)
+      cur = ch
+      units = u
+    } else {
+      cur += ch
+      units += u
+    }
+  }
+  if (cur.length > 0) chunks.push(cur)
+  return chunks
+}
+
 function wrapEstimate(text: string, widthPt: number): WrapLine[] {
   const charsPerLine = Math.max(8, Math.floor(widthPt / (FONT_SIZE * 0.55)))
   const lines: WrapLine[] = []
@@ -105,11 +130,30 @@ function wrapEstimate(text: string, widthPt: number): WrapLine[] {
     let current: string[] = []
     let length = 0
     for (const word of words) {
-      const next = length === 0 ? word.length : length + 1 + word.length
+      let wordUnits = 0
+      for (const ch of word) wordUnits += charUnits(ch)
+      if (wordUnits > charsPerLine) {
+        if (current.length > 0) {
+          lines.push({ text: current.join(' '), paragraphEnd: false })
+          current = []
+          length = 0
+        }
+        const parts = splitLongToken(word, charsPerLine)
+        for (let i = 0; i < parts.length - 1; i++) {
+          lines.push({ text: parts[i]!, paragraphEnd: false })
+        }
+        const tail = parts[parts.length - 1]!
+        let tailUnits = 0
+        for (const ch of tail) tailUnits += charUnits(ch)
+        current = [tail]
+        length = tailUnits
+        continue
+      }
+      const next = length === 0 ? wordUnits : length + 1 + wordUnits
       if (next > charsPerLine && length > 0) {
         lines.push({ text: current.join(' '), paragraphEnd: false })
         current = [word]
-        length = word.length
+        length = wordUnits
       } else {
         current.push(word)
         length = next
