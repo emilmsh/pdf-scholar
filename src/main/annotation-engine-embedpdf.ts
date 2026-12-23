@@ -13,7 +13,7 @@
 //   STABLE through saveAsCopy — so the renderer's numeric-id contract holds.
 // - saveAsCopy is a full rewrite (no incremental save): ~0.4 s on a 20 MB doc,
 //   measured in scripts/engine-bench.mjs. Acceptable; writes are async in main.
-import { chmod, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import type {
@@ -94,10 +94,11 @@ function getEngine(): Promise<PdfiumNative> {
     // createRequire survives both the CJS main bundle and plain-Node ESM tests
     const wasmPath = createRequire(import.meta.url).resolve('@embedpdf/pdfium/pdfium.wasm')
     const wasmBinary = await readFile(wasmPath)
-    // Pass an ASCII thisProgram so Emscripten does not adopt process.argv[1]
-    // (which in packaged Electron is the opened PDF path and triggers
-    // `Aborted(Assertion failed)` on Windows when the path has non-ASCII
-    // characters like Chinese or Norwegian letters).
+    // Emscripten names its program after process.argv[1] unless told otherwise,
+    // and in the installed app that is the PDF it was started with. A name with
+    // a character beyond Latin-1 (Chinese, Polish, a dash or a curly quote)
+    // then fails an assertion, and nothing could be annotated until the app was
+    // started some other way (PR #235).
     const pdfium = await init({
       wasmBinary,
       thisProgram: 'pdfium'
@@ -135,9 +136,9 @@ const cache = new DocCache<OpenDoc>({
   },
   flush: async ({ engine, doc }, path) => {
     const saved = await engine.saveAsCopy(doc).toPromise()
-    // Atomic replace so a crash mid-write can't corrupt the draft.
-    // On Windows, a draft copied from a read-only source (e.g. WeChat) or
-    // briefly scanned by Defender can fail rename() with EPERM/EBUSY.
+    // Atomic replace so a crash mid-write can't corrupt the draft. A virus
+    // scanner holding the file for a moment makes rename() fail on Windows, so
+    // it gets a few tries.
     const tmp = `${path}.pdfx-tmp`
     await writeFile(tmp, Buffer.from(saved))
     try {
@@ -147,9 +148,6 @@ const cache = new DocCache<OpenDoc>({
           return
         } catch (err) {
           const code = (err as NodeJS.ErrnoException).code
-          if (code === 'EPERM' || code === 'EACCES') {
-            await chmod(path, 0o666).catch(() => {})
-          }
           if ((code === 'EPERM' || code === 'EACCES' || code === 'EBUSY') && attempt < 3) {
             await new Promise((r) => setTimeout(r, 50 * (attempt + 1)))
             continue

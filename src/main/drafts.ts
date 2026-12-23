@@ -39,12 +39,32 @@ export function hasDraft(originalPath: string): boolean {
   return existsSync(draftPathFor(originalPath))
 }
 
-function makeWritableSync(filePath: string): void {
+/** Let the owner write to a file, and nothing more: on Windows this clears the
+ *  read-only attribute, elsewhere every other permission bit stays as it was
+ *  (a blanket 0666 would open a private document to everyone on the machine). */
+function makeWritable(filePath: string): void {
   try {
-    chmodSync(filePath, 0o666)
+    chmodSync(filePath, (statSync(filePath).mode & 0o777) | 0o200)
   } catch {
     // Best-effort: non-existent or non-chmodable filesystem
   }
+}
+
+/** The file is marked read-only (the attribute on Windows, no owner write bit
+ *  elsewhere). Saving over one is the reader's decision, never ours. */
+export function isReadOnly(filePath: string): boolean {
+  try {
+    return (statSync(filePath).mode & 0o200) === 0
+  } catch {
+    return false
+  }
+}
+
+/** copyFileSync carries the read-only attribute along on Windows; a copy the
+ *  reader asked for is theirs to go on writing in. */
+export function copyWritable(from: string, to: string): void {
+  copyFileSync(from, to)
+  makeWritable(to)
 }
 
 /** The path engine writes should target; creates the draft copy on first use */
@@ -52,10 +72,10 @@ export function ensureDraft(originalPath: string): string {
   const draft = draftPathFor(originalPath)
   if (!existsSync(draft)) {
     mkdirSync(draftDir(), { recursive: true })
-    copyFileSync(originalPath, draft)
-    // Windows copyFileSync preserves the ReadOnly bit (common on WeChat and
-    // downloaded PDFs); a read-only draft makes flush() rename fail with EPERM.
-    makeWritableSync(draft)
+    // Writable even when the original is read-only (common on files received
+    // through WeChat): the engine replaces the draft, and on Windows a rename
+    // onto a read-only file fails with EPERM.
+    copyWritable(originalPath, draft)
     try {
       writeFileSync(
         baselinePathFor(originalPath),
@@ -66,8 +86,8 @@ export function ensureDraft(originalPath: string): string {
       // check below stays silent (no false positive, no crash).
     }
   } else {
-    // Also heal pre-existing read-only drafts created before this fix
-    makeWritableSync(draft)
+    // A draft left behind by v0.95.3 or earlier may still be read-only
+    if (isReadOnly(draft)) makeWritable(draft)
   }
   return draft
 }
@@ -95,8 +115,11 @@ export function wasModifiedExternally(originalPath: string): boolean {
   }
 }
 
-/** Copy the draft over the original (atomic replace), then drop the draft */
-export function saveDraft(originalPath: string): void {
+/** Copy the draft over the original (atomic replace), then drop the draft.
+ *  A read-only original is refused unless the reader has said yes to it
+ *  (`overReadOnly`, askReadOnlyVerdict in index.ts); its protection is then
+ *  gone for good, so the question comes once per file. */
+export function saveDraft(originalPath: string, overReadOnly = false): void {
   const draft = draftPathFor(originalPath)
   if (!existsSync(draft)) return
   // The draft is keyed by the path as given, but the file is replaced under its
@@ -105,34 +128,29 @@ export function saveDraft(originalPath: string): void {
   // renderer the long path; this covers a path that reached us any other way.
   const target = toLongPath(originalPath)
   const tmp = `${target}.pdfx-tmp`
-  copyFileSync(draft, tmp)
-  makeWritableSync(tmp)
+  const protectedMode = isReadOnly(target) ? statSync(target).mode & 0o777 : null
+  if (protectedMode !== null && !overReadOnly) throw new Error(`read-only: ${target}`)
   try {
-    try {
-      renameSync(tmp, target)
-    } catch (err) {
-      const code = (err as NodeJS.ErrnoException).code
-      if (code === 'EPERM' || code === 'EACCES') {
-        // On Windows, renaming over a ReadOnly original (e.g. WeChat files)
-        // throws EPERM until the target's ReadOnly attribute is cleared.
-        makeWritableSync(target)
-        renameSync(tmp, target)
-      } else {
-        throw err
+    copyFileSync(draft, tmp)
+    if (protectedMode !== null) makeWritable(target)
+    renameSync(tmp, target)
+  } catch (err) {
+    // Nothing was replaced: leave the folder and the protection as they were
+    if (protectedMode !== null) {
+      try {
+        chmodSync(target, protectedMode)
+      } catch {
+        /* the save's own error is the one to report */
       }
     }
-  } catch (err) {
     rmSync(tmp, { force: true })
     throw err
   }
-  makeWritableSync(draft)
   rmSync(draft, { force: true })
   rmSync(baselinePathFor(originalPath), { force: true })
 }
 
 export function discardDraft(originalPath: string): void {
-  const draft = draftPathFor(originalPath)
-  makeWritableSync(draft)
-  rmSync(draft, { force: true })
+  rmSync(draftPathFor(originalPath), { force: true })
   rmSync(baselinePathFor(originalPath), { force: true })
 }

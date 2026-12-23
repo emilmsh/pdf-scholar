@@ -1,5 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
+/** Top edge below the frameless window titlebar (`.tab-bar` / `.assistant-titlebar`),
+ *  or 8 px when no titlebar is shown (e.g. fullscreen / presentation). Keeps
+ *  floating bubbles clear of `-webkit-app-region: drag` and the OS window
+ *  controls so a dragged bubble can never get trapped under the titlebar. */
+export function draggableMinTop(): number {
+  const bar = document.querySelector<HTMLElement>('.tab-bar, .assistant-titlebar')
+  const barBottom = bar ? bar.getBoundingClientRect().bottom : 0
+  return Math.max(8, Math.ceil(barBottom) + 4)
+}
+
 /**
  * Makes a floating (`position: fixed`) bubble draggable by a handle, so it can
  * be pulled aside to read the content underneath.
@@ -20,16 +30,6 @@ import { useLayoutEffect, useRef, useState } from 'react'
  * just above — so the marked text stays readable while you compose. The user
  * can still drag it anywhere afterwards.
  */
-/** Top edge below the frameless window titlebar (`.tab-bar` / `.assistant-titlebar`),
- *  or 8 px when no titlebar is shown (e.g. fullscreen / presentation). Keeps
- *  floating bubbles clear of `-webkit-app-region: drag` and the OS window
- *  controls so a dragged bubble can never get trapped under the titlebar. */
-export function draggableMinTop(): number {
-  const bar = document.querySelector<HTMLElement>('.tab-bar, .assistant-titlebar')
-  const barBottom = bar ? bar.getBoundingClientRect().bottom : 0
-  return Math.max(8, Math.ceil(barBottom) + 4)
-}
-
 export function useDraggable<T extends HTMLElement = HTMLDivElement>(
   anchorX: number,
   anchorY: number,

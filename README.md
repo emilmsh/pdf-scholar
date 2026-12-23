@@ -398,6 +398,10 @@ Thanks to everyone who has sent a change:
   ([#189](https://github.com/emilmsh/pdf-scholar/pull/189)).
 - [@gschare](https://github.com/gschare): paper tints of your own, from a hex code
   ([#107](https://github.com/emilmsh/pdf-scholar/pull/107)).
+- [@chenspace2022-lab](https://github.com/chenspace2022-lab): annotating a PDF whose name has
+  Chinese or other non-Western characters, and read-only files
+  ([#235](https://github.com/emilmsh/pdf-scholar/pull/235)), and menus that stay clear of the
+  title bar ([#236](https://github.com/emilmsh/pdf-scholar/pull/236)).
 
 ## Citing
 
