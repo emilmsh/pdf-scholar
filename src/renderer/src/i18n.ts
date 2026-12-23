@@ -140,13 +140,22 @@ const nb = {
   'aierr.ai-chatgpt-host-failed': 'PDF Scholar for skrivebordet startet, men svarte ikke.',
   'aierr.ai-chatgpt-host-denied':
     'Nettleseren fikk ikke lov til å starte PDF Scholar for skrivebordet, så innloggingen kan ikke lånes.',
+  'aierr.ai-chatgpt-moved': 'Innloggingen med ChatGPT er lagt om. Logg inn på nytt i KI-innstillingene for å fortsette.',
   'aierr.ai-chatgpt-session-expired':
     'ChatGPT-innloggingen er utløpt eller trukket tilbake. Logg inn på nytt i KI-innstillingene.',
+  'aierr.ai-chatgpt-refused': 'OpenAI avviste forespørselen fra ChatGPT-abonnementet ditt.',
+  'aierr.ai-chatgpt-not-eligible':
+    'ChatGPT-kontoen din kan ikke brukes i andre apper. På en jobb- eller skolekonto kan administratoren måtte åpne for det. Du kan også bruke en API-nøkkel.',
+  'aierr.ai-chatgpt-unavailable': 'OpenAI fikk ikke sjekket ChatGPT-abonnementet akkurat nå. Prøv igjen om litt.',
+  'aierr.ai-chatgpt-no-model':
+    'ChatGPT-abonnementet ditt gir ikke tilgang til denne modellen. Velg en annen i modellmenyen.',
   'aierr.ai-subscription-limit':
-    'Kvoten i ChatGPT-abonnementet er brukt opp for nå. Den fylles opp igjen av seg selv. Vent til den er tilbake, eller bytt til en leverandør med API-nøkkel.',
+    'Bruksgrensen i ChatGPT er nådd. Den kan gjelde hele abonnementet eller bare PDF Scholar. Du ser den og kan endre den i ChatGPT, eller du kan bytte til en leverandør med API-nøkkel.',
   'aierr.ai-chatgpt-login-unsupported': 'Innlogging med ChatGPT finnes bare i skrivebordsappen.',
-  'aierr.ai-chatgpt-login-port-busy':
-    'Port 1455 er opptatt, trolig av en annen ChatGPT-innlogging som venter (Codex eller opencode). Fullfør eller lukk den, og prøv igjen.',
+  'aierr.ai-chatgpt-login-other-account':
+    'Du valgte en annen ChatGPT-konto i nettleseren enn den du fortsatte med. Trykk «Bruk en annen konto» for å bytte.',
+  'aierr.ai-chatgpt-login-plan-declined':
+    'Du er kjent igjen, men PDF Scholar fikk ikke lov til å bruke ChatGPT-abonnementet. Prøv igjen og godta det, eller bruk en API-nøkkel.',
   'aierr.ai-chatgpt-login-cancelled': 'Innloggingen ble avbrutt eller tok for lang tid.',
   'aierr.ai-chatgpt-login-failed': 'Innloggingen med ChatGPT mislyktes.',
   // One per ExtensionErrorCode. Fragments like engine.* — the full instructions
@@ -1054,13 +1063,23 @@ const nb = {
   'ai.providerMock': 'Test uten nøkkel (mock)',
   'ai.providerCompat': 'Egendefinert / lokal (OpenAI-kompatibel)',
   'ai.providerChatgpt': 'ChatGPT-abonnement',
-  'ai.chatgptLogin': 'Logg inn med ChatGPT',
+  'ai.chatgptLogin': 'Fortsett med ChatGPT',
   'ai.chatgptWaiting': 'Venter på nettleseren …',
   'ai.chatgptSignedIn': 'Logget inn som {account}',
   'ai.chatgptLogout': 'Logg ut',
-  'ai.chatgptHint': 'Bruker kvoten i Plus/Pro-abonnementet, ingen API-kostnad. Uoffisiell vei, og ChatGPT-vilkårene gjelder.',
+  'ai.chatgptLogoutUnconfirmed':
+    'Du er logget ut her, men OpenAI bekreftet det ikke. Du kan koble fra PDF Scholar i innstillingene i ChatGPT.',
+  'ai.chatgptLast': 'Sist brukt: {account}',
+  'ai.chatgptUse': 'Bruk {account}',
+  'ai.chatgptOther': 'Bruk en annen konto',
+  'ai.chatgptMoved': 'Innloggingen med ChatGPT er lagt om til OpenAIs egen løsning. Logg inn på nytt for å fortsette.',
+  'ai.chatgptUsing': 'Bruker ChatGPT-abonnementet',
+  'ai.chatgptManage': 'Administrer bruk',
+  'ai.chatgptHint':
+    'Bruker ChatGPT-abonnementet ditt, uten API-kostnad. Spørsmålene og dokumentteksten sendes til OpenAI.',
+  'ai.chatgptPrivacy': 'Personvern',
   'ai.chatgptHintTip':
-    'Samme innlogging som Codex og opencode bruker. OpenAI tillater den i dag, men har ingen avtale om den og kan stenge den. Det du sender behandles etter ChatGPT-vilkårene (ikke API-vilkårene), så innstillingen for modelltrening på ChatGPT-kontoen din gjelder.',
+    'Du logger inn i nettleseren, på OpenAIs egen side. Bruken trekkes fra abonnementet, og fra kreditt hvis du tillater det i ChatGPT. En jobbkonto kan kreve at administratoren åpner for PDF Scholar.',
   'ai.chatgptDesktopOnly': 'Bare i skrivebordsappen.',
   'ai.chatgptBorrow': 'Bruk innloggingen fra skrivebordsappen',
   'ai.chatgptBorrowed': 'Logget inn som {account} via skrivebordsappen',
@@ -1695,13 +1714,21 @@ const en: Dict = {
   'aierr.ai-chatgpt-host-failed': 'PDF Scholar for desktop started but did not answer.',
   'aierr.ai-chatgpt-host-denied':
     'The browser was not allowed to start PDF Scholar for desktop, so its sign-in can’t be borrowed.',
+  'aierr.ai-chatgpt-moved': 'Signing in with ChatGPT has changed. Sign in again from the AI settings to continue.',
   'aierr.ai-chatgpt-session-expired':
     'The ChatGPT sign-in has expired or was revoked. Sign in again from the AI settings.',
+  'aierr.ai-chatgpt-refused': 'OpenAI refused the request from your ChatGPT plan.',
+  'aierr.ai-chatgpt-not-eligible':
+    'Your ChatGPT account cannot be used in other apps. On a work or school account an administrator may have to allow it. You can also use an API key.',
+  'aierr.ai-chatgpt-unavailable': 'OpenAI could not check your ChatGPT plan just now. Try again in a moment.',
+  'aierr.ai-chatgpt-no-model': 'Your ChatGPT plan does not include this model. Pick another one in the model menu.',
   'aierr.ai-subscription-limit':
-    'Your ChatGPT plan’s usage allowance is spent for now. It refills on its own — wait for it, or switch to a provider with an API key.',
+    'You have reached your ChatGPT usage limit. It may apply to the whole plan or only to PDF Scholar. See and change it in ChatGPT, or switch to a provider with an API key.',
   'aierr.ai-chatgpt-login-unsupported': 'Signing in with ChatGPT is only available in the desktop app.',
-  'aierr.ai-chatgpt-login-port-busy':
-    'Port 1455 is in use, probably by another ChatGPT sign-in that is waiting (Codex or opencode). Finish or close it and try again.',
+  'aierr.ai-chatgpt-login-other-account':
+    'You picked another ChatGPT account in the browser than the one you continued with. Press “Use another account” to switch.',
+  'aierr.ai-chatgpt-login-plan-declined':
+    'You were recognised, but PDF Scholar was not allowed to use your ChatGPT plan. Try again and allow it, or use an API key.',
   'aierr.ai-chatgpt-login-cancelled': 'The sign-in was cancelled or took too long.',
   'aierr.ai-chatgpt-login-failed': 'Signing in with ChatGPT failed.',
   'exterr.ext-file-access': 'the browser does not let the extension read local files yet',
@@ -2542,13 +2569,23 @@ const en: Dict = {
   'ai.providerMock': 'Test without a key (mock)',
   'ai.providerCompat': 'Custom / local (OpenAI-compatible)',
   'ai.providerChatgpt': 'ChatGPT plan',
-  'ai.chatgptLogin': 'Sign in with ChatGPT',
+  'ai.chatgptLogin': 'Continue with ChatGPT',
   'ai.chatgptWaiting': 'Waiting for the browser …',
   'ai.chatgptSignedIn': 'Signed in as {account}',
   'ai.chatgptLogout': 'Sign out',
-  'ai.chatgptHint': 'Uses your Plus/Pro plan’s allowance, no API cost. Unofficial route; ChatGPT’s terms apply.',
+  'ai.chatgptLogoutUnconfirmed':
+    'You are signed out here, but OpenAI did not confirm it. You can disconnect PDF Scholar in ChatGPT’s settings.',
+  'ai.chatgptLast': 'Last used: {account}',
+  'ai.chatgptUse': 'Use {account}',
+  'ai.chatgptOther': 'Use another account',
+  'ai.chatgptMoved': 'Signing in with ChatGPT has moved to OpenAI’s own solution. Sign in again to continue.',
+  'ai.chatgptUsing': 'Using ChatGPT plan',
+  'ai.chatgptManage': 'Manage usage',
+  'ai.chatgptHint':
+    'Uses your ChatGPT plan, with no API cost. Your questions and the document’s text are sent to OpenAI.',
+  'ai.chatgptPrivacy': 'Privacy',
   'ai.chatgptHintTip':
-    'The same sign-in Codex and opencode use. OpenAI allows it today but has no agreement covering it and can close it. What you send is handled under ChatGPT’s terms (not the API’s), so your ChatGPT account’s model-training setting applies.',
+    'You sign in in the browser, on OpenAI’s own page. Usage counts against your plan, and against credits if you allow it in ChatGPT. A work account may need an administrator to allow PDF Scholar.',
   'ai.chatgptDesktopOnly': 'Desktop app only.',
   'ai.chatgptBorrow': 'Use the desktop app’s sign-in',
   'ai.chatgptBorrowed': 'Signed in as {account} via the desktop app',
@@ -3174,7 +3211,9 @@ export function errorText(e: FileError): string {
   // toast sentence, `aierr.*`, `zoterr.*` and `doierr.*` entries are whole
   // sentences shown on their own (a chat bubble; the save menu's citation
   // hint rows).
-  if (isAiErrorCode(e.code)) return t(`aierr.${e.code}`)
+  // A name this build has no words for: the desktop app the extension borrows
+  // the ChatGPT plan from may be newer than the extension
+  if (isAiErrorCode(e.code)) return t(`aierr.${e.code}`) ?? e.error
   if (isExtensionErrorCode(e.code)) return t(`exterr.${e.code}`)
   if (isZoteroErrorCode(e.code)) return t(`zoterr.${e.code}`)
   if (isDoiErrorCode(e.code)) return t(`doierr.${e.code}`)
@@ -3197,6 +3236,10 @@ const PROVIDER_SENTENCE_CODES = new Set<string>([
   'ai-model-overloaded',
   'ai-no-credit',
   'ai-subscription-limit',
+  'ai-chatgpt-refused',
+  'ai-chatgpt-not-eligible',
+  'ai-chatgpt-unavailable',
+  'ai-chatgpt-no-model',
   'ai-chatgpt-login-failed',
   'ai-chatgpt-host-failed'
 ])

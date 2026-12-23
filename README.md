@@ -292,10 +292,9 @@ the claim came from.
   (xAI), Mistral and Groq with your own key, or any OpenAI-compatible endpoint, including
   local models through Ollama or LM Studio with no key. The model menu lists a curated set
   per provider, and each answer reports the provider's token count
-- Signing in with ChatGPT Plus or Pro in the desktop app runs the assistant on the plan's
-  allowance; the browser extension uses that sign-in when the app is installed. It is an
-  unofficial route that OpenAI allows today, the same one Codex and opencode use, under
-  ChatGPT's terms
+- Continuing with ChatGPT in the desktop app runs the assistant on your own ChatGPT plan
+  instead of an API key; the browser extension uses that sign-in when the app is installed.
+  Which models and how much you can use is set by OpenAI and your plan
 
 ### Your notes in Claude, Codex and other AI tools
 

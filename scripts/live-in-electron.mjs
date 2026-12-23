@@ -81,17 +81,17 @@ app.whenReady().then(async () => {
       return finish(2)
     }
     const stored = JSON.parse(readFileSync(stateFile, 'utf8')).ai?.keys ?? {}
-    // Since v0.82.0 the ChatGPT sign-in lives in its own sealed file
-    // (src/main/chatgpt-store.ts), not under keys.chatgpt — read it from there
-    // first, the state file only for a profile the app has not migrated yet
+    // The ChatGPT sign-in lives in its own sealed file
+    // (src/main/chatgpt-store.ts), not under keys.chatgpt. One made before the
+    // official flow is not read: its tokens are for another address.
+    delete stored.chatgpt
     try {
-      const sealed = readFileSync(join(real, 'chatgpt-signin.bin'), 'utf8').trim()
+      const sealed = readFileSync(join(real, 'chatgpt-plan.bin'), 'utf8').trim()
       if (sealed) stored.chatgpt = sealed
     } catch {
-      /* no file: an older profile, or never signed in */
+      /* no file: not signed in */
     }
     const keys = {}
-    let chatgptAccountId = ''
     for (const provider of Object.keys(KEY_ENV)) {
       const blob = stored[provider]
       if (!blob) continue
@@ -103,7 +103,7 @@ app.whenReady().then(async () => {
           ? Buffer.from(blob.slice(6), 'base64').toString('utf-8')
           : safeStorage.decryptString(Buffer.from(blob, 'base64'))
         if (provider === 'chatgpt') {
-          // The sealed sign-in bundle (src/main/chatgpt-auth.ts). Only its
+          // The sealed sign-in bundle (src/main/chatgpt-oauth.ts). Only its
           // ACCESS token is spent here, and never renewed: the refresh token
           // rotates on use, and renewing it inside this throwaway profile copy
           // would leave the app itself holding a spent one — signed out.
@@ -113,7 +113,6 @@ app.whenReady().then(async () => {
             console.error('  ! chatgpt: the access token has (nearly) expired — ask one question in the app to renew it, then run again')
           } else {
             keys.chatgpt = bundle.access
-            chatgptAccountId = bundle.accountId ?? ''
           }
         }
       } catch {
@@ -136,7 +135,7 @@ app.whenReady().then(async () => {
       return finish(0)
     }
     console.log('')
-    const { failures, noKeys } = await runLiveSuite({ keys, args, chatgptAccountId })
+    const { failures, noKeys } = await runLiveSuite({ keys, args })
     exitCode = noKeys || failures === 0 ? 0 : 1
   } catch (err) {
     console.error(`live run failed: ${err instanceof Error ? err.stack : String(err)}`)

@@ -79,6 +79,7 @@ import { useResizable } from '../useResizable'
 import type { BoxSize } from '../useResizable'
 import { AssistantBody } from './ai-markdown'
 import { modelSupportsImages, prettyModelName, providerLabels } from './ai-models'
+import { UsageLimitAction } from './ChatgptUsage'
 import { FallbackChip } from './FallbackChip'
 import { AiSettings } from './AiSettings'
 import { ModelQuickMenu } from './AiModelMenu'
@@ -1914,7 +1915,15 @@ export default function AiPanel({
             </div>
             {config?.keysSupported && !aiOff && (config.provider === 'mock' || !config.hasKey[config.provider]) && (
               <div className="ai-key-callout">
-                <p>{t(config.provider === 'mock' ? 'ai.calloutMock' : 'ai.calloutNoKey')}</p>
+                <p>
+                  {t(
+                    config.provider === 'mock'
+                      ? 'ai.calloutMock'
+                      : config.provider === 'chatgpt' && config.chatgpt.moved
+                        ? 'ai.chatgptMoved'
+                        : 'ai.calloutNoKey'
+                  )}
+                </p>
                 <button
                   className="btn-primary"
                   onClick={() => {
@@ -1922,7 +1931,7 @@ export default function AiPanel({
                     setShowHistory(false)
                   }}
                 >
-                  {t('ai.calloutCta')}
+                  {t(config.provider === 'chatgpt' && config.chatgpt.moved ? 'ai.keysTitle' : 'ai.calloutCta')}
                 </button>
               </div>
             )}
@@ -2017,6 +2026,7 @@ export default function AiPanel({
                             {errorDetail({ error: m.error, code: m.errorCode })}
                           </div>
                         )}
+                        <UsageLimitAction code={m.errorCode} />
                       </div>
                     ) : (
                       <AssistantBody parts={m.parts} doc={docRef.current?.doc ?? null} onCitation={handleCitation} />

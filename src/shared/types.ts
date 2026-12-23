@@ -349,7 +349,12 @@ export type AiErrorCode =
   | 'ai-aborted'
   | 'ai-disabled'
   | 'ai-chatgpt-signed-out'
+  | 'ai-chatgpt-moved'
   | 'ai-chatgpt-session-expired'
+  | 'ai-chatgpt-refused'
+  | 'ai-chatgpt-not-eligible'
+  | 'ai-chatgpt-unavailable'
+  | 'ai-chatgpt-no-model'
   | 'ai-chatgpt-desktop-signed-out'
   | 'ai-chatgpt-host-missing'
   | 'ai-chatgpt-host-outdated'
@@ -357,7 +362,8 @@ export type AiErrorCode =
   | 'ai-chatgpt-host-denied'
   | 'ai-subscription-limit'
   | 'ai-chatgpt-login-unsupported'
-  | 'ai-chatgpt-login-port-busy'
+  | 'ai-chatgpt-login-other-account'
+  | 'ai-chatgpt-login-plan-declined'
   | 'ai-chatgpt-login-cancelled'
   | 'ai-chatgpt-login-failed'
 
@@ -716,10 +722,10 @@ export interface SetFormFieldRequest {
 export type AiProviderId =
   | 'anthropic'
   | 'openai'
-  // OpenAI through the user's ChatGPT PLAN instead of an API key: the Codex
-  // sign-in (OAuth) and its chatgpt.com backend. Signed in on the desktop
-  // only; the extension borrows that sign-in through the app's native host —
-  // see src/main/chatgpt-auth.ts and src/shared/native-host.ts, and
+  // OpenAI through the user's ChatGPT PLAN instead of an API key: «Sign in
+  // with ChatGPT», OpenAI's own flow for open-source apps. Signed in on the
+  // desktop only; the extension borrows that sign-in through the app's native host —
+  // see src/main/chatgpt-oauth.ts and src/shared/native-host.ts, and
   // docs/PLATFORMS.md §25 for the divergence.
   | 'chatgpt'
   | 'azure'
@@ -829,6 +835,8 @@ export interface AiRemoteModel {
 export interface AiModelCatalog {
   anthropic?: { fetchedAt: number; models: AiRemoteModel[] }
   openai?: { fetchedAt: number; models: AiRemoteModel[] }
+  /** What the signed-in PLAN serves; dropped when the account changes */
+  chatgpt?: { fetchedAt: number; models: AiRemoteModel[] }
   openrouter?: { fetchedAt: number; models: AiRemoteModel[] }
   gemini?: { fetchedAt: number; models: AiRemoteModel[] }
   xai?: { fetchedAt: number; models: AiRemoteModel[] }
@@ -887,11 +895,24 @@ export interface AiConfigView extends AiConfig {
    *  out. `borrowed`: the extension, which cannot sign in itself and runs on
    *  the installed desktop app's sign-in through its native host
    *  (shared/native-host.ts). The tokens themselves never leave main. */
-  chatgpt: { supported: boolean; account: string; borrowed: boolean }
+  chatgpt: {
+    supported: boolean
+    account: string
+    borrowed: boolean
+    /** Accounts signed in here before, the last one first (desktop): which one
+     *  to continue with, or another */
+    known: { id: string; label: string }[]
+    /** Signed in before the sign-in changed, and not since: say why it is gone */
+    moved: boolean
+  }
 }
 
 /** Outcome of the ChatGPT sign-in: the new view, or a named failure */
 export type ChatgptLoginResult = { ok: true; config: AiConfigView } | FileError
+
+/** Signed out here in any case; `confirmed` says whether OpenAI answered that
+ *  the session is ended there too */
+export type ChatgptLogoutResult = { config: AiConfigView; confirmed: boolean }
 
 /** An image attached to a user message (figure snip, pasted screenshot).
  *  Raw base64 without the data: prefix; mediaType e.g. 'image/png'. */
@@ -1434,10 +1455,12 @@ export interface PdfxApi {
   /** Sign in with a ChatGPT plan (opens the browser, waits for the callback).
    *  On the desktop the browser sign-in; in the extension, permission to
    *  start the desktop app's native host and a look at its sign-in; in the
-   *  web preview `ai-chatgpt-login-unsupported`. */
-  aiChatgptLogin(): Promise<ChatgptLoginResult>
-  /** Forget the ChatGPT tokens */
-  aiChatgptLogout(): Promise<AiConfigView>
+   *  web preview `ai-chatgpt-login-unsupported`. `account` (desktop): an id
+   *  from `chatgpt.known`, or 'new' for another account; left out, the last
+   *  one used. */
+  aiChatgptLogin(account?: string): Promise<ChatgptLoginResult>
+  /** End the ChatGPT session and forget its tokens */
+  aiChatgptLogout(): Promise<ChatgptLogoutResult>
   /** Streams deltas via onAiDelta; resolves with the final result */
   aiChat(request: AiChatRequest): Promise<AiChatResult>
   aiAbort(requestId: number): void

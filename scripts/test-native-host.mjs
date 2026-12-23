@@ -307,7 +307,7 @@ const refresh = async (cur) => {
   await new Promise((r) => setTimeout(r, 400))
   return withFileLock(join(folder, 'server.lock'), async () => {
     const s = JSON.parse(readFileSync(server, 'utf8'))
-    if (cur.refresh !== s.valid) return { ok: false, expired: true, detail: 'invalid_grant' }
+    if (cur.refresh !== s.valid) return { ok: false, reason: 'expired', detail: 'invalid_grant' }
     s.n++
     s.valid = 'r' + s.n
     writeFileSync(server, JSON.stringify(s))
@@ -340,7 +340,7 @@ process.stdout.write(JSON.stringify(result))
     const folder = mkdtempSync(join(tmpdir(), `native-host-${mode}-`))
     mkdirSync(folder, { recursive: true })
     // An expired access token, a valid refresh token r0
-    writeFileSync(join(folder, 'bundle.json'), JSON.stringify({ access: 'a0', refresh: 'r0', expires: Date.now() - 1000, accountId: 'acc', email: 'e@x' }))
+    writeFileSync(join(folder, 'bundle.json'), JSON.stringify({ access: 'a0', refresh: 'r0', expires: Date.now() - 1000, clientId: 'oaiapp_x', subject: 'u', email: 'e@x' }))
     writeFileSync(join(folder, 'server.json'), JSON.stringify({ n: 0, valid: 'r0' }))
     writeFileSync(join(folder, 'calls.log'), '')
     const both = Promise.all([run(folder, mode, 'app'), run(folder, mode, 'host')])
@@ -382,16 +382,16 @@ console.log('7. renewal rules')
   const now = 1_000_000
   const refreshWith = (r) => async () => (calls++, r)
   eq(await freshChatgptTokens(io, refreshWith(null), lock, () => now), { ok: false, reason: 'signed-out' }, 'nothing stored = signed out, no renewal')
-  stored = { access: 'a', refresh: 'r', expires: now + 120_000, accountId: 'x', email: '' }
+  stored = { access: 'a', refresh: 'r', expires: now + 120_000, clientId: 'oaiapp_x', subject: 'u', email: '' }
   ok((await freshChatgptTokens(io, refreshWith(null), lock, () => now)).ok && calls === 0, 'a token with two minutes left is used as it is')
   stored = { ...stored, expires: now + 30_000 }
   const renewed = { ...stored, access: 'b', refresh: 'r2', expires: now + 3_600_000 }
   const r1 = await freshChatgptTokens(io, refreshWith({ ok: true, tokens: renewed }), lock, () => now)
   ok(r1.ok && r1.tokens.access === 'b' && stored.refresh === 'r2' && calls === 1, 'thirty seconds left: renewed first, and the rotated token stored')
   stored = { ...stored, expires: now - 1 }
-  eq(await freshChatgptTokens(io, refreshWith({ ok: false, expired: false, detail: 'offline' }), lock, () => now), { ok: false, reason: 'unreachable', detail: 'offline' }, 'offline: named, and…')
+  eq(await freshChatgptTokens(io, refreshWith({ ok: false, reason: 'unreachable', detail: 'offline' }), lock, () => now), { ok: false, reason: 'unreachable', detail: 'offline' }, 'offline: named, and…')
   ok(stored !== null, '… the bundle is left alone')
-  eq(await freshChatgptTokens(io, refreshWith({ ok: false, expired: true, detail: '401' }), lock, () => now), { ok: false, reason: 'expired' }, 'a refused refresh token: expired, and…')
+  eq(await freshChatgptTokens(io, refreshWith({ ok: false, reason: 'expired', detail: '401' }), lock, () => now), { ok: false, reason: 'expired' }, 'a refused refresh token: expired, and…')
   ok(stored === null, '… the bundle is dropped')
   await storeChatgptLocked(io, renewed, lock)
   ok(stored === renewed && !existsSync(lock), 'a sign-in is stored under the lock and the lock released')

@@ -1,6 +1,6 @@
 # PDF Scholar — Privacy Policy
 
-_Last updated: 2026-10-29_
+_Last updated: 2026-12-23_
 
 PDF Scholar (the desktop app and the browser extension) is a local-first PDF
 reader and annotator. **It collects no data about you.**
@@ -88,16 +88,31 @@ does with received content — retention, training, region — is governed by yo
 agreement with that provider, not by the app.
 
 **Signed in with a ChatGPT plan** (desktop app only). Instead of an API key you
-can sign in with a ChatGPT Plus or Pro account. The sign-in happens on OpenAI's
-own page in your browser; the app receives the resulting tokens on a local port
-(localhost:1455) and never sees your password. Requests then go directly to
-OpenAI's ChatGPT service (chatgpt.com) and count against your plan's allowance.
-Content sent this way is handled under **ChatGPT's terms and privacy policy**,
-not OpenAI's API terms — in particular, your ChatGPT account's own setting for
-model training applies. The tokens are stored exactly like an API key (below),
-are sent only to OpenAI, and are deleted when you sign out in the AI settings.
-This uses the same sign-in as OpenAI's Codex tool; OpenAI offers no official
-program for other apps, so it may stop working if OpenAI changes that.
+can sign in with your own ChatGPT account, through OpenAI's «Sign in with
+ChatGPT». The sign-in happens on OpenAI's own page in your browser; the app
+receives the resulting tokens on a local port (127.0.0.1) and never sees your
+password. What goes to OpenAI:
+
+- with the sign-in: the app's name and a random identifier made for this
+  installation, which is how OpenAI knows a later sign-in comes from the same
+  place;
+- with an AI action: the same as with an API key — your question and what the
+  action attaches, sent directly to OpenAI (api.openai.com). It counts against
+  your ChatGPT plan.
+
+What the app receives and keeps, on your machine only: the tokens, encrypted
+like an API key (below), and your account's e-mail address and OpenAI's
+identifiers for it, so that the settings can show which account is in use and
+offer it again. OpenAI shares no other account data the app uses. Signing out
+ends the session at OpenAI and deletes the tokens; the settings say so if OpenAI
+did not confirm it. You can also disconnect the app in ChatGPT's own settings.
+What OpenAI does with received content is governed by your agreement with
+OpenAI, not by the app. PDF Scholar is not affiliated with or endorsed by
+OpenAI.
+
+The browser extension can use the desktop app's sign-in when both are installed:
+the question goes from the extension to the app on the same machine, and from
+there to OpenAI. No token reaches the extension.
 
 **The AI access switch.** The AI settings hold a three-position switch: **On**
 (AI actions fire when used), **Confirm before sharing** (the first time a

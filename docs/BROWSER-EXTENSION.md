@@ -372,7 +372,7 @@ process today.
 
 ### 3. The ChatGPT plan — through the desktop app's native host (2026-11-01)
 The first provider that does go through such a host. The extension cannot sign
-in with ChatGPT itself (the Codex client's redirect is a localhost port), so it
+in with ChatGPT itself (OpenAI sends the browser back to a port on 127.0.0.1), so it
 borrows the installed desktop app's sign-in: the browser starts the app —
 windowless, through a Node-mode relay — and the app runs the request and
 streams the answer back. The tokens never reach the extension. Design, the
@@ -406,7 +406,7 @@ signed-in plan; `npm run test:native-host` covers everything up to the pipes):
    Task Manager shows no PDF Scholar process left behind after a few seconds.
 5. With the desktop app OPEN at the same time, ask again after the access
    token has expired (about an hour after the last use, or delete
-   `chatgpt-signin.bin`'s neighbour lock if one is left): both the app's and
+   `chatgpt-plan.bin`'s neighbour `chatgpt-signin.lock` if one is left): both the app's and
    the extension's next question work — one renewal, nobody signed out.
 6. «Koble fra» → the row offers the button again, and the desktop app is
    still signed in. Uninstall the desktop app → the extension's question says

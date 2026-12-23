@@ -26,6 +26,7 @@ import {
 import { sanitizeSession, type StoredSession } from '../shared/session'
 import { sanitizeFingerprints } from '../shared/doc-identity'
 import { seedAuthor } from '../shared/annot-author'
+import { sanitizeChatgptClient, type ChatgptClient } from './chatgpt-oauth'
 export type { Settings }
 
 export interface StoredAiConfig extends AiConfig {
@@ -77,6 +78,11 @@ export interface AppState {
    *  (shared/annot-author.ts) — a reader who clears it afterwards stays
    *  unsigned. Its own key, so «Tilbakestill» does not re-sign them either. */
   annotAuthorSeeded?: boolean
+  /** Who this install is to «Sign in with ChatGPT»: the host's id and the
+   *  accounts it holds a client id for (chatgpt-oauth.ts). No tokens; those are
+   *  sealed in a file of their own (chatgpt-store.ts). Outside `settings`, so
+   *  «Tilbakestill» does not make OpenAI meet the app as a stranger. */
+  chatgptClient: ChatgptClient
 }
 
 const DEFAULT_AI: StoredAiConfig = {
@@ -89,7 +95,7 @@ const DEFAULT_AI: StoredAiConfig = {
   keys: {
     anthropic: '',
     openai: '',
-    // Not an API key: the sealed ChatGPT token bundle (src/main/chatgpt-auth.ts)
+    // Never set: the ChatGPT sign-in has a file of its own (chatgpt-store.ts)
     chatgpt: '',
     azure: '',
     openrouter: '',
@@ -112,7 +118,8 @@ const DEFAULTS: AppState = {
   ai: DEFAULT_AI,
   modelCatalog: {},
   mcp: sanitizeMcpPolicy(null),
-  notesScanned: {}
+  notesScanned: {},
+  chatgptClient: sanitizeChatgptClient(null)
 }
 
 const sanitizeScanned = (v: unknown): Record<string, string> => {
@@ -164,7 +171,8 @@ export function getState(): AppState {
       settings: settingsFromStored(parsed.settings),
       ai: mergeAiConfig(DEFAULT_AI, parsed.ai ?? {}),
       mcp: sanitizeMcpPolicy(parsed.mcp),
-      notesScanned: sanitizeScanned(parsed.notesScanned)
+      notesScanned: sanitizeScanned(parsed.notesScanned),
+      chatgptClient: sanitizeChatgptClient(parsed.chatgptClient)
     }
   } catch (err) {
     // A file that exists but won't parse holds data (encrypted API keys!)

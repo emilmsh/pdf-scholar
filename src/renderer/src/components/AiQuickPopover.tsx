@@ -30,7 +30,8 @@ import type {
   AiCitation,
   AiContentPart,
   AiImage,
-  AiProviderId
+  AiProviderId,
+  FileError
 } from '../../../shared/types'
 import { PROVIDER_PROFILES } from '../../../shared/ai-provider-profile'
 import type { ConversationOrigin, StoredConversation } from '../../../shared/chat-history'
@@ -42,6 +43,7 @@ import { sendAiChat } from '../ai-under-the-hood'
 import { isSharedWith, markSharedWith } from '../ai-sharing'
 import { prettyModelName, providerLabels } from './ai-models'
 import { FallbackChip } from './FallbackChip'
+import { UsageLimitAction } from './ChatgptUsage'
 import {
   askSystem,
   askUserMessage,
@@ -179,7 +181,7 @@ export function AiQuickPopover({
   const [text, setText] = useState(restoredAsk?.text ?? '')
   /** Seconds waited for the first word — see WAIT_HINT_S */
   const [waited, setWaited] = useState(0)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<FileError | null>(null)
   const [done, setDone] = useState(!!restored)
   const [meta, setMeta] = useState<string | null>(null)
   const [fallbackModel, setFallbackModel] = useState<string | null>(null)
@@ -344,7 +346,7 @@ export function AiQuickPopover({
       if (askedOf) rememberRequestTokenLimit(askedOf.provider, askedOf.model, result.tokenLimit)
       setDone(true)
       if ('error' in result) {
-        setError(errorText(result))
+        setError(result)
       } else {
         // Char citations point into the excerpt this request attached —
         // resolve them to real pages now, while that exact text is known
@@ -587,7 +589,10 @@ export function AiQuickPopover({
             {/* Opened from its mark, the head already names it */}
             {isAsk && !restored && <div className="ai-quick-question">{asked}</div>}
             {error ? (
-              <div className="ai-error">{error}</div>
+              <div className="ai-error">
+                {errorText(error)}
+                <UsageLimitAction code={error.code} />
+              </div>
             ) : usesDocument && (parts || text) ? (
               // While it streams: the chips that have arrived; settled: the
               // answer's own parts, which are the same parts

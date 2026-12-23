@@ -73,6 +73,8 @@
     "test:streams": "node scripts/test-stream-replay.mjs",
     "test:live": "node scripts/test-live.mjs",
     "test:native-host": "node scripts/test-native-host.mjs",
+    "test:chatgpt-signin": "node scripts/test-chatgpt-signin.mjs",
+    "test:chatgpt-desktop": "node scripts/test-chatgpt-desktop.mjs",
     "test:viewer-url": "node scripts/test-viewer-url.mjs",
     "test:doc-drag": "node scripts/test-doc-drag.mjs",
     "test:zotero": "node scripts/test-zotero.mjs",

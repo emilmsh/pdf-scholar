@@ -18,17 +18,25 @@ import type {
   AiDeltaKind,
   AiProviderId,
   ChatgptLoginResult,
+  ChatgptLogoutResult,
   FileError,
   KeyStorageMode
 } from '../shared/types'
-import { runProviderChat } from '../shared/ai-chat'
+import { chatgptTurnedAway, runProviderChat } from '../shared/ai-chat'
 import { partsAsDeltas } from '../shared/ai-stream'
 import { PROVIDER_PROFILES } from '../shared/ai-provider-profile'
 import { AI_ERRORS } from '../shared/engine-errors'
-import { loginChatgpt, refreshChatgpt } from './chatgpt-auth'
-import { freshChatgptTokens, storeChatgptLocked, type ChatgptTokens } from './chatgpt-renew'
-import { chatgptIo, chatgptLockPath, loadChatgpt, migrateChatgptBundle } from './chatgpt-store'
-import { CATALOG_PROVIDERS, refreshCatalog } from '../shared/ai-model-catalog'
+import { loginChatgpt, setChatgptMoved } from './chatgpt-auth'
+import { accountLabels, refreshTokens, revokeTokens } from './chatgpt-oauth'
+import {
+  endChatgpt,
+  freshChatgptTokens,
+  storeChatgptLocked,
+  withChatgptTokens,
+  type FreshFailure
+} from './chatgpt-renew'
+import { chatgptIo, chatgptLockPath, dropOldChatgptSignIn, loadChatgpt } from './chatgpt-store'
+import { CATALOG_PROVIDERS, catalogStale, refreshCatalog } from '../shared/ai-model-catalog'
 import { getState, mergeAiConfig, saveState } from './storage'
 
 const PROVIDERS: AiProviderId[] = [
@@ -218,25 +226,27 @@ function migrateLegacyPlaintextKeys(): void {
 // The token bundle is sealed with safeStorage like an API key, but in a file
 // of its own (chatgpt-store.ts) — the native host the extension borrows the
 // sign-in through reads and renews it too, under a lock both take
-// (chatgpt-renew.ts). It is never shown, and never settable from the renderer
+// (chatgpt-renew.ts). Who the app is to OpenAI (this host's id, the accounts
+// it has a client id for) is in the state file and outlives a sign-out.
+// The bundle is never shown, and never settable from the renderer
 // (ai:set-config skips it).
 
-/** One renewal at a time in THIS process, so concurrent requests share one
- *  wait instead of queueing on the file lock one by one */
-let refreshing: Promise<ChatgptTokens | FileError> | null = null
-
-/** A usable access token, renewed first when it is (nearly) out of date */
-async function chatgptAccess(): Promise<ChatgptTokens | FileError> {
-  return (refreshing ??= freshChatgptTokens(chatgptIo, refreshChatgpt, chatgptLockPath())
-    .then((r): ChatgptTokens | FileError => {
-      if (r.ok) return r.tokens
-      if (r.reason === 'signed-out') return AI_ERRORS.chatgptSignedOut
-      if (r.reason === 'expired') return AI_ERRORS.chatgptSessionExpired
+function chatgptFailure(r: FreshFailure): FileError {
+  switch (r.reason) {
+    case 'signed-out':
+      return getState().chatgptClient.moved ? AI_ERRORS.chatgptMoved : AI_ERRORS.chatgptSignedOut
+    case 'expired':
+      return AI_ERRORS.chatgptSessionExpired
+    case 'refused':
+      return AI_ERRORS.chatgptRefused(r.detail)
+    case 'unreachable':
       return AI_ERRORS.endpointUnreachable('auth.openai.com', r.detail)
-    })
-    .finally(() => {
-      refreshing = null
-    }))
+  }
+}
+
+function forgetPlanModels(): void {
+  const { chatgpt: _gone, ...rest } = getState().modelCatalog
+  getState().modelCatalog = rest
 }
 
 function configView(): AiConfigView {
@@ -252,6 +262,7 @@ function configView(): AiConfigView {
   hasKey.compat = ai.compat.baseUrl.trim() !== '' && ai.models.compat.trim() !== ''
   const chatgpt = loadChatgpt()
   hasKey.chatgpt = chatgpt !== null
+  const labels = accountLabels(getState().chatgptClient.accounts)
   return {
     provider: ai.provider,
     models: { ...ai.models },
@@ -263,7 +274,15 @@ function configView(): AiConfigView {
     keyStorage: keyStorageMode(),
     keysSupported: true,
     catalog: getState().modelCatalog,
-    chatgpt: { supported: true, account: chatgpt ? chatgpt.email || chatgpt.accountId : '', borrowed: false }
+    chatgpt: {
+      supported: true,
+      account: chatgpt
+        ? (labels.find((a) => a.id === chatgpt.clientId)?.label ?? (chatgpt.email || chatgpt.subject))
+        : '',
+      borrowed: false,
+      known: labels,
+      moved: !chatgpt && getState().chatgptClient.moved === true
+    }
   }
 }
 
@@ -278,7 +297,7 @@ const activeRequests = new Map<string, AbortController>()
 export function registerAiIpc(): void {
   // Before anything can read a key: get any legacy plaintext off disk.
   migrateLegacyPlaintextKeys()
-  migrateChatgptBundle()
+  dropOldChatgptSignIn()
 
   ipcMain.handle('ai:get-config', () => configView())
 
@@ -328,11 +347,17 @@ export function registerAiIpc(): void {
   ipcMain.handle('ai:refresh-models', async (_e, force: boolean) => {
     const state = getState()
     const compatBase = state.ai.compat.baseUrl.trim()
+    // Which models the PLAN serves is asked with the plan's own token
+    const plan =
+      loadChatgpt() && (force === true || catalogStale(state.modelCatalog, 'chatgpt'))
+        ? await freshChatgptTokens(chatgptIo, refreshTokens, chatgptLockPath())
+        : null
     const next = await refreshCatalog(
       state.modelCatalog,
       {
         anthropic: { key: keyFor('anthropic') },
         openai: { key: keyFor('openai') },
+        ...(plan?.ok ? { chatgpt: { key: plan.tokens.access } } : {}),
         openrouter: { key: keyFor('openrouter') },
         gemini: { key: keyFor('gemini') },
         xai: { key: keyFor('xai') },
@@ -365,15 +390,8 @@ export function registerAiIpc(): void {
       const recorded = readFixture(req)
       if (recorded) return await replay(recorded, emit)
       const ai = getState().ai
-      let key = keyFor(ai.provider)
-      let chatgptAccountId: string | undefined
-      if (ai.provider === 'chatgpt') {
-        const access = await chatgptAccess()
-        if (!('access' in access)) return access
-        key = access.access
-        chatgptAccountId = access.accountId
-      }
-      if (PROVIDER_PROFILES[ai.provider].keyRequired && !key) {
+      const key = keyFor(ai.provider)
+      if (ai.provider !== 'chatgpt' && PROVIDER_PROFILES[ai.provider].keyRequired && !key) {
         // Three different reasons, three different remedies: a stored blob that
         // will not decrypt (DPAPI ties encryption to the OS user, so credential
         // changes or a copied profile invalidate it), a session-only key that
@@ -381,20 +399,34 @@ export function registerAiIpc(): void {
         if (ai.keys[ai.provider] !== '') return AI_ERRORS.keyUndecryptable
         return keyStorageMode() === 'session-only' ? AI_ERRORS.keySessionOnly : AI_ERRORS.keyMissing
       }
-      const result = await runProviderChat({
-        provider: ai.provider,
-        key,
-        models: ai.models,
-        azure: ai.azure,
-        compat: ai.compat,
-        chatgptAccountId,
-        userAgent: `PDF-Scholar/${app.getVersion()}`,
-        thinking: ai.thinking,
-        catalog: getState().modelCatalog,
-        req,
-        emit,
-        signal: controller.signal
-      })
+      const ask = (bearer: string): Promise<AiChatResult> =>
+        runProviderChat({
+          provider: ai.provider,
+          key: bearer,
+          models: ai.models,
+          azure: ai.azure,
+          compat: ai.compat,
+          userAgent: `PDF-Scholar/${app.getVersion()}`,
+          thinking: ai.thinking,
+          catalog: getState().modelCatalog,
+          req,
+          emit,
+          signal: controller.signal
+        })
+      let result: AiChatResult
+      if (ai.provider === 'chatgpt') {
+        const r = await withChatgptTokens(
+          chatgptIo,
+          refreshTokens,
+          chatgptLockPath(),
+          (tokens) => ask(tokens.access),
+          chatgptTurnedAway
+        )
+        if (!r.ok) return chatgptFailure(r)
+        result = r.result
+      } else {
+        result = await ask(key)
+      }
       writeFixture(req, result)
       return result
     } finally {
@@ -404,19 +436,24 @@ export function registerAiIpc(): void {
 
   // The browser sign-in. On success the provider switches to 'chatgpt' — the
   // one thing a user who just signed in wants — and the view comes back.
-  ipcMain.handle('ai:chatgpt-login', async (): Promise<ChatgptLoginResult> => {
-    const result = await loginChatgpt()
-    if (!('ok' in result)) return result
+  ipcMain.handle('ai:chatgpt-login', async (_e, account?: unknown): Promise<ChatgptLoginResult> => {
+    const result = await loginChatgpt(typeof account === 'string' ? account : undefined)
+    if (!result.ok) return result.error
     await storeChatgptLocked(chatgptIo, result.tokens, chatgptLockPath())
+    setChatgptMoved(false)
     const state = getState()
     state.ai = mergeAiConfig(state.ai, { provider: 'chatgpt' })
+    // Another account may be served other models
+    forgetPlanModels()
     saveState()
     return { ok: true, config: configView() }
   })
 
-  ipcMain.handle('ai:chatgpt-logout', async () => {
-    await storeChatgptLocked(chatgptIo, null, chatgptLockPath())
-    return configView()
+  ipcMain.handle('ai:chatgpt-logout', async (): Promise<ChatgptLogoutResult> => {
+    const confirmed = await endChatgpt(chatgptIo, (t) => revokeTokens(t), chatgptLockPath())
+    forgetPlanModels()
+    saveState()
+    return { config: configView(), confirmed }
   })
 
   ipcMain.on('ai:abort', (e, requestId: number) => {

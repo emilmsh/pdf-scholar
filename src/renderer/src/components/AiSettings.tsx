@@ -10,7 +10,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { AiAccessMode, AiConfigView, AiProviderId, FileError } from '../../../shared/types'
 import { bridge } from '../bridge'
-import { errorText, t, useLang } from '../i18n'
+import { errorDetail, errorText, t, useLang } from '../i18n'
 import { DEFAULT_AZURE_API_VERSION } from '../../../shared/defaults'
 import AiUnderTheHood from './AiUnderTheHood'
 import { onAiPromptsChange, readAiPrompts } from '../ai-prompts-store'
@@ -23,9 +23,11 @@ import {
   DEFAULT_MODELS,
   KEY_CREATE_URLS,
   keyProviders,
+  PRIVACY_URL,
   SPEND_CAP_LABELS,
   SPEND_CAP_URLS
 } from './ai-models'
+import { ManageChatgptUsage } from './ChatgptUsage'
 
 interface SettingsProps {
   config: AiConfigView
@@ -78,7 +80,10 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   // The ChatGPT row: the account as last known here (sign-out updates it in
   // place), the browser round-trip in flight, and a failure to show under it
   const [chatgptAccount, setChatgptAccount] = useState(config.chatgpt.account)
+  const [chatgptKnown, setChatgptKnown] = useState(config.chatgpt.known)
   const [chatgptWaiting, setChatgptWaiting] = useState(false)
+  /** Signed out here, and OpenAI never answered that it is ended there */
+  const [chatgptUnconfirmed, setChatgptUnconfirmed] = useState(false)
   // «Under panseret»: what the AI features send, in a dialog of its own
   const [hood, setHood] = useState(false)
   // Said in the settings too, so a reader who changed a prompt and forgot
@@ -87,8 +92,9 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   const customised = Object.keys(hoodPrompts.overrides).length
   const [chatgptError, setChatgptError] = useState<FileError | null>(null)
   /** The rows folded out. All start folded: the fields live in this
-   *  component's state, so folding a row loses nothing typed in it */
-  const [open, setOpen] = useState<ReadonlySet<AiProviderId>>(new Set())
+   *  component's state, so folding a row loses nothing typed in it. The one
+   *  exception is a ChatGPT sign-in that has to be made again. */
+  const [open, setOpen] = useState<ReadonlySet<AiProviderId>>(new Set(config.chatgpt.moved ? ['chatgpt'] : []))
   const toggle = (id: AiProviderId): void =>
     setOpen((was) => {
       const next = new Set(was)
@@ -166,13 +172,21 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   // Signing in IS the save for this provider: main has already switched to it,
   // so finish exactly like the save button (other edits in the form included)
   // and land in the chat, ready to ask.
-  const chatgptLogin = async (): Promise<void> => {
+  // A second click while the browser is out starts over (main cancels the
+  // first), so only the last attempt may speak.
+  const chatgptAttempt = useRef(0)
+  const chatgptLogin = async (account?: string): Promise<void> => {
+    const mine = ++chatgptAttempt.current
     setChatgptError(null)
+    setChatgptUnconfirmed(false)
     setChatgptWaiting(true)
-    const result = await bridge.aiChatgptLogin()
+    const result = await bridge.aiChatgptLogin(account)
+    if (mine !== chatgptAttempt.current) return
     setChatgptWaiting(false)
     if (!('ok' in result)) {
       setChatgptError(result)
+      // OpenAI may have come to know this install before it went wrong
+      setChatgptKnown((await bridge.aiGetConfig()).chatgpt.known)
       return
     }
     setChatgptAccount(result.config.chatgpt.account)
@@ -180,8 +194,10 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   }
 
   const chatgptLogout = async (): Promise<void> => {
-    const next = await bridge.aiChatgptLogout()
+    const { config: next, confirmed } = await bridge.aiChatgptLogout()
     setChatgptAccount(next.chatgpt.account)
+    setChatgptKnown(next.chatgpt.known)
+    setChatgptUnconfirmed(!confirmed)
     window.dispatchEvent(new CustomEvent('pdfx:ai-config'))
   }
 
@@ -276,12 +292,13 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
           </button>
         )
         return id === 'chatgpt' ? (
-          // Not a key: a sign-in. The explanation that matters (unofficial
-          // route, ChatGPT's terms) is one short line; the rest is on hover.
+          // Not a key: a sign-in. What it spends and what it sends are one
+          // short line each; the rest is on hover.
           <div className="ai-field-group ai-provider" key={id} data-provider={id}>
             {head}
             {isOpen && (
             <div className="ai-provider-body">
+            {config.chatgpt.moved && !chatgptAccount && <p className="ai-field-hint">{t('ai.chatgptMoved')}</p>}
             <div className="ai-field">
               {!config.chatgpt.supported ? (
                 <span className="ai-field-hint">{t('ai.chatgptDesktopOnly')}</span>
@@ -298,11 +315,13 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
                   >
                     {t(config.chatgpt.borrowed ? 'ai.chatgptDisconnect' : 'ai.chatgptLogout')}
                   </a>
+                  {' · '}
+                  <ManageChatgptUsage className="ai-link-btn" />
                 </span>
               ) : (
                 <button
                   className="btn-secondary"
-                  disabled={chatgptWaiting || saving}
+                  disabled={saving}
                   // The extension borrows the desktop app's sign-in
                   // (shared/native-host.ts); what that asks for is on hover
                   title={t(config.chatgpt.borrowed ? 'ai.chatgptBorrowTip' : 'ai.chatgptHintTip')}
@@ -314,12 +333,35 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
                 </button>
               )}
             </div>
-            {config.chatgpt.supported && (
-              <p className="ai-field-hint" title={t('ai.chatgptHintTip')}>
-                {t('ai.chatgptHint')}
+            {/* Signed in here before: the button goes on with the last account,
+                and these are the ways to another */}
+            {!chatgptAccount && chatgptKnown.length > 0 && (
+              <p className="ai-field-hint">
+                {t('ai.chatgptLast', { account: chatgptKnown[0]!.label })}
+                {[...chatgptKnown.slice(1), { id: 'new', label: '' }].map(({ id: account, label }) => (
+                  <span key={account}>
+                    {' · '}
+                    <button type="button" className="ai-link-btn" onClick={() => void chatgptLogin(account)}>
+                      {label ? t('ai.chatgptUse', { account: label }) : t('ai.chatgptOther')}
+                    </button>
+                  </span>
+                ))}
               </p>
             )}
-            {chatgptError && <p className="ai-field-hint ai-field-error">{errorText(chatgptError)}</p>}
+            {config.chatgpt.supported && (
+              <p className="ai-field-hint" title={t('ai.chatgptHintTip')}>
+                {t('ai.chatgptHint')}{' '}
+                <button type="button" className="ai-link-btn" onClick={() => bridge.openExternal(PRIVACY_URL)}>
+                  {t('ai.chatgptPrivacy')}
+                </button>
+              </p>
+            )}
+            {chatgptUnconfirmed && <p className="ai-field-hint ai-field-error">{t('ai.chatgptLogoutUnconfirmed')}</p>}
+            {chatgptError && (
+              <p className="ai-field-hint ai-field-error" title={errorDetail(chatgptError) ?? undefined}>
+                {errorText(chatgptError)}
+              </p>
+            )}
             </div>
             )}
           </div>

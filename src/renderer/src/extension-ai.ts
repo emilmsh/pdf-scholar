@@ -292,7 +292,7 @@ async function toView(config: AiConfig, keys: Keys, catalog: AiModelCatalog): Pr
     keyStorage: (await sealingAvailable()) ? 'browser-nonextractable' : 'session-only',
     keysSupported: true,
     catalog,
-    chatgpt: { supported: true, account: chatgptAccount, borrowed: true }
+    chatgpt: { supported: true, account: chatgptAccount, borrowed: true, known: [], moved: false }
   }
 }
 
@@ -501,7 +501,7 @@ export function createExtensionAi(): Pick<
       document.querySelectorAll('iframe[src$="host-frame.html"]').forEach((f) => f.remove())
       statusCache = null
       const [config, keys, catalog] = await Promise.all([loadConfig(), store.get<Keys>(K_AI_KEYS, {}), loadCatalog()])
-      return toView(config, keys, catalog)
+      return { config: await toView(config, keys, catalog), confirmed: true }
     },
 
     aiAbort: (requestId: number) => {
