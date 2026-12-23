@@ -3949,6 +3949,8 @@ export default function PdfViewer({
     [persistBookmarks, showToast]
   )
 
+  /** saveDocumentAs, defined below — a read-only original sends Save there */
+  const saveDocumentAsRef = useRef<() => Promise<void>>(async () => {})
   const saveDocument = useCallback(async () => {
     // The file may have changed outside the app since editing began — an
     // in-place save would silently clobber that external update. Ask first;
@@ -3965,6 +3967,10 @@ export default function PdfViewer({
       const result = await bridge.docSave(payload.path)
       if (result && 'error' in result) {
         showToast(t('viewer.saveFailed', { error: errorText(result) }))
+        return
+      }
+      if (result && 'verdict' in result) {
+        if (result.verdict === 'copy') await saveDocumentAsRef.current()
         return
       }
       setDirty(false)
@@ -4095,6 +4101,7 @@ export default function PdfViewer({
     }
     showToast(t('viewer.savedCopy'))
   }, [payload.name, payload.data, payload.path, showToast, computeCurrent, onSavedAs])
+  saveDocumentAsRef.current = saveDocumentAs
 
   /** Annotation writes awaiting their IPC round trip. A cross-window reload
    *  must not land while one is open — see the sync effect below. */

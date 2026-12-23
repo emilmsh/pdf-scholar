@@ -391,6 +391,13 @@ er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
 - [ ] Hent den fram ved å peke på fanelinja og gå rett ned på siden uten å
       stoppe på verktøylinja: den gjemmer seg likevel.
 
+## 20. Skrivebeskyttede filer og navn med spesialtegn (PR #235)
+
+- [ ] Lukk appen, gi en PDF et navn med tankestrek eller kinesiske tegn, og
+      dobbeltklikk den i Utforsker. Marker noe: merket blir lagt til.
+- [ ] Kryss av «Skrivebeskyttet» på en PDF, marker noe og trykk Ctrl+S: appen
+      spør om kopi eller original. Prøv også å lukke fanen med ulagrede merker.
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).

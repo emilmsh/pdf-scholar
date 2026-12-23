@@ -1254,8 +1254,10 @@ export interface PdfxApi {
    *  no real overwrite-in-place target for `path` (e.g. a URL-opened PDF in
    *  the browser/extension) — nothing to conflict with. */
   docWasModifiedExternally(path: string): Promise<boolean>
-  /** Write the draft back over the original file */
-  docSave(path: string): Promise<{ ok: true } | FileError>
+  /** Write the draft back over the original file. A read-only original is asked
+   *  about first; `verdict` is the answer when nothing was written: 'copy' = run
+   *  the save-a-copy flow instead, 'cancel' = leave everything as it is. */
+  docSave(path: string): Promise<{ ok: true } | { verdict: 'copy' | 'cancel' } | FileError>
   /** Native save/discard/cancel prompt; performs the chosen action */
   docConfirmClose(path: string): Promise<CloseOutcome>
   /** Native prompt shown when re-opening a path whose tab has unsaved

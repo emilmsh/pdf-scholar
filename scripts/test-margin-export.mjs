@@ -265,6 +265,31 @@ pdf.destroy()
     check('layout: the second card follows the first, never before it', l.placed.findIndex((c) => c.text.startsWith('2. ')) > l.placed.map((c) => c.text.startsWith('1. ')).lastIndexOf(true))
   }
 
+  // Text without spaces: Chinese, and a long address. Cut or not, nothing may
+  // be added inside a word — the pieces put together ARE the comment.
+  {
+    const zh = '这是一条很长的中文批注没有任何空格所以必须在行尾断开而且不能多出空格'.repeat(60)
+    const url = 'https://example.org/' + 'a-very-long-path/without-any-space/'.repeat(4)
+    const l = layoutCards(
+      [
+        { pageIndex: 0, anchorY: 100, anchor: { x: 72, y: 100, w: 200, h: 12 }, text: zh, color: [0.9, 0.3, 0.3] },
+        { pageIndex: 0, anchorY: 200, anchor: { x: 72, y: 200, w: 200, h: 12 }, text: url, color: [0.2, 0.5, 0.9] }
+      ],
+      [A4],
+      G,
+      'right',
+      mark
+    )
+    const pieces = l.placed.filter((c) => c.text.startsWith('1. '))
+    check('layout: a Chinese comment taller than the page is cut', pieces.length >= 2, `${pieces.length} pieces`)
+    check('layout: … and gains no spaces and loses no characters', pieces.map((c) => rawOf(c.text)).join('') === zh, `${pieces.map((c) => rawOf(c.text)).join('').length}/${zh.length}`)
+    check('layout: … and nothing overlaps', overlaps(l.placed) === null, overlaps(l.placed) ?? '')
+    // An em-wide character fills 9 pt: the card must be tall enough for them all
+    const lines = Math.ceil((zh.length * 9) / (G - 8))
+    check('layout: … and has room for full-width characters', pieces.reduce((h, c) => h + c.height, 0) >= lines * 9 * 1.35, `${lines} lines`)
+    check('layout: a long address is printed whole', l.placed.some((c) => c.text.startsWith('2. ') && c.text.endsWith(url)))
+  }
+
   // The real pipeline: a one-page fixture with two page-tall comments
   {
     const one = Buffer.from(

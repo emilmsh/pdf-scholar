@@ -24,6 +24,7 @@
 //     single height guess drifts offscreen. Once the user has dragged it, their
 //     position wins and growth only re-clamps to the viewport edges.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { draggableMinTop } from '../useDraggable'
 import type {
   AiAccessMode,
   AiCitation,
@@ -424,9 +425,10 @@ export function AiQuickPopover({
     const el = popRef.current
     if (!el) return
     const { width, height } = el.getBoundingClientRect()
+    const topBound = draggableMinTop()
     const clampTo = (left: number, top: number): { left: number; top: number } => ({
       left: Math.max(8, Math.min(left, window.innerWidth - width - 8)),
-      top: Math.max(8, Math.min(top, window.innerHeight - height - 8))
+      top: Math.max(topBound, Math.min(top, window.innerHeight - height - 8))
     })
     setPos((p) => {
       const next = draggedRef.current && p ? clampTo(p.left, p.top) : clampTo(state.x, state.y + 10)
@@ -494,9 +496,10 @@ export function AiQuickPopover({
           const el = popRef.current
           const w = el?.offsetWidth ?? 360
           const h = el?.offsetHeight ?? 200
+          const topBound = draggableMinTop()
           setPos({
             left: Math.max(8, Math.min(e.clientX - d.dx, window.innerWidth - w - 8)),
-            top: Math.max(8, Math.min(e.clientY - d.dy, window.innerHeight - h - 8))
+            top: Math.max(topBound, Math.min(e.clientY - d.dy, window.innerHeight - h - 8))
           })
         }}
         onPointerUp={() => {
