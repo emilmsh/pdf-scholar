@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { OPS } from 'pdfjs-dist'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { detectDoi } from '../doi-detect'
@@ -577,6 +578,22 @@ async function printViaHiddenFrame(url: string): Promise<boolean> {
  *  enough to see which tool lit up, short enough that it never feels like the
  *  toolbar came back. The HUD's own idle fade is 2.6 s; this sits with it. */
 const KEY_PEEK_MS = 2500
+/** A zoom under way: the pages scaled by CSS around a point until it settles */
+interface Gesture {
+  factor: number
+  originX: number
+  originY: number
+  fx: number
+  fy: number
+  timer: number
+}
+
+/** One notch of a mouse wheel with Ctrl held (issue #237: a notch used to jump
+ *  22 % in one frame). Five notches double the size. */
+const WHEEL_ZOOM_STEP = 1.15
+/** How fast the page glides there: ms for the distance left to fall to a third */
+const WHEEL_ZOOM_GLIDE = 50
+
 /** A peeked toolbar tucks once the pointer has left it and then RESTED this
  *  long (issue #224; Emil, 2026-12-22): a slip past its lower edge is not a
  *  decision to put it away, and while the pointer is still on the move the
@@ -1889,14 +1906,7 @@ export default function PdfViewer({
   const flipLandRef = useRef<number | null>(null)
   const saveTimerRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
-  const gestureRef = useRef<{
-    factor: number
-    originX: number
-    originY: number
-    fx: number
-    fy: number
-    timer: number
-  } | null>(null)
+  const gestureRef = useRef<Gesture | null>(null)
   const pageTextsRef = useRef<PageText[] | null>(null)
   /** pageTextsRef holds the words in the images too — read by a search,
    *  which waits for them. Everything else builds it without waiting
@@ -3252,52 +3262,111 @@ export default function PdfViewer({
       e.preventDefault()
       const inner = innerRef.current
       if (!inner || scaleRef.current <= 0) return
-      const rect = el.getBoundingClientRect()
+      // Trackpad pinches arrive as many small deltas and are tracked as they
+      // come. Mouse wheels send big notches (±100+): each moves the zoom on by
+      // one fixed step, and the page glides there.
+      if (Math.abs(e.deltaY) >= 90) {
+        glideBy(e.deltaY < 0 ? WHEEL_ZOOM_STEP : 1 / WHEEL_ZOOM_STEP, e.clientX, e.clientY)
+        return
+      }
+      stopGlide()
+      const g = segmentAt(inner, e.clientX, e.clientY)
+      zoomTo(inner, g, scaleRef.current * g.factor * Math.exp(-e.deltaY * 0.006))
+      window.clearTimeout(g.timer)
+      if (drifted(g)) commitGestureRef.current(false)
+      else g.timer = window.setTimeout(() => commitGestureRef.current(), GESTURE_SETTLE)
+    }
+
+    /** The gesture under way, or a new one around this point */
+    function segmentAt(inner: HTMLDivElement, clientX: number, clientY: number): Gesture {
+      const rect = el!.getBoundingClientRect()
       let g = gestureRef.current
       if (!g) {
         // Without a horizontal scrollbar pages stay centered after the commit,
         // so scale around the viewport's center axis to match; with one, scale
         // around the cursor.
-        const hasHScroll = el.scrollWidth > el.clientWidth + 1
-        const fx = hasHScroll ? e.clientX - rect.left : el.clientWidth / 2
-        const fy = e.clientY - rect.top
+        const hasHScroll = el!.scrollWidth > el!.clientWidth + 1
+        const fx = hasHScroll ? clientX - rect.left : el!.clientWidth / 2
+        const fy = clientY - rect.top
         g = gestureRef.current = {
           factor: 1,
-          originX: el.scrollLeft + fx,
-          originY: el.scrollTop + fy,
+          originX: el!.scrollLeft + fx,
+          originY: el!.scrollTop + fy,
           fx,
           fy,
           timer: 0
         }
         inner.style.willChange = 'transform'
         inner.style.transformOrigin = `${g.originX}px ${g.originY}px`
-        holdSnap(el)
+        holdSnap(el!)
         setMenu((m) => (m ? null : m))
       }
-      // Trackpad pinches arrive as many small deltas — scale the factor by
-      // delta magnitude so the gesture tracks finger distance. Mouse wheels
-      // send big notches (±100+); give those a fixed, calmer step.
-      const step =
-        Math.abs(e.deltaY) >= 90
-          ? e.deltaY < 0
-            ? 1.22
-            : 1 / 1.22
-          : Math.exp(-e.deltaY * 0.006)
-      const target = clamp(scaleRef.current * g.factor * step, ZOOM_MIN, ZOOM_MAX)
-      g.factor = target / scaleRef.current
-      inner.style.transform = `scale(${g.factor})`
-      window.clearTimeout(g.timer)
-      // Long pinches blur (CSS-scaled canvas): re-render mid-gesture once the
-      // factor drifts far enough; the anchored commit makes this seamless and
-      // the next wheel event just starts a fresh gesture segment.
-      if (g.factor > midGestureZoomIn(window.devicePixelRatio || 1) || g.factor < 1 / 1.3) {
-        commitGestureRef.current(false)
-      } else {
-        g.timer = window.setTimeout(() => commitGestureRef.current(), GESTURE_SETTLE)
-      }
+      return g
     }
+
+    function zoomTo(inner: HTMLDivElement, g: Gesture, scale: number): void {
+      g.factor = clamp(scale, ZOOM_MIN, ZOOM_MAX) / scaleRef.current
+      inner.style.transform = `scale(${g.factor})`
+    }
+
+    // Long zooms blur (CSS-scaled canvas): re-render mid-gesture once the
+    // factor drifts far enough; the anchored commit makes this seamless and
+    // what comes next just starts a fresh gesture segment.
+    function drifted(g: Gesture): boolean {
+      return g.factor > midGestureZoomIn(window.devicePixelRatio || 1) || g.factor < 1 / 1.3
+    }
+
+    /** A mouse wheel's zoom on its way: where to, and around which point.
+     *  `base` is the committed scale it reckons from — changed by anything but
+     *  the glide itself (a zoom button, a key), the glide gives way. */
+    let glide: { target: number; x: number; y: number; base: number; last: number; raf: number } | null = null
+
+    function stopGlide(): void {
+      if (glide) cancelAnimationFrame(glide.raf)
+      glide = null
+    }
+
+    function glideBy(step: number, x: number, y: number): void {
+      if (glide && glide.base !== scaleRef.current) stopGlide()
+      const from = glide?.target ?? scaleRef.current * (gestureRef.current?.factor ?? 1)
+      const target = clamp(from * step, ZOOM_MIN, ZOOM_MAX)
+      if (gestureRef.current) window.clearTimeout(gestureRef.current.timer)
+      if (glide) Object.assign(glide, { target, x, y })
+      else glide = { target, x, y, base: scaleRef.current, last: performance.now(), raf: requestAnimationFrame(glideOn) }
+    }
+
+    function glideOn(now: number): void {
+      const inner = innerRef.current
+      if (!glide || !inner || glide.base !== scaleRef.current) {
+        glide = null
+        // Whatever was drawn so far still has to be settled
+        if (gestureRef.current) commitGestureRef.current()
+        return
+      }
+      const g = segmentAt(inner, glide.x, glide.y)
+      const at = scaleRef.current * g.factor
+      const left = Math.log(glide.target / at) * Math.exp(-clamp(now - glide.last, 0, 64) / WHEEL_ZOOM_GLIDE)
+      glide.last = now
+      if (Math.abs(left) < 0.002) {
+        zoomTo(inner, g, glide.target)
+        glide = null
+        g.timer = window.setTimeout(() => commitGestureRef.current(), GESTURE_SETTLE)
+        return
+      }
+      zoomTo(inner, g, glide.target * Math.exp(-left))
+      if (drifted(g)) {
+        // Laid out before the next frame, which measures from it
+        flushSync(() => commitGestureRef.current(false))
+        glide.base = scaleRef.current
+      }
+      glide.raf = requestAnimationFrame(glideOn)
+    }
+
     el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
+    return () => {
+      stopGlide()
+      el.removeEventListener('wheel', onWheel)
+    }
   }, [])
 
   // ---------- Touch input (Surface Pro & co.) ----------
