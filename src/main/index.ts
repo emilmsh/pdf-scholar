@@ -12,7 +12,7 @@ import {
   shell
 } from 'electron'
 import { isDarkMode } from '../shared/themes'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, watch, writeFileSync } from 'node:fs'
 import type { FSWatcher } from 'node:fs'
 import { access, open, readFile, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, resolve } from 'node:path'
@@ -686,6 +686,7 @@ function createWindow(openPath?: string | null, restore?: StoredSessionWindow): 
                     return // cancelled picker aborts too
                   }
                   copyFileSync(readPathFor(path), result.filePath)
+            try { chmodSync(result.filePath, 0o666) } catch {}
                 }
                 // 'save' (copy written elsewhere) or 'discard': the draft is
                 // spent and the original stays as the external update left it.
@@ -1743,6 +1744,7 @@ function registerIpc(): void {
             })
             if (result.canceled || !result.filePath) return { verdict: 'cancel' }
             copyFileSync(readPathFor(path), result.filePath)
+            try { chmodSync(result.filePath, 0o666) } catch {}
           }
           // nested 'save' (copy safely written elsewhere) or 'discard' (user
           // gave up the old edits): either way the draft is spent, and the
@@ -1989,6 +1991,7 @@ function registerIpc(): void {
         // swallowed flush failure would write a copy missing the newest marks.
         await flushAnnotations(draftPathFor(path))
         copyFileSync(readPathFor(path), result.filePath)
+        try { chmodSync(result.filePath, 0o666) } catch {}
       } else {
         await writeFile(result.filePath, Buffer.from(data))
       }
