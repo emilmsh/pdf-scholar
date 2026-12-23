@@ -398,6 +398,12 @@ er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
 - [ ] Kryss av «Skrivebeskyttet» på en PDF, marker noe og trykk Ctrl+S: appen
       spør om kopi eller original. Prøv også å lukke fanen med ulagrede merker.
 
+## 21. Brukerveiledningen
+
+- [ ] Tannhjulet → «Brukerveiledning»: les ett tema og gjør det som står der.
+      Stemmer stegene og navnene på knappene?
+- [ ] Endre en hurtigtast og finn den igjen i veiledningen.
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).

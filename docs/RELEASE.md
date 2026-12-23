@@ -203,6 +203,12 @@ with its English text — translate them all in one change before the tag, so a
 release does not show English inside a Chinese interface for longer than one
 version. A release with gaps left is allowed (Emil, 2026-12-12), not the aim.
 
+**The user guide.** Go through what the release adds or changes and ask of each:
+does a sentence in `src/guide/` no longer hold, or is there something a reader
+would now look up? Fix `en.md` and `nb.md` together, run `npm run guide`, and
+commit the pages it writes. `test:guide` catches a renamed button, never a step
+that has changed.
+
 **And the one that needs your keys** — CI cannot run it, and it is the only
 check that asks the providers whether the models we ship still work:
 

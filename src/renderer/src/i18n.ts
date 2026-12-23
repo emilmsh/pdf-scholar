@@ -1438,6 +1438,9 @@ const nb = {
   'keys.title': 'Hurtigtaster',
   'keys.intro':
     'Alt tastaturet kan gjøre, og hva det er koblet til. Klikk en tast for å bytte den ut, eller «+» for å gi funksjonen en tast til.',
+  'guide.open': 'Brukerveiledning',
+  'guide.search': 'Søk i veiledningen',
+  'guide.none': 'Ingenting i veiledningen passer «{query}».',
   'keys.open': 'Hurtigtaster',
   'keys.openTip': 'Se og endre alle hurtigtaster',
   'keys.filter': 'Søk i funksjoner …',
@@ -2918,6 +2921,9 @@ const en: Dict = {
   'keys.title': 'Keyboard shortcuts',
   'keys.intro':
     'Everything the keyboard can do, and what it is bound to. Click a key to replace it, or “+” to give a command a second one.',
+  'guide.open': 'User guide',
+  'guide.search': 'Search the guide',
+  'guide.none': 'Nothing in the guide matches “{query}”.',
   'keys.open': 'Keyboard shortcuts',
   'keys.openTip': 'See and change every keyboard shortcut',
   'keys.filter': 'Search commands …',

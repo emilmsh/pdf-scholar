@@ -196,6 +196,11 @@ runs:
     # the «Alle faner» search
     - run: npm run test:tab-labels
       shell: bash
+    # The user guide: en and nb describe the same tasks, every button and
+    # command it names exists, and docs/GUIDE.md and docs/guide/ are what the
+    # text gives (npm run guide)
+    - run: npm run test:guide
+      shell: bash
     # The dictionaries' two tiers: English full, an added language's
     # placeholders the same as English, a missing key read as English
     - run: npm run test:i18n
