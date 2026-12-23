@@ -62,6 +62,7 @@ console.log('\n2. the metadata title')
   check('a file name is not a title', N.plausibleTitle('paper_final_v3.pdf') === undefined)
   check('«Microsoft Word - …» is not a title', N.plausibleTitle('Microsoft Word - draft.docx') === undefined)
   check('a bare manuscript number is not a title', N.plausibleTitle('JEP-2019-0412') === undefined)
+  check('a Chinese or Japanese title has no spaces and is one', N.plausibleTitle('微观经济学讲义') === '微观经济学讲义' && N.plausibleTitle('ミクロ経済学') === 'ミクロ経済学')
   check('a non-string is not a title', N.plausibleTitle(42) === undefined && N.plausibleTitle(null) === undefined)
 }
 

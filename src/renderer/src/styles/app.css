@@ -4465,6 +4465,7 @@ html.pen-near .draw-layer {
   border-radius: 10px;
   box-shadow: var(--shadow-menu);
   overflow: hidden;
+  -webkit-app-region: no-drag;
   animation: link-preview-in 120ms ease-out;
 }
 
@@ -5232,6 +5233,7 @@ html.pen-near .draw-layer {
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-menu);
+  -webkit-app-region: no-drag;
   animation: menu-in 0.12s ease;
 }
 
@@ -5253,6 +5255,7 @@ html.pen-near .draw-layer {
   margin: -2px 0 3px;
   cursor: grab;
   touch-action: none;
+  -webkit-app-region: no-drag;
 }
 
 .menu-grip::after {
@@ -8486,13 +8489,14 @@ button.bookmark-fold:hover {
   border: 1px solid var(--border);
   border-radius: 12px;
   box-shadow: var(--shadow-menu);
+  -webkit-app-region: no-drag;
   animation: menu-in 0.12s ease;
   overflow: hidden;
   /* Column flex + viewport cap: on small windows the body shrinks and
      scrolls instead of the popover overflowing the screen */
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 16px);
+  max-height: calc(100vh - 48px);
 }
 
 .ai-quick-head {
@@ -8914,7 +8918,7 @@ button.bookmark-fold:hover {
      squeeze the rows (that caused clipped color rows) */
   width: max-content;
   max-width: calc(100vw - 16px);
-  max-height: calc(100vh - 16px);
+  max-height: calc(100vh - 48px);
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -8984,6 +8988,7 @@ button.bookmark-fold:hover {
   z-index: 55;
   cursor: crosshair;
   touch-action: none;
+  -webkit-app-region: no-drag;
   background: color-mix(in srgb, var(--text) 5%, transparent);
 }
 
@@ -8995,6 +9000,7 @@ button.bookmark-fold:hover {
   z-index: 55;
   cursor: crosshair;
   touch-action: none;
+  -webkit-app-region: no-drag;
 }
 
 /* «Navn på merknader» in the gear menu — same input grammar as the
@@ -10451,6 +10457,7 @@ html.touch-ui .freetext-grip::before {
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow-menu);
+  -webkit-app-region: no-drag;
   animation: menu-in 0.1s ease;
 }
 

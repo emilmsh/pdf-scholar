@@ -82,8 +82,10 @@ export function plausibleTitle(raw: unknown): string | undefined {
   if (t.length < 4 || t.length > 300) return undefined
   if (/^(microsoft (word|powerpoint) - |untitled\b)/i.test(t)) return undefined
   if (/\.(pdf|docx?|tex|dvi|ps|indd|pages|odt|rtf)$/i.test(t)) return undefined
-  // A bare identifier (a manuscript number, a hash) is not a title
-  if (!/\s/.test(t) && !/[a-zæøå]{4}/i.test(t)) return undefined
+  // A bare identifier (a manuscript number, a hash) is not a title. Chinese and
+  // Japanese titles have no spaces, so two such characters in a row count too.
+  if (!/\s/.test(t) && !/[a-zæøå]{4}/i.test(t) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]{2}/u.test(t))
+    return undefined
   return t
 }
 

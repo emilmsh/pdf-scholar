@@ -839,6 +839,11 @@ regressions are treated as bugs, not as acceptable platform lag.
     tucks after its usual wait, and only a rest over a tab or the top of the
     page brings it out. The extension has no title bar of its own:
     nothing to lose the pointer in.
+39. **Saving over a read-only file asks first, on the desktop only**
+    (PR #235). Windows reads the file's read-only attribute, macOS and Linux
+    the owner's write bit; «Save to original» clears it, and nothing else about
+    who may read the file changes. The extension writes through the browser,
+    which refuses such a file itself.
 
 ## Maintenance rules
 

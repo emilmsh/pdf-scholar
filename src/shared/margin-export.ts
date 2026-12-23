@@ -83,6 +83,38 @@ interface WrapLine {
   text: string
   /** A paragraph break follows this line in the source text */
   paragraphEnd: boolean
+  /** The next line goes on in the middle of the same word: no space was there */
+  midWord?: boolean
+}
+
+/** Chinese, Japanese and Korean characters are a whole em wide */
+const isWideChar = (ch: string): boolean =>
+  /[\u1100-\u11FF\u2E80-\u9FFF\uAC00-\uD7AF\uF900-\uFAFF\uFF00-\uFFEF\u{20000}-\u{3FFFF}]/u.test(ch)
+
+/** A character's width counted in the estimate's 0.55 em */
+function charUnits(ch: string): number {
+  return isWideChar(ch) ? 1.85 : 1
+}
+
+/** A word longer than a line, cut where the line is full: text with no spaces
+ *  in it (Chinese, a long address) */
+function splitLongToken(token: string, maxUnits: number): string[] {
+  const chunks: string[] = []
+  let cur = ''
+  let units = 0
+  for (const ch of token) {
+    const u = charUnits(ch)
+    if (units + u > maxUnits && cur.length > 0) {
+      chunks.push(cur)
+      cur = ch
+      units = u
+    } else {
+      cur += ch
+      units += u
+    }
+  }
+  if (cur.length > 0) chunks.push(cur)
+  return chunks
 }
 
 /** Rough Helvetica wrap estimate. 0.55 em per char UNDERestimates how much
@@ -105,11 +137,30 @@ function wrapEstimate(text: string, widthPt: number): WrapLine[] {
     let current: string[] = []
     let length = 0
     for (const word of words) {
-      const next = length === 0 ? word.length : length + 1 + word.length
+      let wordUnits = 0
+      for (const ch of word) wordUnits += charUnits(ch)
+      if (wordUnits > charsPerLine) {
+        if (current.length > 0) {
+          lines.push({ text: current.join(' '), paragraphEnd: false })
+          current = []
+          length = 0
+        }
+        const parts = splitLongToken(word, charsPerLine)
+        for (let i = 0; i < parts.length - 1; i++) {
+          lines.push({ text: parts[i]!, paragraphEnd: false, midWord: true })
+        }
+        const tail = parts[parts.length - 1]!
+        let tailUnits = 0
+        for (const ch of tail) tailUnits += charUnits(ch)
+        current = [tail]
+        length = tailUnits
+        continue
+      }
+      const next = length === 0 ? wordUnits : length + 1 + wordUnits
       if (next > charsPerLine && length > 0) {
         lines.push({ text: current.join(' '), paragraphEnd: false })
         current = [word]
-        length = word.length
+        length = wordUnits
       } else {
         current.push(word)
         length = next
@@ -125,12 +176,12 @@ function estimateLines(text: string, widthPt: number): number {
 }
 
 /** The text a run of estimated lines stands for — paragraph breaks kept,
- *  wrapped lines rejoined with the space the wrap consumed. */
+ *  wrapped lines rejoined with the space the wrap consumed, if it did. */
 function joinLines(lines: WrapLine[]): string {
   let out = ''
   lines.forEach((line, i) => {
     out += line.text
-    if (i < lines.length - 1) out += line.paragraphEnd ? '\n' : ' '
+    if (i < lines.length - 1) out += line.paragraphEnd ? '\n' : line.midWord ? '' : ' '
   })
   return out
 }

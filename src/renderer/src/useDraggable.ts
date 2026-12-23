@@ -1,5 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 
+/** Top edge below the frameless window titlebar (`.tab-bar` / `.assistant-titlebar`),
+ *  or 8 px when no titlebar is shown (e.g. fullscreen / presentation). Keeps
+ *  floating bubbles clear of `-webkit-app-region: drag` and the OS window
+ *  controls so a dragged bubble can never get trapped under the titlebar. */
+export function draggableMinTop(): number {
+  const bar = document.querySelector<HTMLElement>('.tab-bar, .assistant-titlebar')
+  const barBottom = bar ? bar.getBoundingClientRect().bottom : 0
+  return Math.max(8, Math.ceil(barBottom) + 4)
+}
+
 /**
  * Makes a floating (`position: fixed`) bubble draggable by a handle, so it can
  * be pulled aside to read the content underneath.
@@ -46,9 +56,10 @@ export function useDraggable<T extends HTMLElement = HTMLDivElement>(
     const el = ref.current
     if (!el) return
     const { width, height } = el.getBoundingClientRect()
+    const topBound = draggableMinTop()
     const clamp = (left: number, top: number): { left: number; top: number } => ({
       left: Math.max(8, Math.min(left, window.innerWidth - width - 8)),
-      top: Math.max(8, Math.min(top, window.innerHeight - height - 8))
+      top: Math.max(topBound, Math.min(top, window.innerHeight - height - 8))
     })
     // Initial placement: clear of `avoid` (below if it fits, else above) so the
     // marked text stays visible; otherwise the raw anchor point.
@@ -85,9 +96,10 @@ export function useDraggable<T extends HTMLElement = HTMLDivElement>(
       const el = ref.current
       const w = el?.offsetWidth ?? 280
       const h = el?.offsetHeight ?? 200
+      const topBound = draggableMinTop()
       setPos({
         left: Math.max(8, Math.min(e.clientX - d.dx, window.innerWidth - w - 8)),
-        top: Math.max(8, Math.min(e.clientY - d.dy, window.innerHeight - h - 8))
+        top: Math.max(topBound, Math.min(e.clientY - d.dy, window.innerHeight - h - 8))
       })
     },
     onPointerUp: (): void => {
@@ -95,6 +107,7 @@ export function useDraggable<T extends HTMLElement = HTMLDivElement>(
     }
   }
 
-  const style: React.CSSProperties = pos ?? { left: anchorX, top: anchorY, visibility: 'hidden' }
+  const baseStyle: React.CSSProperties = pos ?? { left: anchorX, top: anchorY, visibility: 'hidden' }
+  const style = { ...baseStyle, WebkitAppRegion: 'no-drag' } as React.CSSProperties
   return { ref, style, positioned: pos !== null, handleProps }
 }

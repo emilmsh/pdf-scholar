@@ -13,6 +13,12 @@ import { signaturePng } from './lib/tiny-png.mjs'
 import { apLines, loadFreetextLayout, wrapLines } from './lib/freetext-check.mjs'
 import { applyAnnotation, updateAnnotation, deleteAnnotation, flushAnnotations, setFormField } from './.engine-test-bundle.mjs'
 
+// The installed app started by opening a PDF has that PDF as argv[1], and
+// Emscripten names its program after it: a name beyond Latin-1 failed an
+// assertion and took every annotation tool with it (PR #235). The whole test
+// runs as if started that way.
+process.argv[1] = 'C:\\文献\\微观经济学 – Łódź.pdf'
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const SAMPLE = path.join(__dirname, '..', 'src', 'renderer', 'public', 'sample.pdf')
 const FILE = path.join(os.tmpdir(), 'pdfx-engine-test.pdf')

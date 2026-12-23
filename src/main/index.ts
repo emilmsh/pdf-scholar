@@ -69,10 +69,12 @@ import {
   type StoredSessionWindow
 } from '../shared/session'
 import {
+  copyWritable,
   discardDraft,
   draftPathFor,
   ensureDraft,
   hasDraft,
+  isReadOnly,
   readPathFor,
   saveDraft,
   wasModifiedExternally
@@ -322,6 +324,45 @@ async function askExternalUpdateVerdict(
   if (response === 0) return 'save'
   if (response === 1) return 'discard'
   return 'cancel'
+}
+
+/** Asked before a read-only original is written over: somebody marked it so, or
+ *  a program did (WeChat marks every file it receives). Never touches the file. */
+async function askReadOnlyVerdict(
+  parent: BrowserWindow,
+  path: string
+): Promise<'copy' | 'overwrite' | 'cancel'> {
+  const lang = dialogLanguage()
+  const s =
+    lang === 'nb'
+      ? {
+          buttons: ['Lagre kopi', 'Lagre i originalen', 'Avbryt'],
+          message: `«${basename(path)}» er skrivebeskyttet`,
+          detail:
+            'Lagre merkene i en kopi og la originalen være, eller fjern skrivebeskyttelsen og lagre i originalen?'
+        }
+      : lang === 'zh'
+        ? {
+            buttons: ['保存副本', '保存到原文件', '取消'],
+            message: `“${basename(path)}”是只读文件`,
+            detail: '将标注保存到副本并保留原文件，还是取消只读属性并保存到原文件？'
+          }
+        : {
+            buttons: ['Save a copy', 'Save to original', 'Cancel'],
+            message: `"${basename(path)}" is read-only`,
+            detail:
+              'Save your marks to a copy and leave the original as it is, or remove the read-only protection and save to the original?'
+          }
+  const { response } = await dialog.showMessageBox(parent, {
+    type: 'question',
+    buttons: s.buttons,
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+    message: s.message,
+    detail: s.detail
+  })
+  return response === 0 ? 'copy' : response === 1 ? 'overwrite' : 'cancel'
 }
 
 function pathFromArgv(argv: string[]): string | null {
@@ -669,8 +710,15 @@ function createWindow(openPath?: string | null, restore?: StoredSessionWindow): 
               // own decision (save the old marks as a copy, or drop them) — a
               // blind overwrite would clobber the newer external version. The
               // common case (nothing changed) shows no extra dialogs.
-              if (wasModifiedExternally(path)) {
-                const nested = await askExternalUpdateVerdict(win, path)
+              const external = wasModifiedExternally(path)
+              const readOnly = !external && isReadOnly(path)
+              const over = readOnly ? await askReadOnlyVerdict(win, path) : null
+              if (external || (over !== null && over !== 'overwrite')) {
+                const nested = external
+                  ? await askExternalUpdateVerdict(win, path)
+                  : over === 'copy'
+                    ? 'save'
+                    : 'cancel'
                 if (nested === 'cancel') {
                   sessionQuitting = false
                   return // abort the whole close, keep every draft
@@ -685,10 +733,10 @@ function createWindow(openPath?: string | null, restore?: StoredSessionWindow): 
                     sessionQuitting = false
                     return // cancelled picker aborts too
                   }
-                  copyFileSync(readPathFor(path), result.filePath)
+                  copyWritable(readPathFor(path), result.filePath)
                 }
                 // 'save' (copy written elsewhere) or 'discard': the draft is
-                // spent and the original stays as the external update left it.
+                // spent and the original stays as it is on disk.
                 await dropAnnotations(draftPathFor(path)).catch(() => {})
                 discardDraft(path)
               } else {
@@ -696,7 +744,7 @@ function createWindow(openPath?: string | null, restore?: StoredSessionWindow): 
                 // Throwing (not flushDraft): saveDraft deletes the draft right
                 // after, so a swallowed flush failure loses the newest marks.
                 await flushAnnotations(draftPathFor(path))
-                saveDraft(path)
+                saveDraft(path, over === 'overwrite')
               }
             } else {
               // Drop cached changes FIRST so a late debounced flush can't
@@ -1691,11 +1739,19 @@ function registerIpc(): void {
 
   ipcMain.handle('doc:save', async (e, path: string) => {
     try {
+      let overReadOnly = false
+      if (hasDraft(path) && isReadOnly(path)) {
+        const parent = windowFor(e)
+        const verdict = parent ? await askReadOnlyVerdict(parent, path) : 'cancel'
+        // The copy is the renderer's own «save a copy»: the tab goes on in it
+        if (verdict !== 'overwrite') return { verdict }
+        overReadOnly = true
+      }
       // Persist pending cached annotation writes into the draft BEFORE it is
       // copied over the original. Throwing (not flushDraft) is deliberate:
       // silently saving a stale draft would lose the user's latest marks.
       await flushAnnotations(draftPathFor(path))
-      saveDraft(path)
+      saveDraft(path, overReadOnly)
       // Before the watcher's debounce runs out: this write is ours
       await noteFileSeen(path)
       notifyDraftEnded(e.sender.id, path)
@@ -1732,8 +1788,14 @@ function registerIpc(): void {
         // external version. Ask again, this time offering to preserve the old
         // annotated draft as a copy instead of silently losing one side or the
         // other.
-        if (wasModifiedExternally(path)) {
-          const nested = await askExternalUpdateVerdict(parent, path)
+        const external = wasModifiedExternally(path)
+        const over = !external && isReadOnly(path) ? await askReadOnlyVerdict(parent, path) : null
+        if (external || (over !== null && over !== 'overwrite')) {
+          const nested = external
+            ? await askExternalUpdateVerdict(parent, path)
+            : over === 'copy'
+              ? 'save'
+              : 'cancel'
           if (nested === 'cancel') return { verdict: 'cancel' }
           if (nested === 'save') {
             await flushAnnotations(draftPathFor(path))
@@ -1742,7 +1804,7 @@ function registerIpc(): void {
               filters: [{ name: 'PDF', extensions: ['pdf'] }]
             })
             if (result.canceled || !result.filePath) return { verdict: 'cancel' }
-            copyFileSync(readPathFor(path), result.filePath)
+            copyWritable(readPathFor(path), result.filePath)
           }
           // nested 'save' (copy safely written elsewhere) or 'discard' (user
           // gave up the old edits): either way the draft is spent, and the
@@ -1756,7 +1818,7 @@ function registerIpc(): void {
         // is about to be copied over the original and then deleted, so a
         // swallowed flush failure loses the newest marks for good.
         await flushAnnotations(draftPathFor(path))
-        saveDraft(path)
+        saveDraft(path, over === 'overwrite')
       } catch (err) {
         return { verdict: 'cancel', error: err instanceof Error ? err.message : String(err) }
       }
@@ -1988,7 +2050,7 @@ function registerIpc(): void {
         // Throwing (not flushDraft): the bytes are about to be copied, so a
         // swallowed flush failure would write a copy missing the newest marks.
         await flushAnnotations(draftPathFor(path))
-        copyFileSync(readPathFor(path), result.filePath)
+        copyWritable(readPathFor(path), result.filePath)
       } else {
         await writeFile(result.filePath, Buffer.from(data))
       }

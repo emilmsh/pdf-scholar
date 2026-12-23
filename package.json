@@ -112,6 +112,8 @@
     "test:paged": "node scripts/test-paged.mjs",
     "test:page-widths": "node scripts/test-page-widths.mjs",
     "test:toolbar-peek": "node scripts/test-toolbar-peek.mjs",
+    "test:read-only": "node scripts/test-read-only.mjs",
+    "test:bubble-drag": "node scripts/test-bubble-drag.mjs",
     "test:attachments-desktop": "node scripts/test-attachments-desktop.mjs",
     "test:text-menu": "node scripts/test-text-menu.mjs",
     "test:listing": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-store-listing.ps1",
