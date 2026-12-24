@@ -349,7 +349,6 @@ export type AiErrorCode =
   | 'ai-aborted'
   | 'ai-disabled'
   | 'ai-chatgpt-signed-out'
-  | 'ai-chatgpt-moved'
   | 'ai-chatgpt-session-expired'
   | 'ai-chatgpt-refused'
   | 'ai-chatgpt-not-eligible'
@@ -902,8 +901,6 @@ export interface AiConfigView extends AiConfig {
     /** Accounts signed in here before, the last one first (desktop): which one
      *  to continue with, or another */
     known: { id: string; label: string }[]
-    /** Signed in before the sign-in changed, and not since: say why it is gone */
-    moved: boolean
   }
 }
 

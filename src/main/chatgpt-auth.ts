@@ -86,8 +86,3 @@ export async function loginChatgpt(account?: string): Promise<SignInResult> {
   if (result.registration) setClient({ accounts: rememberAccount(getState().chatgptClient.accounts, result.registration) })
   return result
 }
-
-/** The old sign-in was found and dropped, or a new one has replaced it */
-export const setChatgptMoved = (moved: boolean): void => {
-  if ((getState().chatgptClient.moved === true) !== moved) setClient({ moved })
-}

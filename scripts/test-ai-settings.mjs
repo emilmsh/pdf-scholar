@@ -178,7 +178,8 @@ try {
         return {
           button: row?.querySelector('.ai-provider-body button')?.textContent ?? '',
           hasKeyField: !!row?.querySelector('input'),
-          hint: row?.querySelector('p.ai-field-hint')?.textContent ?? ''
+          hint: row?.querySelector('p.ai-field-hint')?.textContent ?? '',
+          access: document.querySelector('.ai-settings > .ai-field-group .ai-field-hint')?.textContent ?? ''
         }
       })()
     }
@@ -209,11 +210,12 @@ try {
     `ranked order: access, OpenAI, Claude, Gemini (got ${settings.groupNames.slice(0, 4).join(' | ')})`
   )
   // Signed out on the desktop: a sign-in BUTTON where the others have a key
-  // field, and the one-line disclosure under it (unofficial route, whose terms)
+  // field, and what it costs and the privacy notice under it
   const chatgpt = settings.chatgpt
   ok(chatgpt.button && /Fortsett med ChatGPT|Continue with ChatGPT/.test(chatgpt.button), `ChatGPT row offers the sign-in (got ${chatgpt.button})`)
   ok(!chatgpt.hasKeyField, 'no key field for the ChatGPT row')
-  ok(/sendes til OpenAI|sent to OpenAI/.test(chatgpt.hint), `the row says what leaves, before anyone signs in (got ${chatgpt.hint})`)
+  ok(/hele dokumentteksten til leverandøren|whole document text .* to the provider/.test(chatgpt.access), `the tab opens with what leaves, whichever provider (got ${chatgpt.access})`)
+  ok(/Personvern|Privacy/.test(chatgpt.hint), `the privacy notice is in the row, before anyone signs in (got ${chatgpt.hint})`)
   ok(
     ['OpenRouter', 'xAI (Grok)', 'Mistral', 'Groq'].every((n) => settings.groupNames.includes(n)),
     'the hosted services each have their own key row'

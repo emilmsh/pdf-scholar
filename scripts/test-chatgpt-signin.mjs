@@ -356,7 +356,7 @@ console.log('8. the known accounts: untrusted input, order, labels')
   for (const junk of [null, undefined, 'x', 7, [], { accounts: 'x', hostId: 5 }]) eq(clean(junk), { hostId: '', accounts: [] }, `junk ${JSON.stringify(junk)}`)
   eq(clean({ hostId: 'urn:uuid:not-one', accounts: [null, {}, { clientId: 'dynamic_agent_client' }, ACCOUNT, ACCOUNT, { clientId: 'b', subject: 4, consent: 'yes' }], moved: 'yes' }),
     { hostId: '', accounts: [ACCOUNT, { clientId: 'b', subject: '', email: '' }] }, 'only well-formed entries, each once')
-  eq(clean({ hostId: HOST, accounts: [{ ...ACCOUNT, consent: true }], moved: true }), { hostId: HOST, accounts: [{ ...ACCOUNT, consent: true }], moved: true }, 'a good record comes back whole')
+  eq(clean({ hostId: HOST, accounts: [{ ...ACCOUNT, consent: true }], moved: true }), { hostId: HOST, accounts: [{ ...ACCOUNT, consent: true }] }, 'a good record comes back whole, a field we do not know dropped')
   const b = { clientId: 'oaiapp_b', subject: 'user-2', email: 'leser@example.no' }
   const c = { clientId: 'oaiapp_c', subject: 'user-3', email: 'andre@example.no' }
   eq(oauth.rememberAccount([ACCOUNT, b], b), [b, ACCOUNT], 'the account just used goes first, once')

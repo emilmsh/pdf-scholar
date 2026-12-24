@@ -488,8 +488,8 @@ regressions are treated as bugs, not as acceptable platform lag.
     file's `chatgptClient`), and requests go to the public
     `api.openai.com/v1/responses` with the access token as the bearer
     (`src/shared/ai-chat.ts`). Until 2026-12-23 it was Codex CLI's client and
-    backend; that sign-in is removed at start and the settings ask for a new
-    one. The redirect is a port on `127.0.0.1`, and only a process that can
+    backend; that sign-in is removed at start and the reader is simply not
+    signed in. The redirect is a port on `127.0.0.1`, and only a process that can
     listen on one receives it; an extension page cannot. So the extension never signs in itself: it uses the
     INSTALLED desktop app's sign-in through Chrome/Edge native messaging
     (`src/shared/native-host.ts` has the design, 2026-11-01). The browser starts

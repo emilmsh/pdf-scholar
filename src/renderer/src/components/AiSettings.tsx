@@ -24,7 +24,6 @@ import {
   KEY_CREATE_URLS,
   keyProviders,
   PRIVACY_URL,
-  SPEND_CAP_LABELS,
   SPEND_CAP_URLS
 } from './ai-models'
 import { ManageChatgptUsage } from './ChatgptUsage'
@@ -93,8 +92,10 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   const [chatgptError, setChatgptError] = useState<FileError | null>(null)
   /** The rows folded out. All start folded: the fields live in this
    *  component's state, so folding a row loses nothing typed in it. The one
-   *  exception is a ChatGPT sign-in that has to be made again. */
-  const [open, setOpen] = useState<ReadonlySet<AiProviderId>>(new Set(config.chatgpt.moved ? ['chatgpt'] : []))
+   *  exception is ChatGPT chosen as the provider with nobody signed in. */
+  const [open, setOpen] = useState<ReadonlySet<AiProviderId>>(
+    new Set(config.provider === 'chatgpt' && !config.chatgpt.account ? ['chatgpt'] : [])
+  )
   const toggle = (id: AiProviderId): void =>
     setOpen((was) => {
       const next = new Set(was)
@@ -233,8 +234,8 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
   return (
     <div className="ai-settings">
       {/* The dead-man switch first: what may be sent at all is decided before
-          any key is entered. The hint doubles as the disclosure of WHAT an AI
-          action sends — normally the whole document text. */}
+          any key is entered. The hint says what the CHOSEN setting means, and
+          so doubles as the disclosure of what an AI action sends. */}
       <div className="ai-field-group">
         <label className="ai-field">
           <span>{t('ai.accessTitle')}</span>
@@ -244,33 +245,13 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
             <option value="off">{t('ai.accessOff')}</option>
           </select>
         </label>
-        <p className="ai-field-hint">{t('ai.accessHint')}</p>
+        <p className="ai-field-hint">{t(`ai.accessHint_${access}` as const)}</p>
       </div>
       <div className="ai-settings-heading">{t('ai.keysTitle')}</div>
-      <p className="ai-field-hint">
-        {t('ai.keyCapHint')}{' '}
-        {keyProviders()
-          .filter(({ id }) => SPEND_CAP_URLS[id])
-          .map(({ id }, i) => (
-            <span key={id}>
-              {i > 0 && ' · '}
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault()
-                  bridge.openExternal(SPEND_CAP_URLS[id]!)
-                }}
-              >
-                {SPEND_CAP_LABELS[id] ?? id}
-              </a>
-            </span>
-          ))}
-      </p>
       {KINDS.map((kind) => (
         <div className="ai-provider-kind" key={kind}>
           <div className="ai-provider-kind-head">
             <span>{t(`ai.kind_${kind}` as const)}</span>
-            <span className="ai-provider-kind-needs">{t(`ai.kindNeeds_${kind}` as const)}</span>
           </div>
       {keyProviders().filter(({ id }) => kindOf(id) === kind).map(({ id, name }) => {
         const isOpen = open.has(id)
@@ -298,7 +279,6 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
             {head}
             {isOpen && (
             <div className="ai-provider-body">
-            {config.chatgpt.moved && !chatgptAccount && <p className="ai-field-hint">{t('ai.chatgptMoved')}</p>}
             <div className="ai-field">
               {!config.chatgpt.supported ? (
                 <span className="ai-field-hint">{t('ai.chatgptDesktopOnly')}</span>
@@ -409,6 +389,7 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
             {SPEND_CAP_URLS[id] && (
               <a
                 href="#"
+                title={t('ai.keyCapTip')}
                 onClick={(e) => {
                   e.preventDefault()
                   bridge.openExternal(SPEND_CAP_URLS[id]!)
@@ -540,8 +521,7 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
       {/* What leaves, for the reader who wants to know: one line here, the
           whole of it in a dialog wide enough to read a prompt in */}
       <div className="ai-settings-heading">{t('hood.settingsTitle')}</div>
-      <p className="ai-field-hint">{t('hood.settingsHint')}</p>
-      <button type="button" className="ai-hood-open" onClick={() => setHood(true)}>
+      <button type="button" className="ai-hood-open" title={t('hood.settingsHint')} onClick={() => setHood(true)}>
         {t('hood.open')}
       </button>
       {(customised > 0 || hoodPrompts.own.on) && (
@@ -552,17 +532,21 @@ export function AiSettings({ config, onSaved, onClose }: SettingsProps): React.J
         </p>
       )}
       {hood && <AiUnderTheHood onClose={() => setHood(false)} />}
-      <p className="ai-settings-note">
-        {t('ai.settingsNote')}
-        {/* One sentence per storage mode, saying what actually protects the key
-            here. Only the two modes that leave it unprotected on disk, or forget
-            it on quit, are emphasised — the OS-keystore case is the quiet
-            default and does not need to shout. */}
-        {config.keyStorage === 'os-keystore' && t('ai.keyStoreOs')}
-        {config.keyStorage === 'browser-nonextractable' && t('ai.keyStoreBrowser')}
-        {config.keyStorage === 'session-only' && <strong>{t('ai.keyStoreSession')}</strong>}
-        {config.keyStorage === 'plaintext' && <strong>{t('ai.keyStorePlain')}</strong>}
-      </p>
+      {/* One line on what protects the keys here; the detail is on hover. The
+          two modes that leave a key unprotected on disk, or forget it on quit,
+          ask something of the reader and are emphasised. */}
+      {config.keyStorage === 'session-only' || config.keyStorage === 'plaintext' ? (
+        <p className="ai-settings-note">
+          <strong>{t(config.keyStorage === 'plaintext' ? 'ai.keyStorePlain' : 'ai.keyStoreSession')}</strong>
+        </p>
+      ) : (
+        <p
+          className="ai-settings-note"
+          title={`${t('ai.settingsNote')}${t(config.keyStorage === 'os-keystore' ? 'ai.keyStoreOs' : 'ai.keyStoreBrowser')}`}
+        >
+          {t('ai.keysEncrypted')}
+        </p>
+      )}
       <div className="ai-settings-actions">
         <button className="btn-secondary" onClick={onClose}>
           {t('app.cancel')}

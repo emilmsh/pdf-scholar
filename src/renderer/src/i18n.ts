@@ -140,7 +140,6 @@ const nb = {
   'aierr.ai-chatgpt-host-failed': 'PDF Scholar for skrivebordet startet, men svarte ikke.',
   'aierr.ai-chatgpt-host-denied':
     'Nettleseren fikk ikke lov til å starte PDF Scholar for skrivebordet, så innloggingen kan ikke lånes.',
-  'aierr.ai-chatgpt-moved': 'Innloggingen med ChatGPT er lagt om. Logg inn på nytt i KI-innstillingene for å fortsette.',
   'aierr.ai-chatgpt-session-expired':
     'ChatGPT-innloggingen er utløpt eller trukket tilbake. Logg inn på nytt i KI-innstillingene.',
   'aierr.ai-chatgpt-refused': 'OpenAI avviste forespørselen fra ChatGPT-abonnementet ditt.',
@@ -1048,8 +1047,11 @@ const nb = {
   'ai.accessOn': 'På',
   'ai.accessConfirm': 'Bekreft før deling',
   'ai.accessOff': 'Av',
-  'ai.accessHint':
-    'KI-handlinger sender innhold fra dokumentet til valgt leverandør – normalt hele dokumentteksten, for svært lange dokumenter et utdrag. «Bekreft før deling» spør første gang et dokument sendes til en leverandør i denne økten, og viser hva som legges ved; oppfølgingsspørsmål går uten spørsmål. «Av» garanterer at ingen forespørsel forlater maskinen.',
+  'ai.accessHint_on': 'Når du bruker KI, sendes vanligvis hele dokumentteksten til leverandøren.',
+  'ai.accessHint_confirm': 'Du blir spurt første gang et dokument skal sendes til en leverandør i denne økten.',
+  'ai.accessHint_off': 'Ingenting sendes til noen KI-leverandør.',
+  'ai.keyCapTip': 'Leverandøren viser også hva du har brukt.',
+  'ai.keysEncrypted': 'Nøklene lagres kryptert på denne maskinen.',
   'ai.offNotice': 'KI-funksjonene er slått av, så ingenting sendes til noen KI-leverandør.',
   'ai.openSettings': 'Åpne KI-innstillinger',
   'ai.confirmChat': 'Sender spørsmålet, samtalen og dokumentteksten til {name}.',
@@ -1072,11 +1074,9 @@ const nb = {
   'ai.chatgptLast': 'Sist brukt: {account}',
   'ai.chatgptUse': 'Bruk {account}',
   'ai.chatgptOther': 'Bruk en annen konto',
-  'ai.chatgptMoved': 'Innloggingen med ChatGPT er lagt om til OpenAIs egen løsning. Logg inn på nytt for å fortsette.',
   'ai.chatgptUsing': 'Bruker ChatGPT-abonnementet',
   'ai.chatgptManage': 'Administrer bruk',
-  'ai.chatgptHint':
-    'Bruker ChatGPT-abonnementet ditt, uten API-kostnad. Spørsmålene og dokumentteksten sendes til OpenAI.',
+  'ai.chatgptHint': 'Bruker abonnementet ditt, uten API-kostnad.',
   'ai.chatgptPrivacy': 'Personvern',
   'ai.chatgptHintTip':
     'Du logger inn i nettleseren, på OpenAIs egen side. Bruken trekkes fra abonnementet, og fra kreditt hvis du tillater det i ChatGPT. En jobbkonto kan kreve at administratoren åpner for PDF Scholar.',
@@ -1090,11 +1090,8 @@ const nb = {
   'ai.keySaved': '•••••••• (lagret)',
   'ai.keyNew': 'Lim inn nøkkelen din',
   'ai.kind_key': 'Med API-nøkkel',
-  'ai.kindNeeds_key': 'én nøkkel er alt som trengs',
   'ai.kind_plan': 'Med abonnement',
-  'ai.kindNeeds_plan': 'logg inn – ingen nøkkel',
   'ai.kind_custom': 'Eget oppsett',
-  'ai.kindNeeds_custom': 'trenger også adresse og modellnavn',
   'ai.keyLabel': 'API-nøkkel',
   'ai.rowKeySaved': 'Nøkkel lagret',
   'ai.rowSignedIn': 'Logget inn',
@@ -1144,7 +1141,6 @@ const nb = {
   'ai.copyMdEmptyTip': 'Ingen samtale å kopiere ennå',
   'ai.noAnswerTip': 'Det kom ikke noe svar',
   'hood.ownEmptyTip': 'Skriv egne instruksjoner først',
-  'ai.keyCapHint': 'Sett et utgiftstak på nøkkelen – samme sted viser leverandøren hva du faktisk har brukt. Appen teller tokens, men bare leverandøren vet prisen.',
   'ai.keyCreate': 'Lag nøkkel',
   'ai.keyCap': 'Sett utgiftstak',
   'ai.azureKeyHint':
@@ -1252,7 +1248,7 @@ const nb = {
   'hood.showDefault': 'Vis standard',
   'hood.hideDefault': 'Skjul standard',
   'hood.defaultText': 'Standardteksten',
-  'hood.defaultChanged': 'Standardteksten er endret i en nyere versjon av appen siden du skrev din. Din versjon brukes fortsatt.',
+  'hood.defaultChanged': 'Det finnes en nyere standardtekst. Din egen er i bruk.',
   'hood.editNote': 'Din tekst brukes på alle språk i appen. Reglene som er merket «Fast», sendes uansett. Ctrl+Enter lagrer, Esc avbryter.',
   'hood.name_own': 'Egne instruksjoner',
   'hood.desc_own': 'Instruksjoner du vil at assistenten alltid skal følge, for eksempel hvem du er, hvilket fag du arbeider i eller hvordan du vil ha svarene. De sendes med alle KI-forespørsler unntatt passasjesøket.',
@@ -1293,9 +1289,8 @@ const nb = {
   'ai.keyStoreBrowser':
     ' Nøkkelen lagres kryptert (AES-GCM) med en nøkkel ingen skript kan lese ut. Det beskytter mot noe som bare leser nettleserprofilen – en sikkerhetskopi, en synkronisert kopi, et annet program på disken – men ikke mot kode som kjører i denne nettleserprofilen, som kan bruke nøkkelen uten å se den. En utvidelse har ikke tilgang til operativsystemets nøkkelhvelv, så dette er så langt nettleseren rekker.',
   'ai.keyStoreSession':
-    ' Nøkkelen lagres bare i minnet for denne økta og skrives ikke til disk – ingen nøkkelring er tilgjengelig her, og da finnes det ikke noe trygt sted å lagre den. Du må legge den inn på nytt neste gang du starter appen. Start gnome-keyring eller kwallet for å få varig, kryptert lagring.',
-  'ai.keyStorePlain':
-    ' Nøkkelen ligger ukryptert på disken (lagret av en eldre versjon). Legg den inn på nytt for å flytte den til trygg lagring.',
+    'Nøklene lagres bare til du lukker appen, for denne maskinen har ingen nøkkelring. Start gnome-keyring eller kwallet for å lagre dem kryptert.',
+  'ai.keyStorePlain': 'En nøkkel ligger ukryptert på disken. Legg den inn på nytt for å lagre den kryptert.',
   'ai.sendToChat': 'Fortsett i chat',
   'ai.continueTip': 'Åpner samtalen i assistenten, der du kan spørre videre',
   'ai.pinTip': 'Fest: vinduet blir stående når du klikker andre steder, og blir et merke ved teksten når du lukker det',
@@ -1717,7 +1712,6 @@ const en: Dict = {
   'aierr.ai-chatgpt-host-failed': 'PDF Scholar for desktop started but did not answer.',
   'aierr.ai-chatgpt-host-denied':
     'The browser was not allowed to start PDF Scholar for desktop, so its sign-in can’t be borrowed.',
-  'aierr.ai-chatgpt-moved': 'Signing in with ChatGPT has changed. Sign in again from the AI settings to continue.',
   'aierr.ai-chatgpt-session-expired':
     'The ChatGPT sign-in has expired or was revoked. Sign in again from the AI settings.',
   'aierr.ai-chatgpt-refused': 'OpenAI refused the request from your ChatGPT plan.',
@@ -2557,8 +2551,11 @@ const en: Dict = {
   'ai.accessOn': 'On',
   'ai.accessConfirm': 'Confirm before sharing',
   'ai.accessOff': 'Off',
-  'ai.accessHint':
-    'AI actions send content from the document to the chosen provider — normally the whole document text, an excerpt for very long documents. "Confirm before sharing" asks the first time a document is sent to a provider in this session, and shows what is attached; follow-up questions pass without asking. "Off" guarantees no request leaves the machine.',
+  'ai.accessHint_on': 'When you use AI, the whole document text is normally sent to the provider.',
+  'ai.accessHint_confirm': 'You are asked the first time a document is sent to a provider in this session.',
+  'ai.accessHint_off': 'Nothing is sent to any AI provider.',
+  'ai.keyCapTip': 'The provider also shows what you have used.',
+  'ai.keysEncrypted': 'Keys are stored encrypted on this computer.',
   'ai.offNotice': 'AI features are switched off, so nothing is sent to any AI provider.',
   'ai.openSettings': 'Open AI settings',
   'ai.confirmChat': 'Sends the question, the conversation and the document text to {name}.',
@@ -2581,11 +2578,9 @@ const en: Dict = {
   'ai.chatgptLast': 'Last used: {account}',
   'ai.chatgptUse': 'Use {account}',
   'ai.chatgptOther': 'Use another account',
-  'ai.chatgptMoved': 'Signing in with ChatGPT has moved to OpenAI’s own solution. Sign in again to continue.',
   'ai.chatgptUsing': 'Using ChatGPT plan',
   'ai.chatgptManage': 'Manage usage',
-  'ai.chatgptHint':
-    'Uses your ChatGPT plan, with no API cost. Your questions and the document’s text are sent to OpenAI.',
+  'ai.chatgptHint': 'Uses your plan, with no API cost.',
   'ai.chatgptPrivacy': 'Privacy',
   'ai.chatgptHintTip':
     'You sign in in the browser, on OpenAI’s own page. Usage counts against your plan, and against credits if you allow it in ChatGPT. A work account may need an administrator to allow PDF Scholar.',
@@ -2599,11 +2594,8 @@ const en: Dict = {
   'ai.keySaved': '•••••••• (saved)',
   'ai.keyNew': 'Paste your key',
   'ai.kind_key': 'With an API key',
-  'ai.kindNeeds_key': 'one key is all it takes',
   'ai.kind_plan': 'With a subscription',
-  'ai.kindNeeds_plan': 'sign in — no key',
   'ai.kind_custom': 'Your own setup',
-  'ai.kindNeeds_custom': 'also needs an address and a model name',
   'ai.keyLabel': 'API key',
   'ai.rowKeySaved': 'Key saved',
   'ai.rowSignedIn': 'Signed in',
@@ -2650,7 +2642,6 @@ const en: Dict = {
   'ai.copyMdEmptyTip': 'No conversation to copy yet',
   'ai.noAnswerTip': 'There was no answer',
   'hood.ownEmptyTip': 'Write your own instructions first',
-  'ai.keyCapHint': 'Set a spending cap on the key — the same page shows what you have actually used. This app counts tokens; only the provider knows the price.',
   'ai.keyCreate': 'Create a key',
   'ai.keyCap': 'Set a spending cap',
   'ai.azureKeyHint':
@@ -2758,7 +2749,7 @@ const en: Dict = {
   'hood.showDefault': 'Show default',
   'hood.hideDefault': 'Hide default',
   'hood.defaultText': 'The default text',
-  'hood.defaultChanged': 'The default text has changed in a newer version of the app since you wrote yours. Your version is still used.',
+  'hood.defaultChanged': 'There is a newer default text. Yours is in use.',
   'hood.editNote': 'Your text is used in every language of the app. The rules marked "Fixed" are sent regardless. Ctrl+Enter saves, Esc cancels.',
   'hood.name_own': 'Your own instructions',
   'hood.desc_own': 'Instructions you want the assistant always to follow, such as who you are, which field you work in or how you want answers. They are sent with every AI request except the passage search.',
@@ -2797,9 +2788,8 @@ const en: Dict = {
   'ai.keyStoreBrowser':
     ' The key is encrypted (AES-GCM) under a key no script can read out. That protects it from anything which merely reads the browser profile — a backup, a synced copy, another program on disk — but not from code running inside this browser profile, which can use the key without seeing it. An extension has no access to the operating system’s key store, so this is as far as the browser goes.',
   'ai.keyStoreSession':
-    ' The key is held in memory for this session only and is not written to disk — no keyring is available here, so there is nowhere safe to put it. You will need to enter it again next time you start the app. Start gnome-keyring or kwallet for persistent, encrypted storage.',
-  'ai.keyStorePlain':
-    ' The key is sitting unencrypted on disk (stored by an older version). Enter it again to move it into safe storage.',
+    'Keys are kept only until you close the app, because this computer has no keyring. Start gnome-keyring or kwallet to store them encrypted.',
+  'ai.keyStorePlain': 'A key is unencrypted on disk. Enter it again to store it encrypted.',
   'ai.sendToChat': 'Continue in chat',
   'ai.continueTip': 'Opens the conversation in the assistant, to ask more',
   'ai.pinTip': 'Pin: the window stays open when you click elsewhere, and becomes a mark beside the passage when you close it',

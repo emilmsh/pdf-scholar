@@ -1919,8 +1919,8 @@ export default function AiPanel({
                   {t(
                     config.provider === 'mock'
                       ? 'ai.calloutMock'
-                      : config.provider === 'chatgpt' && config.chatgpt.moved
-                        ? 'ai.chatgptMoved'
+                      : config.provider === 'chatgpt'
+                        ? 'aierr.ai-chatgpt-signed-out'
                         : 'ai.calloutNoKey'
                   )}
                 </p>
@@ -1931,7 +1931,7 @@ export default function AiPanel({
                     setShowHistory(false)
                   }}
                 >
-                  {t(config.provider === 'chatgpt' && config.chatgpt.moved ? 'ai.keysTitle' : 'ai.calloutCta')}
+                  {t(config.provider === 'chatgpt' ? 'ai.openSettings' : 'ai.calloutCta')}
                 </button>
               </div>
             )}

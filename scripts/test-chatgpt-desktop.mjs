@@ -152,10 +152,10 @@ try {
   ok(!existsSync(join(app.profile, 'chatgpt-signin.bin')), 'the old sign-in is removed at start')
   await page(`byTitle('Assistent', 'Assistant').click(); for (let i = 0; i < 50 && !document.querySelector('.ai-settings'); i++) await sleep(100)`)
   await page(`await openSettings()`)
-  ok(/Logg inn på nytt|Sign in again/.test(await rowText()), 'the row says why a new sign-in is needed')
+  ok(!/Logget inn|Signed in/.test(await rowText()), 'the row reads as for anyone not signed in')
   ok(await page(`return !!button(/^(Fortsett med ChatGPT|Continue with ChatGPT)$/, row())`), '«Continue with ChatGPT»')
   ok(await page(`return !!button(/^(Personvern|Privacy)$/, row())`), 'the privacy notice is linked beside it')
-  await shot('1-moved')
+  await shot('1-signed-out')
 
   console.log('2. the first sign-in')
   await page(`button(/^(Fortsett med ChatGPT|Continue with ChatGPT)$/, row()).click()`)
@@ -163,10 +163,9 @@ try {
   let f = await openai()
   const first = new URL(f.opened[0]).searchParams
   ok(first.get('client_id') === 'dynamic_agent_client' && first.get('agent_name_hint') === 'PDF Scholar', 'registered under our own name')
-  ok(!/Logg inn på nytt|Sign in again/.test(await rowText()), 'the notice is gone')
   await until(stateFile, (s) => s.chatgptClient?.accounts?.length === 1, 'the account in the state file')
   let saved = stateFile().chatgptClient
-  ok(saved.hostId === first.get('ext_agent_host_id') && saved.accounts[0].clientId === 'oaiapp_1' && !saved.moved, 'host id and client id kept, the notice cleared')
+  ok(saved.hostId === first.get('ext_agent_host_id') && saved.accounts[0].clientId === 'oaiapp_1', 'host id and client id kept')
   const sealed = readFileSync(join(app.profile, 'chatgpt-plan.bin'), 'utf8')
   ok(sealed.length > 100 && !Buffer.from(sealed, 'base64').toString('latin1').includes('refresh-1'), 'the tokens are sealed')
   ok(!JSON.stringify(stateFile()).includes('refresh-1'), '… and nowhere in the state file')
