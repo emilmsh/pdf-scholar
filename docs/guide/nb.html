@@ -1,0 +1,669 @@
+<!doctype html>
+<!-- Written by scripts/build-guide.mjs from src/guide/nb.md: change it there, then run `npm run guide`. -->
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brukerveiledning — PDF Scholar</title>
+<meta name="description" content="Slik gjør du ting i PDF Scholar: les, marker, kommenter, søk og still spørsmål om en PDF.">
+<link rel="icon" href="../logo.png">
+<link rel="canonical" href="https://emilmsh.github.io/pdf-scholar/guide/nb.html">
+<link rel="alternate" hreflang="en" href="https://emilmsh.github.io/pdf-scholar/guide/">
+<style>
+  /* The wordmark and the headings, echoing the serif "S" in the logo (SIL OFL
+     1.1, licence alongside the file). One weight ships; nothing asks for
+     another, so the browser never synthesises one. */
+  @font-face {
+    font-family: 'Libertinus Serif';
+    src: url('../web/LibertinusSerif-Semibold.woff2') format('woff2');
+    font-weight: 600;
+    font-display: swap;
+  }
+
+  :root {
+    --bg-chrome: #f8f7f3;
+    --bg-canvas: #f1efea;
+    --bg-elevated: #fffefb;
+    --border: rgba(40, 30, 10, 0.09);
+    --font-serif: 'Libertinus Serif', 'Palatino Linotype', Palatino, Cambria, Georgia, serif;
+    --text: #1d1d1f;
+    --text-secondary: #6e6e73;
+    --accent: #2f6f7b;
+    --accent-text: #ffffff;
+    --hover: rgba(0, 0, 0, 0.055);
+    --shadow-shot: 0 1px 2px rgba(0, 0, 0, 0.1), 0 12px 40px rgba(0, 0, 0, 0.12);
+    --header-h: 64px;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-chrome: #262624;
+      --bg-canvas: #1c1c1b;
+      --bg-elevated: #30302e;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #eeece2;
+      --text-secondary: #a4a29a;
+      --accent: #8aa6ae;
+      --accent-text: #14262b;
+      --hover: rgba(255, 255, 255, 0.07);
+      --shadow-shot: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 40px rgba(0, 0, 0, 0.5);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg-canvas);
+    color: var(--text);
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main, .bar, footer .inner { max-width: 1160px; margin: 0 auto; padding-left: 24px; padding-right: 24px; }
+
+  a { color: var(--accent); text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 2px; }
+  a:hover { text-decoration-color: var(--accent); }
+
+  img { max-width: 100%; height: auto; display: block; }
+
+  h2, h3, p { margin: 0; }
+
+  .shot {
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-shot);
+    background: var(--bg-elevated);
+  }
+  a.shot-link { display: block; cursor: zoom-in; }
+
+  /* ---------- header ---------- */
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: color-mix(in srgb, var(--bg-canvas) 86%, transparent);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid transparent;
+    transition: border-color 150ms ease;
+  }
+  header.stuck { border-bottom-color: var(--border); }
+  .bar { display: flex; align-items: center; gap: 12px; height: var(--header-h); }
+  .brand { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; }
+  .brand img { width: 32px; height: 32px; }
+  .wordmark {
+    font-family: 'Libertinus Serif', 'Palatino Linotype', Cambria, Georgia, serif;
+    font-weight: 600;
+    font-size: 23px;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+  header nav { margin-left: auto; display: flex; align-items: center; gap: 22px; font-size: 15px; }
+  header nav a.link { color: var(--text-secondary); text-decoration: none; }
+  header nav a.link:hover { color: var(--text); }
+  .nav-btns { display: flex; align-items: center; gap: 8px; }
+  .btn[hidden] { display: none; }
+  .nav-dl { transition: opacity 150ms ease, visibility 150ms; }
+  html.js header:not(.stuck) .nav-dl { opacity: 0; visibility: hidden; }
+
+  /* ---------- buttons ---------- */
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 16px;
+    border-radius: 9px;
+    font-size: 16px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid transparent;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+  .btn-primary { background: var(--accent); color: var(--accent-text); }
+  .btn-primary:hover { background: color-mix(in srgb, var(--accent) 88%, black); }
+  .btn-secondary { background: var(--bg-elevated); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover { background: color-mix(in srgb, var(--bg-elevated) 92%, var(--text)); }
+  .btn svg { width: 17px; height: 17px; flex: none; }
+  .btn-small { padding: 7px 14px; font-size: 14.5px; border-radius: 8px; }
+  .btn-small svg { width: 15px; height: 15px; }
+
+  code {
+    font-size: 13px;
+    font-family: Consolas, 'SF Mono', Menlo, monospace;
+    background: var(--bg-canvas);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 7px;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- hero ---------- */
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: center;
+    padding: 48px 0 0;
+  }
+  h1, h2, h3, .facts dt { font-family: var(--font-serif); font-weight: 600; }
+  h1 {
+    font-size: clamp(36px, 4.8vw, 50px);
+    line-height: 1.1;
+    letter-spacing: -0.005em;
+    margin: 0 0 16px;
+  }
+  .lede { font-size: 19px; color: var(--text-secondary); margin: 0 0 24px; }
+  .dl-meta { margin: 16px 0 0; font-size: 14px; color: var(--text-secondary); }
+
+  /* The two download groups sit side by side where they fit, else stacked. */
+  .get-groups { display: flex; flex-wrap: wrap; gap: 14px 28px; }
+  .group-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 7px; }
+  /* The arrow marks the one button that is the visitor's own platform. */
+  .os-btn svg { display: none; }
+  .os-btn.btn-primary svg { display: block; }
+
+  /* ---------- four facts ---------- */
+
+  /* One-pixel gaps over the border colour draw the dividers, so they stay
+     right whatever the column count. */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    margin: 48px 0 0;
+    background: color-mix(in srgb, var(--text) 10%, var(--bg-elevated));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .facts div { background: var(--bg-elevated); padding: 16px 20px; }
+  .facts dt { font-size: 18px; line-height: 1.3; }
+  .facts dd { margin: 2px 0 0; font-size: 14.5px; color: var(--text-secondary); line-height: 1.45; }
+
+  /* ---------- tiles ---------- */
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+    margin: 14px 0 0;
+    scroll-margin-top: calc(var(--header-h) + 14px);
+  }
+  .tile {
+    display: block;
+    padding: 18px 20px 20px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .tile h3 { font-size: 19px; line-height: 1.3; margin-bottom: 5px; }
+  .tiles .tile h3 { display: flex; align-items: center; gap: 9px; }
+  .tile-icon {
+    width: 19px;
+    height: 19px;
+    flex: none;
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tile p { font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+  a.tile { transition: border-color 120ms ease; }
+  a.tile:hover { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  a.tile:hover h3 { color: var(--accent); }
+
+  /* ---------- feature sections ---------- */
+
+  section { scroll-margin-top: calc(var(--header-h) - 40px); }
+
+  /* A paper's section break: a hairline across the page. The heading carries
+     its tile's icon, so a section is found by the same mark as its tile. */
+  section.feature {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 48px;
+    align-items: center;
+    margin-top: 72px;
+    padding: 44px 0 0;
+    border-top: 1px solid var(--border);
+  }
+  section.feature h2 { display: flex; align-items: flex-start; gap: 12px; }
+  section.feature h2 .tile-icon { width: 26px; height: 26px; margin-top: 0.18em; stroke-width: 1.5; }
+  section.feature.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+  section.feature.flip .body { order: 2; }
+  /* No frame of its own: the heading stands left, the points right. */
+  section.feature.text { align-items: start; }
+  section.feature.text ul.points { margin-top: 6px; }
+  /* …except where the points carry a frame under them (Read together) */
+  section.feature.text .aside a.shot-link { margin-top: 26px; }
+
+  section h2 {
+    font-size: 30px;
+    line-height: 1.2;
+    margin-bottom: 12px;
+  }
+  section.feature .body p { margin-bottom: 14px; }
+  section.feature .body > :last-child { margin-bottom: 0; }
+
+  ul.points { margin: 0; padding: 0; list-style: none; font-size: 16px; }
+  ul.points li { position: relative; padding-left: 20px; margin-bottom: 9px; }
+  ul.points li:last-child { margin-bottom: 0; }
+  ul.points li::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 0.62em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* A neighbouring project named beside a section's text: a tile with the
+     project's own icon, under the section's paragraph. One so far — the
+     «Show your work» plugin under the AI tools. */
+  section.feature .body a.plugin { display: flex; gap: 16px; align-items: flex-start; margin-top: 26px; }
+  .plugin img { width: 44px; height: 44px; flex: none; margin-top: 2px; }
+  .plugin .kicker { display: block; font-size: 13px; font-weight: 600; color: var(--text-secondary); margin-bottom: 1px; }
+  .plugin h3 { margin-bottom: 4px; }
+  section.feature .body .plugin p { margin-bottom: 0; }
+  /* How a citation reads in Claude's answer: the place in the source, as a link. */
+  .plugin .cite { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 2px; }
+  section.feature .body .plugin p.fine { margin-top: 7px; font-size: 13.5px; }
+
+  /* ---------- privacy and downloads ---------- */
+
+  section.cards { margin-top: 72px; padding: 44px 0 0; border-top: 1px solid var(--border); }
+  section.cards h2 { margin-bottom: 18px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .after { margin-top: 16px; font-size: 15px; color: var(--text-secondary); max-width: 820px; }
+
+  .get-card { scroll-margin-top: calc(var(--header-h) + 16px); }
+  .get-card h3 { margin-bottom: 12px; }
+  .get-card .actions { margin-bottom: 12px; }
+  .get-card p + p { margin-top: 8px; }
+
+  /* ---------- footer ---------- */
+
+  footer {
+    margin-top: 88px;
+    border-top: 1px solid var(--border);
+    padding: 32px 0 56px;
+    font-size: 14.5px;
+    color: var(--text-secondary);
+  }
+  footer p { margin: 0 0 10px; max-width: 760px; }
+  footer p:last-child { margin-bottom: 0; }
+
+  /* ---------- narrower screens ---------- */
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: minmax(0, 1fr); gap: 36px; padding-top: 32px; }
+    .facts, .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    section.feature { grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 56px; padding-top: 36px; }
+    section.feature.flip .body { order: 0; }
+    section.cards { margin-top: 56px; padding-top: 36px; }
+  }
+  @media (max-width: 600px) {
+    main, .bar, footer .inner { padding-left: 16px; padding-right: 16px; }
+    .facts, .tiles, .grid2 { grid-template-columns: minmax(0, 1fr); }
+    header nav { gap: 14px; }
+    header nav a.link.wide, .nav-dl .os, #dl-all { display: none; }
+    .brand { gap: 9px; }
+    .wordmark { font-size: 20px; }
+    code { font-size: 11.5px; padding: 1px 5px; }
+  }
+
+  /* ---------- the guide ---------- */
+
+  .guide { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 64px; padding-top: 40px; }
+  .guide h1 { margin-bottom: 14px; }
+  .guide .lede { font-size: 17px; max-width: 66ch; margin-bottom: 10px; }
+  .toc { position: sticky; top: calc(var(--header-h) + 24px); align-self: start; font-size: 15px; }
+  .toc a { display: block; padding: 4px 0; color: var(--text-secondary); text-decoration: none; }
+  .toc a:hover { color: var(--accent); }
+  section.topic { margin-top: 48px; padding-top: 32px; border-top: 1px solid var(--border); scroll-margin-top: var(--header-h); }
+  section.topic h2 { margin-bottom: 20px; }
+  .task { max-width: 66ch; margin-bottom: 28px; scroll-margin-top: calc(var(--header-h) + 16px); }
+  .task h3 { font-size: 20px; line-height: 1.3; margin-bottom: 4px; }
+  .task p + p, .task p + ul, .task ul + p { margin-top: 8px; }
+  .only { font: 600 12.5px 'Segoe UI', system-ui, sans-serif; color: var(--text-secondary); border: 1px solid var(--border); border-radius: 5px; padding: 1px 7px; vertical-align: 0.15em; white-space: nowrap; }
+  kbd { font: inherit; font-size: 0.87em; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+  @media (max-width: 900px) {
+    .guide { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 28px; }
+    .toc { position: static; order: 1; columns: 2; margin-bottom: 24px; }
+    .guide > div { order: 2; }
+  }
+</style>
+</head>
+<body>
+<header class="stuck">
+  <div class="bar">
+    <a class="brand" href="../">
+      <img src="../logo.png" alt="" width="32" height="32">
+      <span class="wordmark">PDF Scholar</span>
+    </a>
+    <nav>
+      <a class="link" href="./" lang="en">English</a>
+      <a class="link" href="https://github.com/emilmsh/pdf-scholar">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="guide">
+  <nav class="toc" aria-label="Innhold">
+    <a href="#library">Åpne og organisere</a>
+    <a href="#navigate">Finne fram i dokumentet</a>
+    <a href="#comfort">Gjøre det behagelig å lese</a>
+    <a href="#split">Se to steder samtidig</a>
+    <a href="#annotate">Markere og kommentere</a>
+    <a href="#save">Lagre og dele</a>
+    <a href="#search">Søk og skannede sider</a>
+    <a href="#assistant">Assistenten</a>
+    <a href="#references">Referanser og andre programmer</a>
+    <a href="#touch">Penn og berøring</a>
+    <a href="#settings">Tilpasse</a>
+    <a href="#help">Når noe er galt</a>
+  </nav>
+  <div>
+    <h1>Brukerveiledning</h1>
+    <p class="lede">Hold musa over en knapp for å se hva den heter og hvilken hurtigtast den har. Innstillingsmenyen er tannhjulet til høyre i verktøylinja, når et dokument er åpent. På en Mac bruker du Cmd der veiledningen sier Ctrl.</p>
+    <p class="lede">Veiledningen ligger også i appen: velg «Brukerveiledning» i innstillingsmenyen.</p>
+
+    <section class="topic" id="library">
+      <h2>Åpne og organisere</h2>
+      <div class="task" id="open">
+        <h3>Åpne en PDF</h3>
+        <p>Slipp filen hvor som helst i vinduet, eller trykk <kbd>Ctrl+O</kbd>.</p>
+        <p>Biblioteket viser det du har lest i det siste. Et dokument åpnes på siden der du sluttet.</p>
+      </div>
+      <div class="task" id="find">
+        <h3>Finne igjen et dokument</h3>
+        <p>Skriv i <strong>Søk i biblioteket</strong> øverst i biblioteket. Det søker i filnavn, stier og navnene på mappene dine.</p>
+      </div>
+      <div class="task" id="folders">
+        <h3>Samle dokumenter i mapper</h3>
+        <p>Velg <strong>Ny mappe</strong> i biblioteket, og dra et dokument til mappen eller bruk mappeknappen på det. Mappene finnes bare i PDF Scholar, og filene blir liggende der de er.</p>
+        <p>Trykk på tegnestiften på et dokument for å holde det øverst.</p>
+      </div>
+      <div class="task" id="tabs">
+        <h3>Jobbe med mange faner <span class="only">Skrivebordsappen</span></h3>
+        <ul class="points">
+          <li>Høyreklikk en fane for å feste den, duplisere den eller legge den i en gruppe. Klikk på navnet til gruppen for å folde den sammen.</li>
+          <li><kbd>Ctrl+Shift+A</kbd> søker i de åpne fanene, og <kbd>Ctrl+Shift+T</kbd> henter tilbake den du lukket.</li>
+          <li>Dra en fane ut for å bruke den som en fil, for eksempel i en e-post. Hold <kbd>Ctrl</kbd> mens du drar for å flytte den til et annet vindu i stedet.</li>
+          <li><strong>Åpne fanene fra forrige gang</strong> i innstillingsmenyen gir deg fanene tilbake neste gang du starter.</li>
+        </ul>
+      </div>
+      <div class="task" id="attachments">
+        <h3>Åpne vedlegg i en PDF</h3>
+        <p>Har en PDF andre filer lagt ved, står antallet i verktøylinja. Klikk der for å se dem. Filer som kan kjøre som programmer, kan lagres, men ikke åpnes herfra.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="navigate">
+      <h2>Finne fram i dokumentet</h2>
+      <div class="task" id="page">
+        <h3>Gå til en side</h3>
+        <p>Klikk på sidetallet i verktøylinja, eller trykk <kbd>Ctrl+G</kbd>, og skriv tallet.</p>
+        <p><kbd>Alt+←</kbd> tar deg tilbake dit du var før du fulgte en lenke, og <kbd>Alt+→</kbd> fram igjen.</p>
+      </div>
+      <div class="task" id="panel">
+        <h3>Se innholdet og sidene</h3>
+        <p><kbd>T</kbd> åpner sidepanelet, med innholdsfortegnelse, små sider, bokmerker og merknadene dine.</p>
+      </div>
+      <div class="task" id="bookmark">
+        <h3>Bokmerke en side</h3>
+        <p>Trykk <kbd>B</kbd>. I fanen <strong>Bokmerker</strong> kan du gi bokmerker navn og legge dem under hverandre. De lagres i PDF Scholar, ikke i filen.</p>
+      </div>
+      <div class="task" id="zoom">
+        <h3>Zoome</h3>
+        <p>Hold <kbd>Ctrl</kbd> og bruk rullehjulet, eller knip. <kbd>W</kbd> veksler mellom å tilpasse bredden og vise hele siden.</p>
+      </div>
+      <div class="task" id="layout">
+        <h3>Endre hvordan sidene vises</h3>
+        <p>Åpne menyen ved siden av zoomprosenten. Der finner du <strong>To sider ved siden av hverandre</strong>, <strong>Bla side for side</strong> og rotering. <kbd>P</kbd> viser dokumentet som en presentasjon.</p>
+      </div>
+      <div class="task" id="hand">
+        <h3>Dra siden med musa</h3>
+        <p>Velg hånden i verktøylinja. Menyen dens har <strong>Space holder hånden</strong>, som gir deg hånden så lenge du holder mellomromstasten nede.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="comfort">
+      <h2>Gjøre det behagelig å lese</h2>
+      <div class="task" id="themes">
+        <h3>Bytte mellom lyst, mørkt og farger</h3>
+        <p><kbd>D</kbd> bytter mellom lyst og mørkt. Menyen for lesemodus i verktøylinja har temaene, en farge du velger selv, og <strong>Auto</strong>, som følger systemet.</p>
+        <p>I mørk modus lar <strong>Hvit side</strong> siden være som trykt, og <strong>Behold bildefarger</strong> lar bildene være i fred.</p>
+      </div>
+      <div class="task" id="toolbar">
+        <h3>Skjule verktøylinja</h3>
+        <p>Trykk <kbd>V</kbd>. Verktøylinja kommer fram når du flytter musa til toppen av siden, og blir borte igjen når du forlater den. Trykk én gang til for å la den stå.</p>
+      </div>
+      <div class="task" id="copy-image">
+        <h3>Kopiere en figur som bilde</h3>
+        <p>Høyreklikk på siden og velg <strong>Kopier bilde …</strong>. Klikk på et bilde for å ta hele, eller dra en firkant rundt en del av siden.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="split">
+      <h2>Se to steder samtidig</h2>
+      <div class="task" id="split-open">
+        <h3>Dele visningen</h3>
+        <p>Trykk <kbd>S</kbd>. Hver kolonne har sin egen side, zoom og rotering. <kbd>Shift+S</kbd> bytter side på dem.</p>
+        <p><kbd>Ctrl</kbd>+klikk på en lenke i dokumentet åpner den i den andre kolonnen.</p>
+      </div>
+      <div class="task" id="split-two">
+        <h3>Lese to dokumenter ved siden av hverandre <span class="only">Skrivebordsappen</span></h3>
+        <p>Åpne menyen ved siden av zoomprosenten og velg det andre dokumentet under <strong>Åpne i delt visning</strong>, eller velg <strong>Annen fil …</strong></p>
+        <p>Merknader havner i det dokumentet du lager dem i.</p>
+      </div>
+      <div class="task" id="split-lock">
+        <h3>Rulle begge kolonnene sammen</h3>
+        <p>Klikk på låsen i verktøylinja mens visningen er delt. Kolonnene beholder da avstanden de har.</p>
+      </div>
+      <div class="task" id="previews">
+        <h3>Se en referanse uten å forlate siden</h3>
+        <p>Hold musa over en sitering eller en lenke til en figur, tabell eller likning. Det den viser til, åpnes ved siden av teksten. Klikk på lenken for å gå dit.</p>
+        <p>For en sitering henter <strong>Sammendrag</strong> sammendraget av artikkelen fra åpne databaser. Ikke alle artikler ligger der.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="annotate">
+      <h2>Markere og kommentere</h2>
+      <div class="task" id="highlight">
+        <h3>Markere tekst</h3>
+        <p>Merk teksten og velg en farge i menyen som åpnes. Den samme menyen har understrek, gjennomstrek og kommentar.</p>
+        <p>Skal du markere flere steder etter hverandre, velger du <strong>Tekstmarkering</strong> i verktøylinja først. <kbd>Esc</kbd> legger verktøyet bort.</p>
+      </div>
+      <div class="task" id="comment">
+        <h3>Skrive en kommentar</h3>
+        <p>Merk tekst og velg <strong>Kommenter</strong>, eller høyreklikk på et tomt sted og velg <strong>Nytt notat her</strong>.</p>
+        <p><kbd>M</kbd> viser alle kommentarene i margen, ved siden av teksten de hører til.</p>
+      </div>
+      <div class="task" id="text">
+        <h3>Skrive på siden</h3>
+        <p>Velg tekstverktøyet, klikk der teksten skal stå, og skriv. Klikk på teksten senere for å endre, flytte eller skalere den.</p>
+      </div>
+      <div class="task" id="draw">
+        <h3>Tegne</h3>
+        <p>Verktøylinja har penn, tusj og former. Klikk på pennen eller tusjen én gang til for farge og bredde. Hold stille på slutten av et strøk for å gjøre det rett.</p>
+      </div>
+      <div class="task" id="sign">
+        <h3>Signere</h3>
+        <p>Velg signaturverktøyet, tegn signaturen din eller last opp et bilde av den, og klikk der den skal stå. Dette setter et bilde av signaturen på siden. Det er ikke en digital signatur.</p>
+      </div>
+      <div class="task" id="change">
+        <h3>Endre eller fjerne en merknad</h3>
+        <p>Klikk på den. Du kan endre fargen, redigere kommentaren, dra i endene på en markering eller slette den. <kbd>Ctrl+Z</kbd> angrer.</p>
+      </div>
+      <div class="task" id="list">
+        <h3>Finne igjen merknadene dine</h3>
+        <p>Åpne sidepanelet og velg <strong>Merknader</strong>. Søk der, eller filtrer på farge, type og person.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="save">
+      <h2>Lagre og dele</h2>
+      <div class="task" id="save-file">
+        <h3>Lagre</h3>
+        <p>Trykk <kbd>Ctrl+S</kbd>. Merknadene skrives inn i PDF-en på standard måte, så andre lesere viser dem. Fram til du lagrer, er filen uendret.</p>
+        <p>Vil du la originalen være, velger du <strong>Lagre en kopi …</strong> i menyen ved siden av lagreknappen. I nettleseren heter det <strong>Lagre en kopi til disk …</strong></p>
+      </div>
+      <div class="task" id="print">
+        <h3>Skrive ut</h3>
+        <p>Trykk <kbd>Ctrl+P</kbd>.</p>
+      </div>
+      <div class="task" id="export">
+        <h3>Eksportere merknadene</h3>
+        <p>I fanen <strong>Merknader</strong> kan du eksportere til Markdown, HTML eller Word. <strong>PDF (marg)</strong> lager en kopi av dokumentet med kommentarene trykt i en bredere marg.</p>
+      </div>
+      <div class="task" id="name">
+        <h3>Sette navn på merknadene dine</h3>
+        <p>Fyll ut <strong>Navn på merknader</strong> i innstillingsmenyen. Andre ser navnet når de åpner filen.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="search">
+      <h2>Søk og skannede sider</h2>
+      <div class="task" id="search-words">
+        <h3>Søke etter ord</h3>
+        <p>Trykk <kbd>Ctrl+F</kbd>. <kbd>F3</kbd> går til neste treff og <kbd>Shift+F3</kbd> til forrige. Søkefeltet kan også vise en liste over alle treffene.</p>
+      </div>
+      <div class="task" id="search-topic">
+        <h3>Søke etter et tema</h3>
+        <p>Bytt søkefeltet til <strong>KI</strong> og beskriv hva du leter etter. Du får stedene som handler om det. Dette bruker leverandøren til assistenten og kan koste penger.</p>
+      </div>
+      <div class="task" id="scans">
+        <h3>Søke i et skannet dokument</h3>
+        <p>Tekst på skannede sider leses på din egen maskin underveis. Da kan du søke i den, merke den og markere den. Lesingen gjør feil av og til, og filen endres ikke.</p>
+        <p>Har du slått av <strong>Les tekst i bilder automatisk</strong> i innstillingsmenyen, velger du <strong>Gjenkjenn tekst</strong> for dokumentene der du vil ha det.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="assistant">
+      <h2>Assistenten</h2>
+      <div class="task" id="ai-setup">
+        <h3>Sette den opp</h3>
+        <p>Assistenten er valgfri og trenger en KI-leverandør. Åpne innstillingsmenyen og velg <strong>API-nøkler og leverandører</strong>. Du kan bruke en API-nøkkel, et ChatGPT-abonnement eller en modell som kjører på din egen maskin.</p>
+        <p>Med en API-nøkkel betaler du leverandøren for det du bruker. Sett et utgiftstak hos dem.</p>
+      </div>
+      <div class="task" id="ask">
+        <h3>Spørre om dokumentet</h3>
+        <p>Trykk <kbd>A</kbd> og skriv spørsmålet. Svaret viser hvor i dokumentet hver påstand kommer fra. Klikk på et sidetall for å gå dit og sjekke.</p>
+        <p><strong>Strukturert sammendrag</strong> går gjennom spørsmål, metode, data og funn.</p>
+      </div>
+      <div class="task" id="ask-passage">
+        <h3>Spørre om et avsnitt</h3>
+        <p>Merk teksten og velg <strong>Forklar</strong>, <strong>Forenkle</strong> eller <strong>Spør …</strong></p>
+        <p>Under svaret beholder <strong>Lagre som kommentar</strong> det ved siden av teksten.</p>
+      </div>
+      <div class="task" id="ask-figure">
+        <h3>Spørre om en figur</h3>
+        <p>Høyreklikk på siden, velg <strong>Forklar område …</strong> og dra en firkant rundt figuren. Modellen du bruker, må kunne lese bilder.</p>
+      </div>
+      <div class="task" id="conversations">
+        <h3>Gå tilbake til en tidligere samtale</h3>
+        <p>Samtalene følger dokumentet. Du finner alle under <strong>Samtaler</strong> i biblioteket.</p>
+      </div>
+      <div class="task" id="ai-access">
+        <h3>Bestemme hva som sendes</h3>
+        <p>Et spørsmål sender vanligvis teksten i hele dokumentet til leverandøren du har valgt. Under <strong>KI-tilgang</strong>, samme sted som nøklene, spør <strong>Bekreft før deling</strong> deg først, og <strong>Av</strong> stopper alt.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="references">
+      <h2>Referanser og andre programmer</h2>
+      <div class="task" id="zotero">
+        <h3>Bruke den sammen med Zotero</h3>
+        <p>I innstillingene til Zotero velger du PDF Scholar under General → «Open PDFs using». Navnene her er fra den engelske utgaven av Zotero.</p>
+        <p>Menyen ved siden av lagreknappen kan da kopiere sitering, referanse eller BibTeX for artikkelen. For det må du slå på «Allow other applications on this computer to communicate with Zotero» under Advanced i Zotero.</p>
+      </div>
+      <div class="task" id="doi">
+        <h3>Hente referansen til en artikkel utenfor Zotero</h3>
+        <p>Har artikkelen en DOI, velger du <strong>Hent referanse fra doi.org</strong> i menyen ved siden av lagreknappen.</p>
+      </div>
+      <div class="task" id="ai-tools">
+        <h3>La Claude eller Codex lese notatene dine <span class="only">Skrivebordsappen</span></h3>
+        <p>Velg <strong>KI-verktøy (Claude, Codex …)</strong> i innstillingsmenyen og slå på verktøyet du bruker. Da kan det søke i merknadene og samtalene dine. <strong>Les sammen</strong> lar det også lese et dokument og vise deg et sted i det. Alt er av til du slår det på. Utgaven fra Microsoft Store kan ikke dette.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="touch">
+      <h2>Penn og berøring</h2>
+      <div class="task" id="pen">
+        <h3>Skrive med penn</h3>
+        <p>Når du har brukt en penn, tegner pennen, og fingeren blar. Du kan endre det under <strong>Finger</strong> i menyen til pennen. Viskelærenden på pennen visker ut.</p>
+      </div>
+      <div class="task" id="touch-menu">
+        <h3>Bruke den uten mus</h3>
+        <p>Hold fingeren nede for menyene et høyreklikk åpner, og for å forhåndsvise en lenke.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="settings">
+      <h2>Tilpasse</h2>
+      <div class="task" id="shortcuts">
+        <h3>Endre hurtigtastene</h3>
+        <p>Velg <strong>Hurtigtaster</strong> i innstillingsmenyen. Der står alle kommandoene. Klikk på en tast for å endre den.</p>
+      </div>
+      <div class="task" id="language">
+        <h3>Endre språket</h3>
+        <p>Du finner <strong>Språk</strong> i innstillingsmenyen. Det bestemmer også språket i eksporter og i de ferdige spørsmålene til assistenten.</p>
+      </div>
+      <div class="task" id="selection-menu">
+        <h3>Bestemme når menyen åpnes på merket tekst</h3>
+        <p>Slå av <strong>Meny ved tekstmarkering</strong> i innstillingsmenyen, så åpnes den bare når du høyreklikker på teksten. <strong>Kompakt markeringsmeny</strong> gjør den mindre.</p>
+      </div>
+    </section>
+
+    <section class="topic" id="help">
+      <h2>Når noe er galt</h2>
+      <div class="task" id="file-access">
+        <h3>En lokal PDF åpnes ikke i nettleseren <span class="only">Nettleserutvidelsen</span></h3>
+        <p>Nettleseren må tillate det. Åpne detaljsiden for PDF Scholar blant utvidelsene dine og slå på tilgang til URL-adresser for fil.</p>
+      </div>
+      <div class="task" id="takeover">
+        <h3>Nettleseren skal håndtere PDF-er fra nettet selv <span class="only">Nettleserutvidelsen</span></h3>
+        <p>Slå av <strong>Åpne PDF-er fra nettet her</strong> i innstillingsmenyen.</p>
+      </div>
+      <div class="task" id="rotated">
+        <h3>Tegneverktøyene virker ikke</h3>
+        <p>De er av mens siden er rotert. Roter den tilbake først.</p>
+        <p>Noen skjemaer, kalt XFA-skjemaer, kan bare leses her.</p>
+      </div>
+      <div class="task" id="changed">
+        <h3>Filen ble endret mens den var åpen <span class="only">Skrivebordsappen</span></h3>
+        <p>Har du ingen ulagrede endringer, lastes den nye versjonen inn av seg selv. Ellers velger du mellom <strong>Last inn på nytt …</strong> og <strong>Behold min versjon</strong>.</p>
+      </div>
+      <div class="task" id="report">
+        <h3>Melde fra om en feil</h3>
+        <p>Velg <strong>Send tilbakemelding</strong> nederst i innstillingsmenyen. Det åpner en side på GitHub, der du trenger en konto.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="inner">
+    <p><a href="../">PDF Scholar</a> · <a href="https://github.com/emilmsh/pdf-scholar/issues">GitHub Issues</a></p>
+  </div>
+</footer>
+</body>
+</html>
