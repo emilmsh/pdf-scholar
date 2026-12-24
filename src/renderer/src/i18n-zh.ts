@@ -1451,4 +1451,7 @@ export const zh: Partial<Dict> = {
   'hood.customisedNote': '你已修改 {count} 项指令。',
   'hood.ownActiveNote': '你自己的指令已开启。',
   'hood.discardDraft': '放弃你写的文本而不保存？',
+  'guide.open': '使用指南',
+  'guide.search': '搜索指南',
+  'guide.none': '指南中没有与“{query}”匹配的内容。',
 }
