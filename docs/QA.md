@@ -404,6 +404,12 @@ er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
       Stemmer stegene og navnene på knappene?
 - [ ] Endre en hurtigtast og finn den igjen i veiledningen.
 
+## 22. Rullezoom med Ctrl (v0.96.1, issue #237)
+
+- [ ] Hold Ctrl og rull ett hakk om gangen, så fort. Siden skal gli til hvert
+      trinn, og punktet under musa skal stå i ro.
+- [ ] Knip på styreflaten: zoomen skal følge fingrene som før.
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).
