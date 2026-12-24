@@ -371,7 +371,7 @@ export const webApi: PdfxApi = {
     keyStorage: 'session-only' as const,
     keysSupported: false,
     catalog: {},
-    chatgpt: { supported: false, account: '', borrowed: false }
+    chatgpt: { supported: false, account: '', borrowed: false, known: [], moved: false }
   }),
   aiSetConfig: async (patch) => {
     const current = loadWebAiConfig()
@@ -390,14 +390,14 @@ export const webApi: PdfxApi = {
       keyStorage: 'session-only' as const,
       keysSupported: false,
       catalog: {},
-      chatgpt: { supported: false, account: '', borrowed: false }
+      chatgpt: { supported: false, account: '', borrowed: false, known: [], moved: false }
     }
   },
   // No keys in the preview → nothing to fetch; hand back the current view
   aiRefreshModels: async () => webApi.aiGetConfig(),
-  // The ChatGPT sign-in needs main's localhost listener (src/main/chatgpt-auth.ts)
+  // The ChatGPT sign-in needs main's localhost listener (src/main/chatgpt-oauth.ts)
   aiChatgptLogin: async () => CHATGPT_LOGIN_ERRORS.unsupported,
-  aiChatgptLogout: async () => webApi.aiGetConfig(),
+  aiChatgptLogout: async () => ({ config: await webApi.aiGetConfig(), confirmed: true }),
   aiChat: async (request): Promise<AiChatResult> => {
     const config = loadWebAiConfig()
     // Dead-man switch: the mock sends nothing anywhere, but honouring the mode

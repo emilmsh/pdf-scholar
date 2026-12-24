@@ -1,9 +1,9 @@
 // The extension borrowing the desktop app's ChatGPT sign-in, through
 // Chrome/Edge native messaging (docs/PLATFORMS.md §25).
 //
-// The sign-in itself cannot happen in an extension: the Codex client's
-// redirect is registered to http://localhost:1455, and only a process that
-// can listen on a port receives it. What the extension CAN do is ask the
+// The sign-in itself cannot happen in an extension: OpenAI sends the
+// browser back to a port on 127.0.0.1, and only a process that can listen on
+// one receives it. What the extension CAN do is ask the
 // installed desktop app, which the browser starts on demand as a «native
 // host» — the app's own executable, windowless (src/main/native-host.ts).
 //
@@ -23,7 +23,7 @@
 // streaming deltas back. So neither the refresh token nor the access token
 // ever reaches the extension, and the request leaves exactly as the desktop's
 // does — a fetch from an extension page would carry a chrome-extension://
-// Origin the Codex backend has never been tried with.
+// Origin the plan has never been tried with.
 //
 // This file is the part every side shares and the test reads: the host's
 // name and who may start it, the launchers, the message shapes, the stdio

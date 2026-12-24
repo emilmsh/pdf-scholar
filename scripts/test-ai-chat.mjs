@@ -44,6 +44,7 @@ await build({
 })
 const {
   runProviderChat,
+  chatgptTurnedAway,
   opencodeHeaders,
   PROVIDER_PROFILES,
   thinkingLevels,
@@ -690,9 +691,9 @@ section('openai: degrade-on-400 + response.failed')
   ok(failed.result.error === 'boom', `response.failed carries the provider sentence (got ${failed.result.error})`)
 }
 
-// ---------- ChatGPT plan (Codex backend, Responses shape) ----------
+// ---------- ChatGPT plan (the public Responses endpoint, the plan's token) ----------
 
-section('chatgpt: plan backend — address, sign-in headers, store:false, named failures')
+section('chatgpt: the plan on the public endpoint — headers, fields it refuses, named failures')
 {
   responder = () =>
     openAiSse({
@@ -703,17 +704,22 @@ section('chatgpt: plan backend — address, sign-in headers, store:false, named 
         output: [{ type: 'message', content: [{ type: 'output_text', text: 'Svar [KILDE s.1: "Innledningen setter rammen"].' }] }]
       }
     })
-  const { result } = await run({ provider: 'chatgpt', key: 'access-tok', chatgptAccountId: 'acct-1' })
+  const { result } = await run({ provider: 'chatgpt', key: 'access-tok' })
   const call = calls[0]
   const body = call?.body
-  ok(call?.url === 'https://chatgpt.com/backend-api/codex/responses', `plan backend endpoint (got ${call?.url})`)
+  ok(call?.url === 'https://api.openai.com/v1/responses', `the public Responses endpoint (got ${call?.url})`)
   ok(call?.headers.get('authorization') === 'Bearer access-tok', 'the ACCESS token is the bearer')
-  ok(call?.headers.get('chatgpt-account-id') === 'acct-1', 'account id header')
-  ok(call?.headers.get('originator') === 'pdf-scholar', 'we name ourselves, never Codex CLI')
-  ok(body?.store === false, 'store:false — the backend keeps nothing')
-  ok(body?.model === 'gpt-6-sol' && body?.stream === true, 'model + stream')
-  ok(!('max_output_tokens' in (body ?? {})), 'no output cap (Codex sends none)')
+  ok(!call?.headers.get('chatgpt-account-id') && !call?.headers.get('originator'), 'nothing of the old Codex route is sent')
+  ok(body?.store === false, 'store:false — required on the plan')
+  ok(body?.model === 'gpt-6-sol' && body?.stream === true && Array.isArray(body?.input), 'model, stream and an input list')
   ok(result.ok === true && (result.parts ?? []).some((p) => p.citations.some((c) => c.kind === 'quote')), 'quote contract parsed as for openai')
+  // OpenAI's list of fields a plan request may not carry
+  const REFUSED = [
+    'background', 'conversation', 'max_output_tokens', 'max_tool_calls', 'metadata', 'moderation', 'multi_agent', 'previous_response_id',
+    'prompt', 'prompt_cache_retention', 'safety_identifier', 'temperature', 'top_logprobs', 'top_p', 'truncation', 'user'
+  ]
+  const sent = REFUSED.filter((f) => f in (body ?? {}))
+  ok(sent.length === 0, `no field the plan refuses is sent (got ${sent})`)
   const userParts = body?.input?.[2]?.content
   observed.chatgpt = {
     quoteContract: /CITATION RULES/.test(body?.instructions ?? ''),
@@ -727,24 +733,54 @@ section('chatgpt: plan backend — address, sign-in headers, store:false, named 
   await run({ provider: 'openai' })
   ok(!('store' in (calls[0]?.body ?? {})), 'openai (API key) does not send store')
 
-  responder = () => new Response('{"detail":"Unauthorized"}', { status: 401 })
-  const lapsed = await run({ provider: 'chatgpt', key: 'stale', chatgptAccountId: 'acct-1' })
-  ok(lapsed.result.code === 'ai-chatgpt-session-expired', `401 → session expired (got ${lapsed.result.code})`)
+  const plan = (over = {}) => run({ provider: 'chatgpt', key: 'tok', ...over })
+  const refuse = (status, error) => () => new Response(JSON.stringify({ error }), { status })
+  for (const [name, answer, want] of [
+    ['401', () => new Response('{"detail":"Unauthorized"}', { status: 401 }), 'ai-chatgpt-session-expired'],
+    ['invalid user', refuse(401, { code: 'subscription_sharing_invalid_user', message: 'm' }), 'ai-chatgpt-session-expired'],
+    ['usage limit', refuse(429, { code: 'subscription_sharing_usage_limit_exceeded', message: 'm' }), 'ai-subscription-limit'],
+    ['not eligible', refuse(403, { code: 'subscription_sharing_user_not_eligible', message: 'm' }), 'ai-chatgpt-not-eligible'],
+    ['usage unknown', refuse(503, { code: 'subscription_sharing_usage_unavailable', message: 'm' }), 'ai-chatgpt-unavailable'],
+    ['turned away before the API', () => new Response('{"detail":"Service unavailable"}', { status: 503 }), 'ai-chatgpt-unavailable'],
+    ['another 403', () => new Response('{"detail":"Not in this region"}', { status: 403 }), 'ai-chatgpt-refused'],
+    ['a model the plan lacks', refuse(400, { code: 'subscription_sharing_unsupported_capability', param: 'model', message: 'm' }), 'ai-chatgpt-no-model'],
+    ['an unknown model', refuse(404, { code: 'model_not_found', message: 'm' }), 'ai-chatgpt-no-model'],
+    // Without the plan's own code it is the ordinary rate-limit family
+    ['an ordinary 429', () => new Response('Rate limit reached for requests', { status: 429 }), 'ai-rate-limited']
+  ]) {
+    responder = answer
+    const r = await plan()
+    ok(r.result.code === want, `${name} → ${want} (got ${r.result.code})`)
+    ok(calls.length === 1, `${name}: asked once (got ${calls.length})`)
+  }
+  responder = () => new Response('{"detail":"Not in this region"}', { status: 403 })
+  ok((await plan()).result.error === 'Not in this region', 'the sentence rides along, not the JSON')
 
+  // Only the caller can renew a token, so a 401 must be recognisable to it
+  ok(chatgptTurnedAway({ error: 'x', code: 'ai-chatgpt-session-expired' }) && !chatgptTurnedAway({ error: 'x', code: 'ai-subscription-limit' }) && !chatgptTurnedAway({ ok: true, parts: [] }), 'turned away = the token was, and nothing else')
+
+  // Web search the account or model may not use: left out, and asked again
   responder = () =>
-    new Response(
-      JSON.stringify({ error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', resets_in_seconds: 1800 } }),
-      { status: 429 }
-    )
-  const spent = await run({ provider: 'chatgpt', key: 'tok', chatgptAccountId: 'acct-1' })
-  ok(spent.result.code === 'ai-subscription-limit', `usage_limit_reached → subscription limit (got ${spent.result.code})`)
-  ok(/30 min/.test(spent.result.error ?? ''), `the reset time is named (got ${spent.result.error})`)
-  ok(calls.length === 1, 'no retry on a spent plan window')
+    calls.length === 1
+      ? new Response(JSON.stringify({ error: { code: 'subscription_sharing_unsupported_capability', param: 'tools', message: 'web_search tools are not available' } }), { status: 400 })
+      : openAiSse({ deltas: ['ok'], response: { model: 'm', output: [{ type: 'message', content: [{ type: 'output_text', text: 'ok' }] }] } })
+  const noWeb = await plan()
+  ok(noWeb.result.ok === true && calls.length === 2 && !('tools' in calls[1].body), 'no web search on this plan: answered without it')
 
-  // A plain 429 without the plan's wording stays the ordinary rate-limit family
-  responder = () => new Response('Rate limit reached for requests', { status: 429 })
-  const busy = await run({ provider: 'chatgpt', key: 'tok', chatgptAccountId: 'acct-1' })
-  ok(busy.result.code === 'ai-rate-limited', `other 429 → rate limited (got ${busy.result.code})`)
+  // The limit can be reached after the answer has begun
+  const event = (e) => () => sse(`data: ${JSON.stringify(e)}\n\n`)
+  for (const [name, e] of [
+    ['response.failed', { type: 'response.failed', response: { error: { code: 'subscription_sharing_usage_limit_exceeded', message: 'm' } } }],
+    ['error', { type: 'error', code: 'subscription_sharing_usage_limit_exceeded', message: 'm' }]
+  ]) {
+    responder = event(e)
+    const r = await plan()
+    ok(r.result.code === 'ai-subscription-limit', `limit inside the stream (${name}) is named (got ${r.result.code})`)
+  }
+  responder = event({ type: 'response.incomplete', response: { incomplete_details: { reason: 'content_filter' }, output: [] } })
+  ok((await plan()).result.code === 'ai-refusal', 'an answer stopped by the filter is a refusal')
+  responder = event({ type: 'response.incomplete', response: { output: [{ type: 'message', content: [{ type: 'output_text', text: 'halvt' }] }] } })
+  ok('error' in (await plan()).result, 'an incomplete response on the plan is no answer')
 }
 
 // ---------- Azure (Chat Completions path) ----------
@@ -1628,7 +1664,7 @@ section('answer-language rule: last in the system prompt on every path')
     },
     {
       name: 'chatgpt (Responses)',
-      overrides: { provider: 'chatgpt', key: 'tok', chatgptAccountId: 'acct-1' },
+      overrides: { provider: 'chatgpt', key: 'tok' },
       respond: () =>
         openAiSse({
           deltas: ['Hola'],

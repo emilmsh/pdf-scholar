@@ -480,14 +480,17 @@ regressions are treated as bugs, not as acceptable platform lag.
     the File System Access picker is reserved for the PDF itself). Nothing
     about the picture changes between them.
 25. **The ChatGPT-plan sign-in happens on the desktop; the extension borrows
-    it (experimental).** Provider `chatgpt` runs the assistant on a Plus/Pro
-    subscription's allowance through the sign-in Codex CLI uses — its public
-    OAuth client and the `chatgpt.com/backend-api/codex/responses` backend
-    (`src/main/chatgpt-auth.ts`, `chatgptTarget` in `src/shared/ai-chat.ts`).
-    That client's redirect is registered to `http://localhost:1455/auth/callback`,
-    and only a process that can listen on a local port can receive it; an
-    extension page cannot, and `chrome.identity`'s redirect is not one the
-    Codex client accepts. So the extension never signs in itself: it uses the
+    it (experimental).** Provider `chatgpt` runs the assistant on the reader's
+    own ChatGPT plan through OpenAI's «Sign in with ChatGPT» for open-source,
+    locally run apps (a preview; developers.openai.com/siwc). Each install
+    registers itself at the first sign-in and gets a client id per account
+    (`src/main/chatgpt-oauth.ts`; the ids and this host's own are in the state
+    file's `chatgptClient`), and requests go to the public
+    `api.openai.com/v1/responses` with the access token as the bearer
+    (`src/shared/ai-chat.ts`). Until 2026-12-23 it was Codex CLI's client and
+    backend; that sign-in is removed at start and the settings ask for a new
+    one. The redirect is a port on `127.0.0.1`, and only a process that can
+    listen on one receives it; an extension page cannot. So the extension never signs in itself: it uses the
     INSTALLED desktop app's sign-in through Chrome/Edge native messaging
     (`src/shared/native-host.ts` has the design, 2026-11-01). The browser starts
     the app on demand — it need not be open — as a windowless host that runs
@@ -499,8 +502,8 @@ regressions are treated as bugs, not as acceptable platform lag.
     Windows; a shell script in userData/native-host on macOS/Linux) that runs
     the app in Node mode on a relay (`src/main/native-host-relay.ts`), which
     starts the app again as the host and drops everything before its ready
-    marker. The sign-in bundle moved out of the state file into
-    userData/chatgpt-signin.bin (`src/main/chatgpt-store.ts`), and both
+    marker. The sign-in bundle lives outside the state file, in
+    userData/chatgpt-plan.bin (`src/main/chatgpt-store.ts`), and both
     processes renew it under one file lock (`src/main/chatgpt-renew.ts`,
     `file-lock.ts`) — the refresh token rotates, and two renewals from one
     bundle would leave the loser with a spent token that reads as signed out.
@@ -530,11 +533,13 @@ regressions are treated as bugs, not as acceptable platform lag.
     preview still reports `chatgpt.supported: false` and answers
     `ai-chatgpt-login-unsupported`. Every other surface — request shaping, the
     quote contract, citations — is the OpenAI Responses path unchanged, so
-    nothing else differs. OpenAI runs no sign-in program for third-party apps;
-    this rides a door OpenAI keeps open by policy, and it can close. The
-    API-key provider stays the supported route on every platform. Covered by
-    `npm run test:ai-chat` (address, headers, `store: false`, the named
-    401/429 failures) and `npm run test:native-host` (framing, the relay, the
+    nothing else differs but two: the model menu's warning on a model the plan
+    lacks is the desktop's (only it can ask OpenAI for the account's list), and
+    so is choosing among accounts. The sign-in is a preview OpenAI can change;
+    the API-key provider stays the route that works on every platform. Covered
+    by `npm run test:ai-chat` (address, headers, `store: false`, the fields a
+    plan refuses, the named failures), `npm run test:chatgpt-signin` (the whole
+    flow against a scripted OpenAI) and `npm run test:native-host` (framing, the relay, the
     manifest/registry/launchers, two processes renewing one bundle); a
     signed-in plan joins `npm run test:live`. The extension end to end in
     Edge is a hand check (docs/BROWSER-EXTENSION.md).

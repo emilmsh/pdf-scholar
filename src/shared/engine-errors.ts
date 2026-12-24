@@ -161,6 +161,21 @@ export const AI_ERRORS = {
     code: 'ai-chatgpt-signed-out',
     error: 'Ikke logget inn med ChatGPT. Logg inn i KI-innstillingene.'
   },
+  /** Signed in before the app moved to OpenAI's own sign-in flow: those tokens
+   *  are gone, and one new sign-in is all it takes */
+  chatgptMoved: {
+    code: 'ai-chatgpt-moved',
+    error: 'Innloggingen med ChatGPT er lagt om. Logg inn på nytt i KI-innstillingene.'
+  },
+  /** OpenAI said no, and not for a reason with a name of its own below: a
+   *  policy, a region, this client. Its sentence rides along. */
+  chatgptRefused: (detail: string): FileError => ({ code: 'ai-chatgpt-refused', error: detail }),
+  /** This account, workspace or policy may not use its plan in other apps */
+  chatgptNotEligible: (detail: string): FileError => ({ code: 'ai-chatgpt-not-eligible', error: detail }),
+  /** The plan could not be checked just now; the sign-in is fine */
+  chatgptUnavailable: (detail: string): FileError => ({ code: 'ai-chatgpt-unavailable', error: detail }),
+  /** The plan does not serve the chosen model */
+  chatgptNoModel: (detail: string): FileError => ({ code: 'ai-chatgpt-no-model', error: detail }),
   /** The refresh token was refused — revoked, expired, or signed out
    *  elsewhere. The stored bundle is dropped; signing in again fixes it. */
   chatgptSessionExpired: {
@@ -193,9 +208,10 @@ export const AI_ERRORS = {
     code: 'ai-chatgpt-host-denied',
     error: 'Nettleseren fikk ikke lov til å kontakte PDF Scholar for skrivebordet.'
   },
-  /** The plan's usage window is spent (the Codex backend's usage_limit_reached).
-   *  Unlike an API rate limit this is the SUBSCRIPTION's allowance — waiting
-   *  until the window resets is the remedy; the provider wording rides along. */
+  /** The plan's usage window is spent (subscription_sharing_usage_limit_exceeded).
+   *  Unlike an API rate limit this is the SUBSCRIPTION's allowance, or a limit
+   *  the reader set for this app — both are seen and changed in ChatGPT's own
+   *  usage settings (CHATGPT_USAGE_URL); the provider wording rides along. */
   subscriptionLimit: (providerMessage: string): FileError => ({
     code: 'ai-subscription-limit',
     error: providerMessage
@@ -294,21 +310,25 @@ export const AI_ERRORS = {
   aborted: { code: 'ai-aborted', error: 'Avbrutt' }
 } as const satisfies Record<string, FileError | ((...a: never[]) => FileError)>
 
-/** The ChatGPT-plan sign-in (src/main/chatgpt-auth.ts). Each one has its own
+/** The ChatGPT-plan sign-in (src/main/chatgpt-oauth.ts). Each one has its own
  *  remedy, which is why they are codes and not one "login failed". */
 export const CHATGPT_LOGIN_ERRORS = {
-  /** Extension and web preview: the OAuth callback needs a local port the
-   *  Codex client is registered for, and only the desktop can listen on one. */
+  /** Web preview: the OAuth callback comes to a local port, and only the
+   *  desktop can listen on one. */
   unsupported: {
     code: 'ai-chatgpt-login-unsupported',
     error: 'Innlogging med ChatGPT finnes bare i skrivebordsappen.'
   },
-  /** Port 1455 is taken — almost always a Codex CLI or opencode sign-in that
-   *  is waiting in another window. The redirect is registered to that one
-   *  port, so there is no other to fall back to. */
-  portBusy: {
-    code: 'ai-chatgpt-login-port-busy',
-    error: 'Port 1455 er opptatt (en annen ChatGPT-innlogging venter kanskje, f.eks. Codex eller opencode).'
+  /** Continuing with a known account, and another one was picked in the browser */
+  otherAccount: {
+    code: 'ai-chatgpt-login-other-account',
+    error: 'Du valgte en annen ChatGPT-konto enn den du fortsatte med.'
+  },
+  /** Signed in, but without letting the app use the plan, which is all the
+   *  sign-in is for here */
+  planDeclined: {
+    code: 'ai-chatgpt-login-plan-declined',
+    error: 'PDF Scholar fikk ikke lov til å bruke ChatGPT-abonnementet.'
   },
   /** Five minutes without an answer from the browser, or the user said no */
   cancelled: { code: 'ai-chatgpt-login-cancelled', error: 'Innloggingen ble avbrutt eller tok for lang tid.' },

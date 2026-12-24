@@ -49,8 +49,7 @@ if (!useEnv) {
 } else {
   const { failures, noKeys } = await runLiveSuite({
     keys: envKeys,
-    args,
-    chatgptAccountId: process.env.CHATGPT_ACCOUNT_ID ?? ''
+    args
   })
   if (noKeys) {
     console.log('No provider keys — nothing to ask.')

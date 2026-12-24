@@ -37,9 +37,9 @@ import { encodePng } from './tiny-png.mjs'
 export const KEY_ENV = {
   anthropic: 'ANTHROPIC_API_KEY',
   openai: 'OPENAI_API_KEY',
-  // Not an API key: a ChatGPT sign-in's ACCESS token (about an hour's life),
-  // plus the account it belongs to in CHATGPT_ACCOUNT_ID. From the app's store
-  // this comes out of the sealed bundle — see live-in-electron.mjs.
+  // Not an API key: a ChatGPT sign-in's ACCESS token (about an hour's life).
+  // From the app's store this comes out of the sealed bundle — see
+  // live-in-electron.mjs.
   chatgpt: 'CHATGPT_ACCESS_TOKEN',
   openrouter: 'OPENROUTER_API_KEY',
   gemini: 'GEMINI_API_KEY',
@@ -58,7 +58,7 @@ export const KEY_ENV = {
  * @param {string[]} opts.args                CLI flags (--record, --provider=, …)
  * @returns {Promise<{failures:number, checks:number}>}
  */
-export async function runLiveSuite({ keys = {}, args = [], chatgptAccountId = '' } = {}) {
+export async function runLiveSuite({ keys = {}, args = [] } = {}) {
   const flag = (name) => args.includes(`--${name}`)
   const value = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=')
 
@@ -152,7 +152,6 @@ export async function runLiveSuite({ keys = {}, args = [], chatgptAccountId = ''
       models: { [provider]: model },
       azure: { endpoint: '', deployment: '', apiVersion: '' },
       compat: { baseUrl: compatBaseUrl ?? '' },
-      chatgptAccountId,
       thinking: THINKING,
       catalog: {},
       req,

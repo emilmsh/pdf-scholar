@@ -656,64 +656,73 @@ function partsFromAnnotatedText(text: string, annotations: OpenAiAnnotation[]): 
   return parts
 }
 
-/** The ChatGPT plan's Codex backend: the Responses API at another address,
- *  authorised by the Codex sign-in's access token plus the account id from its
- *  id_token. Same request body with `store: false` (the backend keeps nothing
- *  and refuses to be asked to) and no output cap — mirroring what opencode
- *  sends (packages/opencode/src/plugin/openai/codex.ts, read 2026-09-27). */
-export const CHATGPT_CODEX_URL = 'https://chatgpt.com/backend-api/codex/responses'
-/** Who we say we are to that backend. opencode sends its own name, so the
- *  field is not an allowlist of Codex clients — and pretending to be Codex
- *  CLI is a line we do not cross. */
-export const CHATGPT_ORIGINATOR = 'pdf-scholar'
-
-/** The plan's usage window is spent: HTTP 429 with type usage_limit_reached.
- *  Matched on the type AND the prose, since the backend is undocumented. */
-const USAGE_LIMIT_RE = /usage_limit_reached|usage limit has been reached/i
-
-/** Where a Responses request goes and how it is authorised. `plan` marks the
- *  ChatGPT backend, whose failures mean different things (a 401 is a sign-in
- *  that lapsed, a 429 is the subscription window, not an API rate limit). */
+/** Where a Responses request goes and how it is authorised. `plan` marks a
+ *  request that runs on the reader's ChatGPT plan: the same public endpoint,
+ *  with the sign-in's access token as the bearer (src/main/chatgpt-oauth.ts),
+ *  `store: false` required, and failures of its own
+ *  (developers.openai.com/siwc/token-sharing-open-source, read 2026-12-23). */
 interface ResponsesTarget {
   url: string
   headers: Record<string, string>
   plan: boolean
 }
 
-function chatgptTarget(accessToken: string, accountId: string): ResponsesTarget {
-  return {
-    url: CHATGPT_CODEX_URL,
-    headers: {
-      authorization: `Bearer ${accessToken}`,
-      ...(accountId ? { 'chatgpt-account-id': accountId } : {}),
-      'openai-beta': 'responses=experimental',
-      originator: CHATGPT_ORIGINATOR
-    },
-    plan: true
+export const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses'
+
+/** What a refused plan request said: the API's error object, or the bare
+ *  `{"detail": "…"}` a request gets when it is turned away before that */
+function planError(body: string): { code: string; param: string; message: string } {
+  try {
+    const parsed = JSON.parse(body) as {
+      detail?: unknown
+      error?: { code?: unknown; param?: unknown; message?: unknown } | null
+    }
+    const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+    return {
+      code: text(parsed.error?.code),
+      param: text(parsed.error?.param),
+      message: text(parsed.error?.message) || text(parsed.detail) || body.slice(0, 300)
+    }
+  } catch {
+    return { code: '', param: '', message: body.slice(0, 300) }
   }
 }
 
-/** A plan-backend 429 in words someone can act on: when the window reopens,
- *  if the body says (resets_in_seconds), else the backend's own sentence. */
-function subscriptionLimitFailure(detail: string): FileError {
-  let message = detail.slice(0, 300)
-  try {
-    const err = (JSON.parse(detail) as { error?: { message?: string; resets_in_seconds?: number } }).error
-    if (err?.message) message = err.message
-    if (typeof err?.resets_in_seconds === 'number') {
-      const minutes = Math.max(1, Math.round(err.resets_in_seconds / 60))
-      message += ` (resets in ${minutes} min)`
-    }
-  } catch {
-    /* not JSON — keep the raw text */
+/** A plan failure by OpenAI's own code, or by the status where it gave none
+ *  (0 = it came inside a stream). Null = nothing of the plan's: the ordinary
+ *  provider rules name it. */
+function planFailure(status: number, e: { code: string; param: string; message: string }): FileError | null {
+  const message = e.message || e.code
+  switch (e.code) {
+    case 'subscription_sharing_usage_limit_exceeded':
+      return AI_ERRORS.subscriptionLimit(message)
+    case 'subscription_sharing_user_not_eligible':
+      return AI_ERRORS.chatgptNotEligible(message)
+    case 'subscription_sharing_usage_unavailable':
+    case 'subscription_sharing_user_unavailable':
+      return AI_ERRORS.chatgptUnavailable(message)
+    case 'subscription_sharing_invalid_user':
+      return AI_ERRORS.chatgptSessionExpired
+    case 'model_not_found':
+      return AI_ERRORS.chatgptNoModel(message)
+    case 'subscription_sharing_unsupported_capability':
+      return e.param === 'model' ? AI_ERRORS.chatgptNoModel(message) : null
   }
-  return AI_ERRORS.subscriptionLimit(message)
+  if (status === 401) return AI_ERRORS.chatgptSessionExpired
+  if (status === 403) return AI_ERRORS.chatgptRefused(message)
+  if (status === 503) return AI_ERRORS.chatgptUnavailable(message)
+  return null
 }
+
+/** Was the access token itself turned away? Then the caller renews it and asks
+ *  once more (withChatgptTokens in src/main/chatgpt-renew.ts). */
+export const chatgptTurnedAway = (result: AiChatResult): boolean =>
+  'code' in result && result.code === 'ai-chatgpt-session-expired'
 
 /** OpenAI Responses API (streaming SSE). The 'openai' provider lives here —
  *  Chat Completions has no server-side web_search tool; Azure deployments
  *  stay on chatOpenAiCompatible below. 'chatgpt' rides the same path with a
- *  different target (chatgptTarget above). */
+ *  different bearer and `plan` set. */
 async function chatOpenAiResponses(
   target: ResponsesTarget,
   model: string,
@@ -774,8 +783,8 @@ async function chatOpenAiResponses(
     if (response.ok && response.body) break
     const detail = await response.text().catch(() => '')
     if (target.plan) {
-      if (response.status === 401) return AI_ERRORS.chatgptSessionExpired
-      if (response.status === 429 && USAGE_LIMIT_RE.test(detail)) return subscriptionLimitFailure(detail)
+      const named = planFailure(response.status, planError(detail))
+      if (named) return named
     }
     if (response.status === 400 && attempt < 2) {
       if ('reasoning' in body && /reasoning/i.test(detail)) {
@@ -796,11 +805,11 @@ async function chatOpenAiResponses(
 
   // Typed SSE events; each data payload carries its own `type`, so the
   // `event:` lines can be ignored. Text arrives as output_text.delta; the
-  // completed event carries the full response (output items, usage, model) —
-  // except from the ChatGPT plan's Codex backend, whose response.completed
-  // carries `output: []` (recorded 2026-09-27, scripts/fixtures/streams/
-  // chatgpt-*.json): there the finished message exists only in its
-  // response.output_item.done event, so every such item is kept as it lands.
+  // completed event carries the full response (output items, usage, model).
+  // One OpenAI backend sent it with `output: []` (the one behind the ChatGPT
+  // plan until 2026-12, recorded in scripts/fixtures/streams/chatgpt-*.json):
+  // the finished message was then only in its response.output_item.done event,
+  // so every such item is kept as it lands.
   interface OutputPiece {
     type: string
     text?: string
@@ -818,7 +827,8 @@ async function chatOpenAiResponses(
       input_tokens_details?: { cached_tokens?: number }
     }
     model?: string
-    error?: { message?: string } | null
+    error?: { code?: string | null; message?: string } | null
+    incomplete_details?: { reason?: string } | null
   }
   const reader = response.body.getReader()
   const decoder = new TextDecoder()
@@ -850,22 +860,29 @@ async function chatOpenAiResponses(
           case 'response.output_item.done':
             if (parsed.item && typeof parsed.item.type === 'string') doneItems.push(parsed.item)
             break
-          case 'response.completed':
           case 'response.incomplete':
+            // On the plan only `response.completed` is an answer (OpenAI's
+            // docs); we set no output cap, so this is a filter or a fault
+            if (target.plan) {
+              failure =
+                parsed.response?.incomplete_details?.reason === 'content_filter'
+                  ? AI_ERRORS.refusal
+                  : AI_ERRORS.streamAborted
+              break
+            }
             finalResp = parsed.response
             break
-          case 'response.failed':
-            failure = providerFailure(
-              parsed.response?.error?.message ?? AI_ERRORS.providerUnknown.error,
-              { model, hadImages: carriesImages(req) }
-            )
+          case 'response.completed':
+            finalResp = parsed.response
             break
+          // The plan's limit can be reached after the answer has begun
+          case 'response.failed':
           case 'error': {
-            const message = parsed.message ?? AI_ERRORS.providerUnknown.error
+            const err = parsed.type === 'error' ? parsed : parsed.response?.error
+            const message = err?.message ?? AI_ERRORS.providerUnknown.error
             failure =
-              target.plan && USAGE_LIMIT_RE.test(`${parsed.code ?? ''} ${message}`)
-                ? AI_ERRORS.subscriptionLimit(message)
-                : providerFailure(message, { model, hadImages: carriesImages(req) })
+              (target.plan && planFailure(0, { code: err?.code ?? '', param: err?.param ?? '', message })) ||
+              providerFailure(message, { model, hadImages: carriesImages(req) })
             break
           }
         }
@@ -1249,14 +1266,12 @@ export function opencodeHeaders(
 export interface ProviderChatParams {
   provider: AiProviderId
   /** Decrypted/plaintext key for the chosen provider (empty for mock, and
-   *  allowed empty for compat — local servers have no keys) */
+   *  allowed empty for compat — local servers have no keys). For 'chatgpt' the
+   *  sign-in's ACCESS token, fresh: renewing it is the caller's job. */
   key: string
   models: Record<AiProviderId, string>
   azure: { endpoint: string; deployment: string; apiVersion: string }
   compat: { baseUrl: string }
-  /** provider 'chatgpt' only: `key` is then the Codex ACCESS token (fresh —
-   *  refreshing is the caller's job) and this the account it belongs to */
-  chatgptAccountId?: string | undefined
   /** How we name ourselves where a service asks (`opencodeHeaders`); the
    *  platform adds its version. Absent = DEFAULT_USER_AGENT. */
   userAgent?: string | undefined
@@ -1288,9 +1303,9 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
           provider === 'anthropic' ? remoteModel(catalog, 'anthropic', models.anthropic)?.caps : undefined
         )
   const openAiTarget: ResponsesTarget = {
-    url: 'https://api.openai.com/v1/responses',
+    url: OPENAI_RESPONSES_URL,
     headers: { authorization: `Bearer ${key}` },
-    plan: false
+    plan: provider === 'chatgpt'
   }
   try {
     // A picture in the question, and a model known to be text-only (from
@@ -1325,16 +1340,8 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
         return await chatAnthropic(key, models.anthropic, thinking, caps, req, emit, signal)
       }
       case 'openai':
-        return await chatOpenAiResponses(openAiTarget, models.openai, thinking, req, emit, signal)
       case 'chatgpt':
-        return await chatOpenAiResponses(
-          chatgptTarget(key, params.chatgptAccountId ?? ''),
-          models.chatgpt,
-          thinking,
-          req,
-          emit,
-          signal
-        )
+        return await chatOpenAiResponses(openAiTarget, models[provider], thinking, req, emit, signal)
       case 'azure': {
         const endpoint = azure.endpoint.replace(/\/+$/, '')
         if (!endpoint || !azure.deployment) {

@@ -291,8 +291,8 @@ export const PROVIDER_PROFILES: Record<AiProviderId, AiProviderProfile> = {
     vision: true,
     keyRequired: true
   },
-  // The same Responses request as 'openai', sent to the ChatGPT plan's Codex
-  // backend. keyRequired stands for "signed in" here — hasKey.chatgpt is the
+  // The same Responses request as 'openai', run on the reader's ChatGPT plan.
+  // Web search is the plan's and the workspace's to allow. keyRequired stands for "signed in" here — hasKey.chatgpt is the
   // token bundle, never a pasted key.
   chatgpt: {
     citations: 'contract',

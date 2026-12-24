@@ -38,6 +38,7 @@ const LOCAL_TTL_MS = 5 * 60 * 1000
 export type CatalogProviderId =
   | 'anthropic'
   | 'openai'
+  | 'chatgpt'
   | 'openrouter'
   | 'gemini'
   | 'xai'
@@ -47,6 +48,7 @@ export type CatalogProviderId =
 export const CATALOG_PROVIDERS: CatalogProviderId[] = [
   'anthropic',
   'openai',
+  'chatgpt',
   'openrouter',
   'gemini',
   'xai',
@@ -178,6 +180,21 @@ export async function fetchOpenAiModels(apiKey: string): Promise<AiRemoteModel[]
     .filter((m): m is { id: string; created?: number } => !!m.id && isOpenAiChatModel(m.id))
     .sort((a, b) => (b.created ?? 0) - (a.created ?? 0))
     .map((m) => ({ id: m.id }))
+}
+
+/** The same address asked with a ChatGPT plan's access token answers with the
+ *  models THAT plan serves, in a shape of its own. `visibility: "list"` marks
+ *  the ones meant to be chosen; hidden ones answer too, so an id is «gone»
+ *  only when it is not here at all. */
+export async function fetchPlanModels(accessToken: string): Promise<AiRemoteModel[]> {
+  const res = await fetch('https://api.openai.com/v1/models', {
+    headers: { authorization: `Bearer ${accessToken}` }
+  })
+  if (!res.ok) throw new Error(`ChatGPT plan models: HTTP ${res.status}`)
+  const body = (await res.json()) as { models?: { slug?: unknown; display_name?: unknown }[] }
+  return (Array.isArray(body.models) ? body.models : [])
+    .filter((m): m is { slug: string; display_name?: unknown } => typeof m?.slug === 'string' && m.slug !== '')
+    .map((m) => ({ id: m.slug, ...(typeof m.display_name === 'string' ? { displayName: m.display_name } : {}) }))
 }
 
 // ---------- OpenAI-compatible endpoints (the compat provider) ----------
@@ -536,6 +553,8 @@ export function isLocalEndpoint(baseUrl: string): boolean {
 export interface CatalogSources {
   anthropic?: { key: string }
   openai?: { key: string }
+  /** The plan's access token; the desktop only, which holds it */
+  chatgpt?: { key: string }
   openrouter?: { key: string }
   gemini?: { key: string }
   xai?: { key: string }
@@ -576,7 +595,9 @@ export async function refreshCatalog(
           ? await fetchCompatModels(COMPAT_SERVICES[provider].baseUrl, key, { probeOllama: false })
           : provider === 'anthropic'
             ? await fetchAnthropicModels(key)
-            : await fetchOpenAiModels(key)
+            : provider === 'chatgpt'
+              ? await fetchPlanModels(key)
+              : await fetchOpenAiModels(key)
         // An empty list is a provider hiccup, not "all models retired"
         if (models.length > 0) next[provider] = { fetchedAt: Date.now(), models }
       } catch {

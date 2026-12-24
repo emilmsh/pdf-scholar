@@ -7094,6 +7094,12 @@ button.bookmark-fold:hover {
   user-select: text;
 }
 
+/* The one thing to do about a failure, on a row of its own under it */
+.ai-error-action {
+  display: block;
+  margin-top: 8px;
+}
+
 .ai-thinking {
   color: var(--text-secondary);
   font-size: calc(12.5px * var(--ai-scale, 1));
@@ -8295,6 +8301,17 @@ button.bookmark-fold:hover {
 .ai-chatgpt-account a {
   color: var(--accent);
   cursor: pointer;
+}
+
+/* A button that reads as a link inside a line of text */
+.ai-link-btn {
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.ai-link-btn:hover {
+  text-decoration: underline;
 }
 
 /* «Kompatible KI-verktøy» (AiToolsDialog.tsx): the keyboard map's plate,
