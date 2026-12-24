@@ -15,6 +15,7 @@ assistant that cites its sources.
 <a href="https://emilmsh.github.io/pdf-scholar/">Website</a> ·
 <a href="#download">Download</a> ·
 <a href="#features">Features</a> ·
+<a href="docs/GUIDE.md">User guide</a> ·
 <a href="#local-by-default">Privacy</a>
 </p>
 

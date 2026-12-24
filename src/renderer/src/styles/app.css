@@ -7891,6 +7891,75 @@ button.bookmark-fold:hover {
   overflow-y: auto;
 }
 
+/* The user guide: the hood dialog's frame, one topic at a time */
+.shortcuts-dialog.guide-dialog {
+  width: min(860px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 32px));
+}
+
+.guide-topic + .guide-topic {
+  margin-top: 26px;
+}
+
+.guide-topic-title {
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.guide-item {
+  max-width: 62ch;
+  margin-bottom: 20px;
+}
+
+.guide-item h4 {
+  margin: 0 0 3px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.guide-item p,
+.guide-item ul,
+.guide-intro {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.guide-item ul {
+  padding-left: 18px;
+}
+
+.guide-intro {
+  max-width: 62ch;
+  margin-bottom: 18px;
+  color: var(--text-secondary);
+}
+
+.guide-dialog kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--hover);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* A narrow window: the topics above the text rather than beside it */
+@media (max-width: 620px) {
+  .guide-dialog .hood-body {
+    flex-direction: column;
+  }
+
+  .guide-dialog .hood-nav {
+    width: auto;
+    max-height: 30%;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+}
+
 .hood-detail .keys-group-title {
   margin-top: 18px;
 }

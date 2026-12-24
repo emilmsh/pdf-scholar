@@ -16,6 +16,7 @@ store listing is a change three other places do not know about.
 | --- | --- | --- |
 | README | `README.md` | The landing page's longer twin (Emil, 2026-11-23: consolidate the two). Same lede, same four facts, the nine tiles as a table, the sections in the landing page's order and under its headings — with the install steps, the keyboard shortcuts and the detail the page leaves out. Then development notes |
 | Landing page | `docs/index.html` | Published by GitHub Pages from `master`. Version and download link come from the Releases API at load time — **never write a version number into it** |
+| User guide | `src/guide/en.md` + `src/guide/nb.md` | How to do things, where the other surfaces say what the app can do. One text, three places: the app (gear menu → «User guide»), `docs/GUIDE.md` on GitHub and `docs/guide/` on the website. The last two are written by `npm run guide` — never edit them by hand |
 | Microsoft Store | `docs/STORE-LISTING-DESKTOP.md` | **Machine-parsed** by `scripts/lib/store-listing.ps1` and pushed by `store-publish.ps1`. Keep the heading shape and the `**EN:**` / `**NO:**` fenced blocks intact; `npm run test:listing` checks the parse offline |
 | Edge Add-ons / Chrome Web Store | `docs/STORE-LISTING.md` | Paste-ready. Neither store's API can set listing copy, so it is typed into the dashboards by hand |
 | App metadata | `package.json` (`description`), `src/extension/manifest.json` (`description`), `config/electron-builder.yml` (`productName`) | Short forms of the one-liner below |

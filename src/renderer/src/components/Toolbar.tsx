@@ -90,6 +90,7 @@ import { READ_ALOUD } from '../flags'
 import { useDismissable } from '../useDismissable'
 import { updateOutcomeText } from './Welcome'
 import ShortcutsDialog from './ShortcutsDialog'
+import GuideDialog from './GuideDialog'
 import { openAiTools } from './AiToolsDialog'
 import {
   bubblesWhileTyping,
@@ -113,6 +114,7 @@ import {
   IconFullscreen,
   IconHand,
   IconGear,
+  IconHelp,
   IconComment,
   IconHeart,
   IconKeyboard,
@@ -781,6 +783,7 @@ export default function Toolbar({
   const [resetAsk, setResetAsk] = useState(false)
   /** The keyboard map, opened from the gear menu */
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   /** Extension only: whether http(s) PDFs open here (extension-takeover.ts).
    *  Read when the gear menu opens — the flag lives in the extension's own
    *  storage, not in Settings, since no other platform has the switch. */
@@ -2905,6 +2908,18 @@ export default function Toolbar({
                   {t('mcp.menu')}
                 </button>
               )}
+              {/* Help the reader goes looking for, never a tour that opens by
+                  itself (Emil, 2026-12-23) */}
+              <button
+                className="menu-action"
+                onClick={() => {
+                  setSettingsMenuOpen(false)
+                  setGuideOpen(true)
+                }}
+              >
+                <IconHelp size={15} />
+                {t('guide.open')}
+              </button>
               <button
                 className="menu-action"
                 title={t('keys.openTip')}
@@ -3075,6 +3090,8 @@ export default function Toolbar({
           onClose={() => setShortcutsOpen(false)}
         />
       )}
+
+      {guideOpen && <GuideDialog onClose={() => setGuideOpen(false)} />}
 
       {resetAsk && (
         <div className="confirm-overlay" onMouseDown={(e) => e.stopPropagation()}>
