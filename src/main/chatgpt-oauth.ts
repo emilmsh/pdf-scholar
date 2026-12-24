@@ -443,9 +443,6 @@ export async function signIn(opts: SignInOptions): Promise<SignInResult> {
 export interface ChatgptClient {
   hostId: string
   accounts: ChatgptRegistration[]
-  /** Signed in the old way (through Codex's client) before the change, and not
-   *  since: say why a new sign-in is needed. Gone at the next sign-in. */
-  moved?: boolean
 }
 
 const HOST_ID_RE = /^urn:uuid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
@@ -467,7 +464,7 @@ export function sanitizeChatgptClient(v: unknown): ChatgptClient {
     })
   }
   const hostId = str(o.hostId)
-  return { hostId: HOST_ID_RE.test(hostId) ? hostId : '', accounts, ...(o.moved === true ? { moved: true } : {}) }
+  return { hostId: HOST_ID_RE.test(hostId) ? hostId : '', accounts }
 }
 
 /** The account just used, first; one entry per client id */

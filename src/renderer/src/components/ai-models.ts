@@ -621,19 +621,6 @@ export const SPEND_CAP_URLS: Partial<Record<AiProviderId, string>> = {
   groq: 'https://console.groq.com/settings/billing'
 }
 
-/** Short names for the spend-cap link row (the full keyProviders names are
- *  too long to sit inline in one sentence) */
-export const SPEND_CAP_LABELS: Partial<Record<AiProviderId, string>> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  azure: 'Azure',
-  openrouter: 'OpenRouter',
-  gemini: 'Google',
-  xai: 'xAI',
-  mistral: 'Mistral',
-  groq: 'Groq'
-}
-
 export const THINKING_LABELS: Record<ThinkingLevel, MsgKey> = {
   off: 'ai.thinkOff',
   low: 'ai.thinkLow',

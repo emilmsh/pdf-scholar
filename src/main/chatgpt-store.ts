@@ -15,7 +15,6 @@
 import { app, safeStorage } from 'electron'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { setChatgptMoved } from './chatgpt-auth'
 import type { ChatgptStoreIo, ChatgptTokens } from './chatgpt-renew'
 import { getState, mergeAiConfig, saveState } from './storage'
 
@@ -81,8 +80,8 @@ function writeChatgpt(tokens: ChatgptTokens | null): void {
 export const chatgptIo: ChatgptStoreIo = { read: loadChatgpt, write: writeChatgpt }
 
 /** App start: a sign-in made the old way is removed, wherever a version put it
- *  (its own file, or the state file before that), and the assistant says why a
- *  new one is needed until there is one. */
+ *  (its own file, or the state file before that). The assistant then says what
+ *  it says to anyone who is not signed in. */
 export function dropOldChatgptSignIn(): void {
   const state = getState()
   const inState = (state.ai.keys.chatgpt ?? '') !== ''
@@ -97,5 +96,4 @@ export function dropOldChatgptSignIn(): void {
     state.ai = mergeAiConfig(state.ai, { keys: { chatgpt: '' } })
     saveState()
   }
-  if (!loadChatgpt()) setChatgptMoved(true)
 }

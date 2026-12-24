@@ -26,7 +26,7 @@ import { chatgptTurnedAway, runProviderChat } from '../shared/ai-chat'
 import { partsAsDeltas } from '../shared/ai-stream'
 import { PROVIDER_PROFILES } from '../shared/ai-provider-profile'
 import { AI_ERRORS } from '../shared/engine-errors'
-import { loginChatgpt, setChatgptMoved } from './chatgpt-auth'
+import { loginChatgpt } from './chatgpt-auth'
 import { accountLabels, refreshTokens, revokeTokens } from './chatgpt-oauth'
 import {
   endChatgpt,
@@ -234,7 +234,7 @@ function migrateLegacyPlaintextKeys(): void {
 function chatgptFailure(r: FreshFailure): FileError {
   switch (r.reason) {
     case 'signed-out':
-      return getState().chatgptClient.moved ? AI_ERRORS.chatgptMoved : AI_ERRORS.chatgptSignedOut
+      return AI_ERRORS.chatgptSignedOut
     case 'expired':
       return AI_ERRORS.chatgptSessionExpired
     case 'refused':
@@ -280,8 +280,7 @@ function configView(): AiConfigView {
         ? (labels.find((a) => a.id === chatgpt.clientId)?.label ?? (chatgpt.email || chatgpt.subject))
         : '',
       borrowed: false,
-      known: labels,
-      moved: !chatgpt && getState().chatgptClient.moved === true
+      known: labels
     }
   }
 }
@@ -440,7 +439,6 @@ export function registerAiIpc(): void {
     const result = await loginChatgpt(typeof account === 'string' ? account : undefined)
     if (!result.ok) return result.error
     await storeChatgptLocked(chatgptIo, result.tokens, chatgptLockPath())
-    setChatgptMoved(false)
     const state = getState()
     state.ai = mergeAiConfig(state.ai, { provider: 'chatgpt' })
     // Another account may be served other models

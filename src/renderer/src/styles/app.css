@@ -8234,12 +8234,6 @@ button.bookmark-fold:hover {
   color: var(--text);
 }
 
-.ai-provider-kind-needs {
-  font-size: 11.5px;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
-
 .ai-provider {
   gap: 0;
 }

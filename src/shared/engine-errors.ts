@@ -161,12 +161,6 @@ export const AI_ERRORS = {
     code: 'ai-chatgpt-signed-out',
     error: 'Ikke logget inn med ChatGPT. Logg inn i KI-innstillingene.'
   },
-  /** Signed in before the app moved to OpenAI's own sign-in flow: those tokens
-   *  are gone, and one new sign-in is all it takes */
-  chatgptMoved: {
-    code: 'ai-chatgpt-moved',
-    error: 'Innloggingen med ChatGPT er lagt om. Logg inn på nytt i KI-innstillingene.'
-  },
   /** OpenAI said no, and not for a reason with a name of its own below: a
    *  policy, a region, this client. Its sentence rides along. */
   chatgptRefused: (detail: string): FileError => ({ code: 'ai-chatgpt-refused', error: detail }),

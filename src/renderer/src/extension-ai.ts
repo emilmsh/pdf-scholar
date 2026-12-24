@@ -292,7 +292,7 @@ async function toView(config: AiConfig, keys: Keys, catalog: AiModelCatalog): Pr
     keyStorage: (await sealingAvailable()) ? 'browser-nonextractable' : 'session-only',
     keysSupported: true,
     catalog,
-    chatgpt: { supported: true, account: chatgptAccount, borrowed: true, known: [], moved: false }
+    chatgpt: { supported: true, account: chatgptAccount, borrowed: true, known: [] }
   }
 }
 
