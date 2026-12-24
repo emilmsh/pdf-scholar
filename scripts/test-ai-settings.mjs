@@ -211,9 +211,9 @@ try {
   // Signed out on the desktop: a sign-in BUTTON where the others have a key
   // field, and the one-line disclosure under it (unofficial route, whose terms)
   const chatgpt = settings.chatgpt
-  ok(chatgpt.button && /Logg inn med ChatGPT|Sign in with ChatGPT/.test(chatgpt.button), `ChatGPT row offers the sign-in (got ${chatgpt.button})`)
+  ok(chatgpt.button && /Fortsett med ChatGPT|Continue with ChatGPT/.test(chatgpt.button), `ChatGPT row offers the sign-in (got ${chatgpt.button})`)
   ok(!chatgpt.hasKeyField, 'no key field for the ChatGPT row')
-  ok(/vilkår|terms/.test(chatgpt.hint), `the row says whose terms apply (got ${chatgpt.hint})`)
+  ok(/sendes til OpenAI|sent to OpenAI/.test(chatgpt.hint), `the row says what leaves, before anyone signs in (got ${chatgpt.hint})`)
   ok(
     ['OpenRouter', 'xAI (Grok)', 'Mistral', 'Groq'].every((n) => settings.groupNames.includes(n)),
     'the hosted services each have their own key row'

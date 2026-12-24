@@ -14,32 +14,41 @@
 // of these in two Node processes against one folder.
 import { withFileLock } from './file-lock'
 
-/** What the store keeps (sealed) — see chatgpt-auth.ts for where it comes from */
+/** What the store keeps (sealed) — see chatgpt-oauth.ts for where it comes from */
 export interface ChatgptTokens {
   access: string
   refresh: string
   /** Epoch ms when `access` stops working */
   expires: number
-  accountId: string
+  /** The client id OpenAI issued THIS install for this account. The tokens are
+   *  renewed and ended with it, and with no other. */
+  clientId: string
+  /** The account's identity, from its verified ID token */
+  subject: string
   /** For the settings row («Logget inn som …»); '' when the token has none */
   email: string
 }
 
-export type RefreshResult = { ok: true; tokens: ChatgptTokens } | { ok: false; expired: boolean; detail: string }
+export type RefreshResult =
+  | { ok: true; tokens: ChatgptTokens }
+  /** expired: the refresh token is spent, revoked or too old. refused: OpenAI
+   *  said no to something else (this client, say). unreachable: no answer, or
+   *  a fault on their side. Only the first drops the sign-in. */
+  | { ok: false; reason: 'expired' | 'refused' | 'unreachable'; detail: string }
 
 export interface ChatgptStoreIo {
   read(): ChatgptTokens | null
   write(tokens: ChatgptTokens | null): void
 }
 
-export type FreshResult =
-  | { ok: true; tokens: ChatgptTokens }
+export type FreshFailure =
   /** No bundle stored (never signed in, signed out, or not readable here) */
   | { ok: false; reason: 'signed-out' }
   /** The refresh token was refused; the bundle has been dropped */
   | { ok: false; reason: 'expired' }
-  /** Renewal failed some other way (offline); the bundle is untouched */
-  | { ok: false; reason: 'unreachable'; detail: string }
+  /** Renewal failed some other way; the bundle is untouched */
+  | { ok: false; reason: 'refused' | 'unreachable'; detail: string }
+export type FreshResult = { ok: true; tokens: ChatgptTokens } | FreshFailure
 
 /** Renew this long before the access token runs out, so a request that
  *  takes a while is not refused half-way */
@@ -66,15 +75,59 @@ export async function freshChatgptTokens(
       io.write(r.tokens)
       return { ok: true, tokens: r.tokens }
     }
-    if (r.expired) {
+    if (r.reason === 'expired') {
       io.write(null)
       return { ok: false, reason: 'expired' }
     }
-    return { ok: false, reason: 'unreachable', detail: r.detail }
+    return { ok: false, reason: r.reason, detail: r.detail }
   })
 }
 
-/** Store a bundle (sign-in, sign-out) under the same lock, so a sign-in can
+/** Run one request on the plan. OpenAI tells nobody when the reader takes the
+ *  app's access away in ChatGPT's settings, so a token that should have lasted
+ *  can be refused: then it is renewed ahead of time and the request asked once
+ *  more. A renewal that is refused too is the answer (signed out, and the bundle
+ *  dropped); a request that is refused twice is handed back as it stands. */
+export async function withChatgptTokens<T>(
+  io: ChatgptStoreIo,
+  refresh: (current: ChatgptTokens) => Promise<RefreshResult>,
+  lockPath: string,
+  run: (tokens: ChatgptTokens) => Promise<T>,
+  turnedAway: (result: T) => boolean
+): Promise<{ ok: true; result: T } | FreshFailure> {
+  const first = await freshChatgptTokens(io, refresh, lockPath)
+  if (!first.ok) return first
+  const result = await run(first.tokens)
+  if (!turnedAway(result)) return { ok: true, result }
+  await withFileLock(lockPath, async () => {
+    const latest = io.read()
+    // Only the token that was refused: another process may have renewed it
+    if (latest?.access === first.tokens.access) io.write({ ...latest, expires: 0 })
+  })
+  const second = await freshChatgptTokens(io, refresh, lockPath)
+  if (!second.ok) return second
+  return { ok: true, result: await run(second.tokens) }
+}
+
+/** Sign out: end the session at OpenAI, then forget it here whatever came of
+ *  that. False = OpenAI did not confirm, and the reader is told. Under the
+ *  lock, so the token that is ended is the one that is stored. */
+export function endChatgpt(
+  io: ChatgptStoreIo,
+  revoke: (tokens: ChatgptTokens) => Promise<boolean>,
+  lockPath: string
+): Promise<boolean> {
+  return withFileLock(lockPath, async () => {
+    const tokens = io.read()
+    try {
+      return tokens ? await revoke(tokens) : true
+    } finally {
+      io.write(null)
+    }
+  })
+}
+
+/** Store a bundle (a sign-in) under the same lock, so a sign-in can
  *  never be overwritten by a renewal of the bundle it replaced */
 export function storeChatgptLocked(io: ChatgptStoreIo, tokens: ChatgptTokens | null, lockPath: string): Promise<void> {
   return withFileLock(lockPath, async () => io.write(tokens))

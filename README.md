@@ -15,6 +15,7 @@ assistant that cites its sources.
 <a href="https://emilmsh.github.io/pdf-scholar/">Website</a> ·
 <a href="#download">Download</a> ·
 <a href="#features">Features</a> ·
+<a href="docs/GUIDE.md">User guide</a> ·
 <a href="#local-by-default">Privacy</a>
 </p>
 
@@ -292,10 +293,9 @@ the claim came from.
   (xAI), Mistral and Groq with your own key, or any OpenAI-compatible endpoint, including
   local models through Ollama or LM Studio with no key. The model menu lists a curated set
   per provider, and each answer reports the provider's token count
-- Signing in with ChatGPT Plus or Pro in the desktop app runs the assistant on the plan's
-  allowance; the browser extension uses that sign-in when the app is installed. It is an
-  unofficial route that OpenAI allows today, the same one Codex and opencode use, under
-  ChatGPT's terms
+- Continuing with ChatGPT in the desktop app runs the assistant on your own ChatGPT plan
+  instead of an API key; the browser extension uses that sign-in when the app is installed.
+  Which models and how much you can use is set by OpenAI and your plan
 
 ### Your notes in Claude, Codex and other AI tools
 
@@ -398,7 +398,7 @@ Thanks to everyone who has sent a change:
   ([#189](https://github.com/emilmsh/pdf-scholar/pull/189)).
 - [@gschare](https://github.com/gschare): paper tints of your own, from a hex code
   ([#107](https://github.com/emilmsh/pdf-scholar/pull/107)).
-- [@chenspace2022-lab](https://github.com/chenspace2022-lab): annotating a PDF whose name has
+- [@summoonc](https://github.com/summoonc): annotating a PDF whose name has
   Chinese or other non-Western characters, and read-only files
   ([#235](https://github.com/emilmsh/pdf-scholar/pull/235)), and menus that stay clear of the
   title bar ([#236](https://github.com/emilmsh/pdf-scholar/pull/236)).

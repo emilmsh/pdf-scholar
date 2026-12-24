@@ -131,6 +131,11 @@ runs:
     # real processes renewing one rotating refresh token, one renewal
     - run: npm run test:native-host
       shell: bash
+    # «Sign in with ChatGPT» against a scripted OpenAI: registration, state,
+    # PKCE, the ID token's signature and claims, the plan permission, renewal,
+    # a request turned away once, and a sign-out OpenAI did not confirm
+    - run: npm run test:chatgpt-signin
+      shell: bash
     # The extension's redirect-rule → viewer-page URL handoff: a regression is
     # invisible until one specific kind of link (signed, tracker-tagged) breaks
     - run: npm run test:viewer-url
@@ -195,6 +200,11 @@ runs:
     # alike split where they part, identical names carry their folder, and
     # the «Alle faner» search
     - run: npm run test:tab-labels
+      shell: bash
+    # The user guide: en and nb describe the same tasks, every button and
+    # command it names exists, and docs/GUIDE.md and docs/guide/ are what the
+    # text gives (npm run guide)
+    - run: npm run test:guide
       shell: bash
     # The dictionaries' two tiers: English full, an added language's
     # placeholders the same as English, a missing key read as English

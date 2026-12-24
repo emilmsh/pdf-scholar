@@ -18,10 +18,10 @@ import { t } from '../i18n'
 import type { MsgKey } from '../i18n'
 
 /** The catalog id for a provider, or null for those that have no live list
- *  (Azure is per-account, mock is fake, the ChatGPT plan backend has no
- *  public listing). Everything else live-fetches. */
+ *  (Azure is per-account, mock is fake). Everything else live-fetches; the
+ *  ChatGPT plan's list is per account, and only the desktop can ask for it. */
 const catalogId = (p: AiProviderId): CatalogProviderId | null =>
-  p === 'azure' || p === 'mock' || p === 'chatgpt' ? null : p
+  p === 'azure' || p === 'mock' ? null : p
 
 // Display order is RANKED by likelihood of preferred use (general global
 // usage patterns — Emil's call 2026-08-03), NOT alphabetical and NOT the
@@ -129,23 +129,27 @@ export const MODELS: Record<
     // selection stays pickable (kept in the context-floor table below).
     //
     // On the `chatgpt` list below too: 9/9 live on Emil's signed-in plan
-    // 2026-12-16 (`test:live -- --provider=chatgpt`), the check every id there
-    // needs, since the plan's Codex backend serves a narrower set than the
-    // API. The API account had no credit for a live run of its own.
+    // 2026-12-16, over the route the plan had then. The API account had no
+    // credit for a live run of its own.
     { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', short: 'GPT-6.3 Astra', hint: 'ai.modelHintHeaviest' },
     { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', short: 'GPT-6.2 Sol', hint: 'ai.modelHintRecommended' },
     // GPT-6.1 Terra added 2026-11-02: between Sol and Luna ($1/$5 against
     // $2/$10 and $0.10/$0.50, developers.openai.com/api/docs/models/
     // gpt-6.1-terra), text+image in, text out, `reasoning.effort` none..max.
     // Not dominated by either neighbour, so it earns the seat. Verified 9/9
-    // through the ChatGPT plan's Codex backend (the same Responses request
+    // through the ChatGPT plan's former backend (the same Responses request
     // shaping); the API account had no credit for a live run of its own.
     { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', short: 'GPT-6.1 Terra', hint: 'ai.modelHintValue' },
     { id: 'gpt-6-luna', label: 'GPT-6 Luna', short: 'GPT-6 Luna', hint: 'ai.modelHintFast' }
   ],
-  // The ChatGPT plan's Codex backend serves a narrower set than the API.
-  // All three verified live against a signed-in Pro plan 2026-09-27
-  // (`npm run test:live -- --provider=chatgpt`, 7/7 each). gpt-5.4-mini was
+  // What a ChatGPT plan serves is the account's own list, narrower than the
+  // API's; an id missing from it gets the menu's warning (fetchPlanModels).
+  // Since 2026-12-23 the plan is reached through OpenAI's own sign-in and the
+  // public Responses endpoint. EVERY check below was made on the Codex backend
+  // used before that: run `npm run test:live -- --provider=chatgpt` on a new
+  // sign-in before trusting them again.
+  // The first three verified live against a signed-in Pro plan 2026-09-27
+  // (7/7 each). gpt-5.4-mini was
   // refused there: «The 'gpt-5.4-mini' model is not supported when using
   // Codex with a ChatGPT account.» gpt-5.5 answers too but is last
   // generation — out of the menu by the current-generation-only rule, and a
@@ -343,7 +347,7 @@ export function modelOptions(
         catalog.compat.baseUrl === (compatBaseUrl ?? '').trim().replace(/\/+$/, '')
         ? catalog.compat
         : undefined
-      : provider === 'anthropic' || provider === 'openai' || isCompatService(provider)
+      : provider === 'anthropic' || provider === 'openai' || provider === 'chatgpt' || isCompatService(provider)
         ? catalog?.[provider]
         : undefined
   if (curated.length > 0) {
@@ -529,8 +533,9 @@ const MODEL_CONTEXT_TOKENS: Record<string, number> = {
 const PROVIDER_CONTEXT_FLOOR: Record<AiProviderId, number> = {
   anthropic: 200_000,
   openai: 200_000,
-  // opencode caps plan-backend input at 272k — a floor under it, and the ONLY
-  // number for this provider: the API's per-model windows do not hold here
+  // Set under the 272k the plan's former backend took. OpenAI documents no
+  // input ceiling for plan requests on the public endpoint, so the cautious
+  // number stays until one is known; it is the ONLY one for this provider
   chatgpt: 250_000,
   azure: 120_000,
   // Conservative floors for the hosted services — the live catalog's
@@ -564,7 +569,7 @@ export function contextTokensFor(
     const live = remoteModel(catalog, cat, modelId)?.contextTokens
     if (live) return live
   }
-  // The plan backend caps input below the API's windows for the same ids
+  // Not the API's windows for the same ids: see the floor
   if (provider === 'chatgpt') return PROVIDER_CONTEXT_FLOOR.chatgpt
   return MODEL_CONTEXT_TOKENS[modelId] ?? PROVIDER_CONTEXT_FLOOR[provider] ?? 120_000
 }
@@ -594,6 +599,14 @@ export const KEY_CREATE_URLS: Partial<Record<AiProviderId, string>> = {
   mistral: 'https://console.mistral.ai/api-keys/',
   groq: 'https://console.groq.com/keys'
 }
+
+/** Where a ChatGPT plan's usage is seen and its limits are set, this app's
+ *  own among them */
+export const CHATGPT_USAGE_URL = 'https://chatgpt.com/settings/usage'
+
+/** What the app sends and to whom, linked where a sign-in starts: OpenAI's
+ *  terms ask for the notice before anything is processed */
+export const PRIVACY_URL = 'https://github.com/emilmsh/pdf-scholar/blob/master/docs/PRIVACY.md'
 
 // Where each provider lets you set a spending cap — linked from the key field
 // so the reminder to cap a key is one click from acting on it.

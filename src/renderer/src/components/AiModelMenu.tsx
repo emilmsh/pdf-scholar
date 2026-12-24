@@ -23,6 +23,7 @@ import {
 } from '../ai-text-scale'
 import { useDismissable } from '../useDismissable'
 import { keyProviders, MODELS, modelOptions, THINKING_LABELS } from './ai-models'
+import { ManageChatgptUsage } from './ChatgptUsage'
 import { typedModelOffers, type TypedModelOffer } from '../../../shared/typed-model'
 
 /** Show the filter field once the combined list gets this big (an OpenRouter
@@ -235,7 +236,7 @@ export function ModelQuickMenu({
       }).map((m) => ({
         value: `${id}:${m.id}`,
         label: m.missing ? `${m.label} ⚠` : m.label,
-        hint: m.missing ? t('ai.modelMissing') : m.hint ? t(m.hint) : undefined,
+        hint: m.missing ? t(id === 'chatgpt' ? 'aierr.ai-chatgpt-no-model' : 'ai.modelMissing') : m.hint ? t(m.hint) : undefined,
         vendor: vendorOf(m.id)
       }))
       if (id === 'azure' && config.azure.deployment)
@@ -599,6 +600,14 @@ export function ModelQuickMenu({
           )}
         </div>
       </div>
+      {/* What the chosen model spends, where the model is chosen */}
+      {view.level === 'root' && provider === 'chatgpt' && config.hasKey.chatgpt && (
+        <p className="ai-model-menu-note ai-plan-note">
+          {t('ai.chatgptUsing')}
+          {' · '}
+          <ManageChatgptUsage className="ai-link-btn" />
+        </p>
+      )}
       {view.level === 'root' && (
         <button className="ai-model-more" onClick={onOpenSettings}>
           {anyKey ? t('ai.keysTitle') : t('ai.calloutCta')}

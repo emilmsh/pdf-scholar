@@ -22,7 +22,7 @@ import { app } from 'electron'
 import { createReadStream, writeSync } from 'node:fs'
 import type { AiChatResult, AiCitation, AiDeltaKind, FileError } from '../shared/types'
 import { THINKING_LEVELS } from '../shared/types'
-import { runProviderChat } from '../shared/ai-chat'
+import { chatgptTurnedAway, runProviderChat } from '../shared/ai-chat'
 import { AI_ERRORS } from '../shared/engine-errors'
 import { DEFAULT_AI_MODELS } from '../shared/defaults'
 import {
@@ -35,8 +35,8 @@ import {
   type HostMessage,
   type HostRequest
 } from '../shared/native-host'
-import { refreshChatgpt } from './chatgpt-auth'
-import { freshChatgptTokens } from './chatgpt-renew'
+import { refreshTokens } from './chatgpt-oauth'
+import { withChatgptTokens, type FreshFailure } from './chatgpt-renew'
 import { chatgptIo, chatgptLockPath, loadChatgpt } from './chatgpt-store'
 
 function send(message: HostMessage): void {
@@ -48,10 +48,9 @@ function send(message: HostMessage): void {
 
 /** The sign-in as the extension should name its failure: it cannot sign in
  *  here, so every «sign in again» points at the desktop app */
-async function access(): Promise<{ access: string; accountId: string } | FileError> {
-  const r = await freshChatgptTokens(chatgptIo, refreshChatgpt, chatgptLockPath())
-  if (r.ok) return r.tokens
+function failure(r: FreshFailure): FileError {
   if (r.reason === 'unreachable') return AI_ERRORS.endpointUnreachable('auth.openai.com', r.detail)
+  if (r.reason === 'refused') return AI_ERRORS.chatgptRefused(r.detail)
   return AI_ERRORS.chatgptDesktopSignedOut
 }
 
@@ -63,32 +62,38 @@ async function handle(msg: HostRequest, signal: AbortSignal): Promise<void> {
   if (msg.type === 'status') {
     const t = loadChatgpt()
     if (!t) send({ type: 'error', error: AI_ERRORS.chatgptDesktopSignedOut })
-    else send({ type: 'status', account: t.email || t.accountId })
+    else send({ type: 'status', account: t.email || t.subject })
     return
   }
   if (typeof msg.model !== 'string' || !THINKING_LEVELS.includes(msg.thinking) || !msg.request) {
     send({ type: 'error', error: AI_ERRORS.chatgptHostFailed('malformed request') })
     return
   }
-  const tokens = await access()
-  if (!('access' in tokens)) {
-    send({ type: 'error', error: tokens })
-    return
-  }
   const emit = (text: string, kind?: AiDeltaKind, citation?: AiCitation): void =>
     send({ type: 'delta', text, ...(kind ? { kind } : {}), ...(citation ? { citation } : {}) })
-  let result: AiChatResult = await runProviderChat({
-    provider: 'chatgpt',
-    key: tokens.access,
-    chatgptAccountId: tokens.accountId,
-    models: { ...DEFAULT_AI_MODELS, chatgpt: msg.model || DEFAULT_AI_MODELS.chatgpt },
-    azure: { endpoint: '', deployment: '', apiVersion: '' },
-    compat: { baseUrl: '' },
-    thinking: msg.thinking,
-    req: msg.request,
-    emit,
-    signal
-  })
+  const r = await withChatgptTokens(
+    chatgptIo,
+    refreshTokens,
+    chatgptLockPath(),
+    (tokens): Promise<AiChatResult> =>
+      runProviderChat({
+        provider: 'chatgpt',
+        key: tokens.access,
+        models: { ...DEFAULT_AI_MODELS, chatgpt: msg.model || DEFAULT_AI_MODELS.chatgpt },
+        azure: { endpoint: '', deployment: '', apiVersion: '' },
+        compat: { baseUrl: '' },
+        thinking: msg.thinking,
+        req: msg.request,
+        emit,
+        signal
+      }),
+    chatgptTurnedAway
+  )
+  if (!r.ok) {
+    send({ type: 'error', error: failure(r) })
+    return
+  }
+  let result = r.result
   // The backend refused a token we just renewed: the sign-in is gone, and it
   // is the desktop app that can get it back
   if ('code' in result && (result.code === 'ai-chatgpt-session-expired' || result.code === 'ai-chatgpt-signed-out'))
@@ -110,10 +115,10 @@ export function runNativeHost(): void {
   const reader = new FrameReader()
   let busy: Promise<void> = Promise.resolve()
   // Leave only once the work in hand has settled. The chat stops at once on
-  // the abort; a RENEWAL is never aborted (refreshChatgpt takes no signal) —
+  // the abort; a RENEWAL is never aborted (refreshTokens takes no signal) —
   // the refresh token rotates the moment OpenAI answers, and a host killed
   // between that answer and the write would leave a spent token stored,
-  // which reads as signed out. refreshChatgpt's own timeout bounds the wait.
+  // which reads as signed out. refreshTokens' own timeout bounds the wait.
   let leaving = false
   const quit = (): void => {
     if (leaving) return

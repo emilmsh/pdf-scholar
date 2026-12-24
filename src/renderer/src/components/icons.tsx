@@ -691,6 +691,14 @@ export const IconScrollLock = (p: IconProps): React.JSX.Element => (
   </Svg>
 )
 
+/** The user guide: a question mark in a ring */
+export const IconHelp = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.4 9.3a2.7 2.7 0 1 1 4 2.4c-.9.5-1.4 1-1.4 2M12 16.9h.01" />
+  </Svg>
+)
+
 /** Counter-clockwise arrow with a tick start — "back to how it shipped" */
 export const IconKeyboard = (p: IconProps): React.JSX.Element => (
   <Svg {...p}>
