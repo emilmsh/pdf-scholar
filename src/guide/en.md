@@ -195,6 +195,9 @@ You find {ui:tb.language} in the settings menu. It also decides the language of 
 ### Decide when the menu opens on selected text {#selection-menu}
 Turn off {ui:settings.selectionMenuAuto} in the settings menu, and it opens only when you right-click the text. {ui:settings.selectionMenuCompact} makes it smaller.
 
+### Decide when the app looks for updates {#updates desktop}
+{ui:settings.updateChecks} in the settings menu decides how often the app looks for a new version by itself. Closing the notice about a version means you are not told about that one again. {ui:update.check} always looks right away. The Microsoft Store edition is updated by the Store.
+
 ## When something is wrong {#help}
 
 ### A local PDF does not open in the browser {#file-access extension}

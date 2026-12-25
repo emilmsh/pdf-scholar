@@ -355,6 +355,7 @@ export const webApi: PdfxApi = {
   onUpdateManual: () => () => {},
   updateSupport: async () => 'dev' as const,
   updateCheck: async () => ({ status: 'unsupported' as const, current: '', reason: 'dev' as const }),
+  updateSkip: () => {},
   updateDownload: () => {},
   updateRestart: () => {},
   // The Explorer file icon is a Windows-install concern; the browser has no files

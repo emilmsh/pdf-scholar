@@ -595,6 +595,12 @@ const nb = {
   'settings.selectionMenuCompactTip':
     'Samme meny, mindre: tettere farger og ikoner uten tekst (navnet vises når du holder over). Assistentens valg bak ✦.',
   'settings.restoreSession': 'Åpne fanene fra forrige gang',
+  'settings.updateChecks': 'Oppdateringssjekk',
+  'settings.updateChecksTip':
+    'Hvor ofte appen selv spør GitHub om det finnes en ny versjon. Alltid: ved oppstart og jevnlig mens den er åpen. Ukentlig: høyst én gang i uken. Aldri: bare når du ber om det.',
+  'settings.updateChecks.always': 'Alltid',
+  'settings.updateChecks.weekly': 'Ukentlig',
+  'settings.updateChecks.off': 'Aldri',
   'settings.ocrAuto': 'Les tekst i bilder automatisk',
   'settings.ocrAutoTip':
     'Tekst på skannede sider og i bilder (figurer, innlimte tabeller) gjenkjennes her på maskinen så snart siden vises. Av: bare når du ber om det for dokumentet («Gjenkjenn tekst»). Det som er lest før, huskes uansett.',
@@ -1590,6 +1596,7 @@ const nb = {
   'update.body': 'PDF Scholar {version} installeres når du avslutter.',
   'update.restartNow': 'Start på nytt nå',
   'update.dismissTip': 'Lukk',
+  'update.skipTip': 'Lukk – denne versjonen varsles ikke igjen',
   'update.check': 'Se etter oppdateringer',
   'update.checking': 'Ser etter oppdateringer …',
   'update.upToDate': 'Du har nyeste versjon ({current}).',
@@ -2138,6 +2145,12 @@ const en: Dict = {
   'settings.selectionMenuCompactTip':
     'The same menu, smaller: tighter colours and icons without text (hover for the name). The assistant’s actions behind ✦.',
   'settings.restoreSession': 'Reopen last session’s tabs',
+  'settings.updateChecks': 'Update checks',
+  'settings.updateChecksTip':
+    'How often the app asks GitHub for a new version by itself. Always: at startup and regularly while it is open. Weekly: at most once a week. Never: only when you ask.',
+  'settings.updateChecks.always': 'Always',
+  'settings.updateChecks.weekly': 'Weekly',
+  'settings.updateChecks.off': 'Never',
   'settings.ocrAuto': 'Read text in images automatically',
   'settings.ocrAutoTip':
     'Text on scanned pages and in images (figures, pasted-in tables) is recognised on this computer as soon as a page is shown. Off: only when you ask for it per document (“Recognise text”). What was read before is remembered either way.',
@@ -3085,6 +3098,7 @@ const en: Dict = {
   'update.body': 'PDF Scholar {version} will be installed when you quit.',
   'update.restartNow': 'Restart now',
   'update.dismissTip': 'Dismiss',
+  'update.skipTip': 'Dismiss — you won’t be told about this version again',
   'update.check': 'Check for updates',
   'update.checking': 'Checking for updates …',
   'update.upToDate': 'You are on the latest version ({current}).',

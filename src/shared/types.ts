@@ -139,6 +139,10 @@ export interface Settings {
    *  processor on a machine that would rather not; a document read before is
    *  remembered either way. */
   ocrAuto: boolean
+  /** How often the app looks for a newer version by itself: at start and every
+   *  few hours, at most once a week, or never. «Se etter oppdateringer» asks
+   *  whatever this says (shared/update-channel.ts holds the rule). */
+  updateChecks: UpdateChecks
 }
 
 export type RecentsGridSize = 'small' | 'medium' | 'large'
@@ -1034,6 +1038,9 @@ export interface AiCitationTarget {
   end: number
 }
 
+/** Settings.updateChecks */
+export type UpdateChecks = 'always' | 'weekly' | 'off'
+
 /** Why a build can't self-update: developer run, unsigned macOS, a Microsoft
  *  Store/MSIX package (the Store owns the update cycle), or the portable
  *  Windows zip (nothing is installed, so nothing can be replaced on quit).
@@ -1432,6 +1439,9 @@ export interface PdfxApi {
   updateSupport(): Promise<UpdateUnsupportedReason | null>
   /** Manual "check for updates"; resolves with the outcome */
   updateCheck(): Promise<UpdateCheckOutcome>
+  /** The reader closed the notice about this version: no automatic notice names
+   *  it again. A newer version, or a manual check, still does. */
+  updateSkip(version: string): void
   /** Start downloading the detected update (user consent) */
   updateDownload(): void
   /** Quit and install the downloaded update now (no-op when none is ready) */

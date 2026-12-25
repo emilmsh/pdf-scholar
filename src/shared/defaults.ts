@@ -46,7 +46,8 @@ export const DEFAULT_SETTINGS: Settings = {
   pagedView: false,
   linkPreview: true,
   linkPreviewDelay: 'medium',
-  ocrAuto: true
+  ocrAuto: true,
+  updateChecks: 'always'
 }
 
 /** How many files «Nylig lest» remembers, on every platform (docs/SPEC.md §8).

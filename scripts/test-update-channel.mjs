@@ -57,6 +57,37 @@ eq(U.isNewerVersion('0.33.x', '0.33.0'), false, 'non-numeric segment')
 eq(U.isNewerVersion('0..0', '0.33.0'), false, 'empty segment is not zero')
 eq(U.isNewerVersion('', '0.33.0'), false, 'empty string')
 
+// --- when may an automatic check go out? -------------------------------------
+console.log('updateCheckDue')
+const DAY = 24 * 60 * 60 * 1000
+const NOW = 1_800_000_000_000
+eq(U.updateCheckDue('always', undefined, NOW), true, 'never checked: due')
+eq(U.updateCheckDue('always', NOW - 1000, NOW), true, 'always: the caller\'s timer is the cadence')
+eq(U.updateCheckDue('always', NOW - DAY + 1, NOW, DAY), false, 'always with a floor (the extension): not twice a day')
+eq(U.updateCheckDue('always', NOW - DAY, NOW, DAY), true, '…and due once the day has passed')
+eq(U.updateCheckDue('weekly', undefined, NOW), true, 'weekly, never checked: due')
+eq(U.updateCheckDue('weekly', NOW - 7 * DAY + 1, NOW), false, 'weekly: not before the week has passed')
+eq(U.updateCheckDue('weekly', NOW - 7 * DAY, NOW), true, 'weekly: due after seven days')
+eq(U.updateCheckDue('weekly', NOW - 2 * DAY, NOW, DAY), false, 'weekly outlasts the extension\'s daily floor')
+eq(U.updateCheckDue('weekly', NOW + 30 * DAY, NOW), true, 'a last check in the future does not hold it back')
+eq(U.updateCheckDue('off', undefined, NOW), false, 'off: never, not even the first time')
+eq(U.updateCheckDue('off', NOW - 365 * DAY, NOW), false, 'off: never, however long ago')
+eq(U.updateCheckDue('hourly', NOW - 1000, NOW), true, 'an unknown stored mode reads as the default')
+
+// --- which versions may a notice name? ---------------------------------------
+console.log('mayAnnounce')
+eq(U.mayAnnounce('0.97.0', undefined), true, 'nothing closed: announce')
+eq(U.mayAnnounce('0.97.0', '0.97.0'), false, 'the version the reader closed stays closed')
+eq(U.mayAnnounce('0.97.1', '0.97.0'), true, 'a newer one is announced')
+eq(U.mayAnnounce('0.96.2', '0.97.0'), false, 'an older one (release taken back) is not')
+
+console.log('sanitizeUpdateMemory')
+const memory = (v) => JSON.stringify(U.sanitizeUpdateMemory(v))
+eq(memory({ checkedAt: 5, skipped: '0.97.0' }), '{"checkedAt":5,"skipped":"0.97.0"}', 'a stored record comes back')
+eq(memory(undefined), '{}', 'a profile without one')
+eq(memory('junk'), '{}', 'not an object')
+eq(memory({ checkedAt: 'yesterday', skipped: 'latest', more: 1 }), '{}', 'junk fields dropped')
+
 // --- portable zip vs. install ------------------------------------------------
 // The installer leaves exactly one tell beside the exe: its uninstaller. A zip
 // extract has none — and must be told apart, or electron-updater would install

@@ -327,7 +327,10 @@ export default function ExtensionApp(): React.JSX.Element {
   // Store installs never see this (see extension-update.ts).
   const [extUpdate, setExtUpdate] = useState<string | null>(null)
   useEffect(() => {
-    void checkForExtensionUpdate().then(setExtUpdate)
+    void bridge
+      .getSettings()
+      .then((s) => checkForExtensionUpdate(s.updateChecks))
+      .then(setExtUpdate)
   }, [])
 
   // The missing-permission screen. With no document it takes the welcome
@@ -464,8 +467,8 @@ export default function ExtensionApp(): React.JSX.Element {
           </button>
           <button
             className="update-toast-close"
-            aria-label={t('update.dismissTip')}
-            title={t('update.dismissTip')}
+            aria-label={t('update.skipTip')}
+            title={t('update.skipTip')}
             onClick={() => {
               void skipExtensionUpdate(extUpdate)
               setExtUpdate(null)
