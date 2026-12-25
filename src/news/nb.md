@@ -1,0 +1,51 @@
+# Nytt i PDF Scholar
+
+## 0.97.0
+- {ui:news.open} i innstillingsmenyen forteller hva som kom i hver versjon. Etter en større oppdatering sier et lite varsel fra én gang.
+
+## 0.96.2 2026-12-24
+- Innstillingene for assistenten er kortere: {ui:ai.accessTitle} forklarer bare det valget du har tatt, og hver leverandør viser bare det du trenger for å sette den opp.
+
+## 0.96.1 2026-12-24
+- Zoom med {mod} og musehjulet er mykere. Hvert hakk er et mindre steg, og siden glir dit rundt musepekeren.
+
+## 0.96.0 2026-12-24
+! Bruker du assistenten med ChatGPT-abonnementet ditt, må du logge inn på nytt én gang, under {ui:ai.keysTitle} i innstillingsmenyen. {desktop}
+- Assistenten bruker OpenAIs egen innlogging for apper med åpen kildekode. Bruker du ChatGPT-abonnementet ditt, åpner du {ui:ai.keysTitle} i innstillingsmenyen og logger inn på nytt én gang. Spørsmålene dine trekkes fortsatt fra abonnementet. {desktop}
+- {ui:guide.open} i innstillingsmenyen forklarer hvordan du gjør ting i appen.
+- En PDF med kinesiske, polske eller andre bokstaver fra utenfor Vest-Europa i filnavnet kan merkes når du åpner den rett fra filbehandleren. {desktop}
+- En skrivebeskyttet PDF kan merkes på Windows. Appen spør før den lagrer over originalen. {desktop}
+- En meny som dras til toppen av vinduet, setter seg ikke lenger fast under fanene. {desktop}
+
+## 0.95.3 2026-12-22
+- Når {ui:tb.pin} er av, er verktøylinjen lettere å få fram og vanskeligere å miste. Den skjules først når musepekeren har forlatt den og ligget i ro et øyeblikk.
+
+## 0.95.2 2026-12-22
+- Flere modeller å velge mellom i assistenten: Claude 5.6, Gemini Helium og Mistral 5.
+- Modeller som ikke kan lese bilder, er merket i modellmenyen, og grå knapper sier hvorfor når du holder musepekeren over dem.
+- En side som er zoomet litt forbi vinduet, kan ikke lenger rulles ut av syne.
+
+## 0.95.1 2026-12-20
+- En side som får plass i vinduet, holder seg midtstilt, også i dokumenter med sider av ulik bredde.
+
+## 0.95.0 2026-12-18
+- I delt visning kan en knapp i verktøylinjen låse de to kolonnene så de ruller sammen. Nyttig når du leser en original ved siden av oversettelsen.
+
+## 0.94.0 2026-12-17
+- Siteringer blir lenker til litteraturlisten også i artikler der PDF-en ikke har lenker. Hold musepekeren over en for å se referansen.
+
+## 0.93.2 2026-12-16
+- GPT-6.3 Astra er tilgjengelig i assistenten.
+
+## 0.93.1 2026-12-16
+- Forhåndsvisningen av en lenke finner riktig figur, tabell eller referanse i flere dokumenter.
+
+## 0.93.0 2026-12-16
+- Nye temaer: Gruvbox, Nord og Solarized. Hvert tema har en lys og en mørk utgave, og du kan velge ett til hver.
+
+## 0.92.1 2026-12-13
+- Søker du i biblioteket etter navnet på en mappe, finner du dokumentene i den.
+
+## 0.92.0 2026-12-13
+- Biblioteket har mapper og søk.
+- {ui:hood.title} i innstillingene for assistenten viser alt som sendes med et spørsmål, og lar deg endre instruksjonene.

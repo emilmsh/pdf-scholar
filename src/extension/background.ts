@@ -176,7 +176,12 @@ chrome?.runtime.onInstalled.addListener((details) => {
   void installRedirectRules()
   // 'install' only: an update fires here too, and a tab on every auto-update
   // would be the extension talking over the user's work.
-  if (details.reason === 'install') void openInstallOnboarding()
+  if (details.reason === 'install') {
+    // A new install has no earlier version to be told the news since. The key
+    // is K_NEWS_SEEN in shared/news.ts, a literal like RAW_FILE_PARAM; test:news holds them together.
+    void chrome?.storage?.local.set({ 'pdfx-news-seen': chrome.runtime.getManifest().version })
+    void openInstallOnboarding()
+  }
 })
 
 // Dynamic rules persist across service-worker restarts, but re-asserting on

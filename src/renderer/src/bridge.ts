@@ -342,6 +342,8 @@ export const webApi: PdfxApi = {
   getPathForFile: () => null,
   onOpenPath: () => () => {},
   getVersion: async () => appVersion,
+  // Nothing is installed here, so nothing is updated (the extension has its own)
+  newsClaim: async () => null,
   // The browser's language list — in the extension the one the reader set in
   // Edge/Chrome, which is as close to the system's as a page can get
   systemLanguages: async () =>

@@ -26,6 +26,7 @@ import {
 import { sanitizeSession, type StoredSession } from '../shared/session'
 import { sanitizeFingerprints } from '../shared/doc-identity'
 import { seedAuthor } from '../shared/annot-author'
+import { claimNews } from '../shared/news'
 import { sanitizeChatgptClient, type ChatgptClient } from './chatgpt-oauth'
 export type { Settings }
 
@@ -78,6 +79,10 @@ export interface AppState {
    *  (shared/annot-author.ts) — a reader who clears it afterwards stays
    *  unsigned. Its own key, so «Tilbakestill» does not re-sign them either. */
   annotAuthorSeeded?: boolean
+  /** The newest version whose news has been offered (shared/news.ts). A new
+   *  profile starts at its own version; a profile without the field is from
+   *  before it existed. */
+  newsSeen?: string
   /** Who this install is to «Sign in with ChatGPT»: the host's id and the
    *  accounts it holds a client id for (chatgpt-oauth.ts). No tokens; those are
    *  sealed in a file of their own (chatgpt-store.ts). Outside `settings`, so
@@ -186,7 +191,7 @@ export function getState(): AppState {
         /* backup is best-effort */
       }
     }
-    loaded = structuredClone(DEFAULTS)
+    loaded = { ...structuredClone(DEFAULTS), newsSeen: app.getVersion() }
   }
   cached = loaded
   return loaded
@@ -282,6 +287,17 @@ export function setBookmarks(path: string, bookmarks: DocBookmark[]): void {
   if (bookmarks.length === 0) delete state.bookmarks[path]
   else state.bookmarks[path] = bookmarks
   saveState()
+}
+
+/** The version the reader updated from, for the one window that asks first */
+export function claimNewsSince(): string | null {
+  const state = getState()
+  const { since, seen } = claimNews(state.newsSeen, app.getVersion())
+  if (since) {
+    state.newsSeen = seen
+    saveState()
+  }
+  return since
 }
 
 /** Fill «Navn på merknader» from the system, once per profile (shared/annot-author.ts).

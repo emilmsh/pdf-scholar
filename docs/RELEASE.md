@@ -209,6 +209,15 @@ would now look up? Fix `en.md` and `nb.md` together, run `npm run guide`, and
 commit the pages it writes. `test:guide` catches a renamed button, never a step
 that has changed.
 
+**What's new.** Every version has an entry in `src/news/en.md` and `nb.md`, in
+the words of someone who uses the app, not of the pull request. Give this
+version's heading its date (`## 0.97.0 2026-12-25`). For a larger update — the
+reader must do something, something they use behaves differently, or a big
+feature came — suggest a `!` line to Emil: the one sentence a small notice says
+once after the update. After the version bump, run `npm run news` and commit
+`docs/WHATS-NEW.md`; `test:news` fails without it, and the release workflow
+copies the entry into the draft's notes.
+
 **And the one that needs your keys** — CI cannot run it, and it is the only
 check that asks the providers whether the models we ship still work:
 
@@ -258,7 +267,7 @@ that is a read-through, and it is short.
 ## 2. Version and tag
 
 Bump `version` in `package.json`, then `npm install --package-lock-only` so the
-lockfile carries the same version (nothing else re-syncs it, and it had silently
+lockfile carries the same version, and `npm run news` so `docs/WHATS-NEW.md` does (nothing else re-syncs it, and it had silently
 fallen three releases behind by v0.31.3). Commit as `vX.Y.Z: <one-line summary>`
 (the repo's convention: feature/fix commits first, then a version commit), then:
 
@@ -291,7 +300,8 @@ Actions tab; its upload step clobbers its own files.
 
 ## 3. Publish the draft
 
-Review the draft's assets and notes, then:
+Review the draft's assets and notes, and add the «Thanks to @…» line for whoever
+reported or contributed — it is for GitHub, not for the app's own text. Then:
 
 ```bash
 gh release edit vX.Y.Z --draft=false

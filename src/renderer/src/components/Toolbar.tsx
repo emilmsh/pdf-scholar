@@ -91,6 +91,7 @@ import { useDismissable } from '../useDismissable'
 import { updateOutcomeText } from './Welcome'
 import ShortcutsDialog from './ShortcutsDialog'
 import GuideDialog from './GuideDialog'
+import { openNews } from './News'
 import { openAiTools } from './AiToolsDialog'
 import {
   bubblesWhileTyping,
@@ -115,6 +116,7 @@ import {
   IconHand,
   IconGear,
   IconHelp,
+  IconNews,
   IconComment,
   IconHeart,
   IconKeyboard,
@@ -2919,6 +2921,16 @@ export default function Toolbar({
               >
                 <IconHelp size={15} />
                 {t('guide.open')}
+              </button>
+              <button
+                className="menu-action"
+                onClick={() => {
+                  setSettingsMenuOpen(false)
+                  openNews()
+                }}
+              >
+                <IconNews size={15} />
+                {t('news.open')}
               </button>
               <button
                 className="menu-action"

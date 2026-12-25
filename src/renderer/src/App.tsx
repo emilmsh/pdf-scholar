@@ -42,6 +42,7 @@ import { createDocRegistry } from './doc-registry'
 import { emitLocalDocEvent } from './local-doc-events'
 import { browserCurrentBytes } from './annotation-engine-browser'
 import PdfViewer from './components/PdfViewer'
+import News from './components/News'
 import AiToolsDialog, { onOpenAiTools } from './components/AiToolsDialog'
 import { runNotesBackfill } from './notes-backfill'
 import TabBar from './components/TabBar'
@@ -1672,6 +1673,7 @@ export default function App(): React.JSX.Element {
           </div>
         )}
       </div>
+      <News quiet={!!update} />
       {isElectron && update && (
         <div className="update-toast" role="status">
           <div className="update-toast-text">

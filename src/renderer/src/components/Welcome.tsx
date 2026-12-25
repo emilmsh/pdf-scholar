@@ -9,6 +9,7 @@ import type {
   UpdateCheckOutcome,
   UpdateUnsupportedReason
 } from '../../../shared/types'
+import { openNews } from './News'
 import { BREW_UPGRADE_COMMAND } from '../../../shared/update-channel'
 import { readingProgress } from '../../../shared/recent-thumbs'
 import { recentsGridSizeOrDefault, splitRecents, stepRecentsGridSize } from '../../../shared/recents'
@@ -738,6 +739,9 @@ export default function Welcome({
             update toast (with its download button) appears alongside. */}
         <div className="welcome-updates">
           {version && <span className="welcome-version">PDF Scholar {version}</span>}
+          <button className="welcome-updates-btn" onClick={openNews}>
+            {t('news.open')}
+          </button>
           {showUpdateCheck && (
             <button className="welcome-updates-btn" onClick={checkForUpdates} disabled={updateChecking}>
               {updateChecking ? t('update.checking') : t('update.check')}
