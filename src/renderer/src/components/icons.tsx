@@ -692,6 +692,14 @@ export const IconScrollLock = (p: IconProps): React.JSX.Element => (
 )
 
 /** The user guide: a question mark in a ring */
+/** A gift: what a version brought */
+export const IconNews = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <path d="M4 11.5h16V20H4zM3 7.5h18v4H3zM12 7.5V20" />
+    <path d="M12 7.5C10.5 4 6.5 3.6 6.5 5.8c0 1.2 1.6 1.7 5.5 1.7 3.9 0 5.5-.5 5.5-1.7C17.5 3.6 13.5 4 12 7.5" />
+  </Svg>
+)
+
 export const IconHelp = (p: IconProps): React.JSX.Element => (
   <Svg {...p}>
     <circle cx="12" cy="12" r="9" />

@@ -2,29 +2,17 @@
 // the website and GitHub show (scripts/build-guide.mjs); here the names of the
 // buttons are in the interface's own language and the shortcuts are the ones
 // this reader has, rebound or not.
-import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import en from '../../../guide/en.md?raw'
 import nb from '../../../guide/nb.md?raw'
-import { guideFor, guideItemText, guideSpans, parseGuide } from '../../../shared/guide'
-import type { GuideNames, GuideToken, GuideTopic } from '../../../shared/guide'
+import { guideFor, guideItemText, parseGuide } from '../../../shared/guide'
+import type { GuideTopic } from '../../../shared/guide'
 import { matchesAllWords } from '../../../shared/text-fold'
 import { isExtension } from '../bridge'
 import { t, useLang } from '../i18n'
-import type { MsgKey } from '../i18n'
-import { keymapRevision, setKeyboardCaptured, shortcutLabel, subscribeKeymap } from '../keymap'
-import type { CommandId } from '../keymap'
-import { isMac } from '../platform'
-
-function Line({ tokens, names }: { tokens: readonly GuideToken[]; names: GuideNames }): React.JSX.Element {
-  return (
-    <>
-      {guideSpans(tokens, names).map((s, i) =>
-        s.style === 'ui' ? <strong key={i}>{s.text}</strong> : s.style === 'kbd' ? <kbd key={i}>{s.text}</kbd> : <Fragment key={i}>{s.text}</Fragment>
-      )}
-    </>
-  )
-}
+import { keymapRevision, subscribeKeymap } from '../keymap'
+import { guideNames, Line, useModalKeys } from './guide-text'
 
 export default function GuideDialog({ onClose }: { onClose(): void }): React.JSX.Element {
   const lang = useLang()
@@ -35,27 +23,9 @@ export default function GuideDialog({ onClose }: { onClose(): void }): React.JSX
   // An added language has no guide of its own: the English text, with the
   // buttons named as that interface names them
   const guide = useMemo(() => guideFor(parseGuide(lang === 'nb' ? nb : en), isExtension ? 'extension' : 'desktop'), [lang])
-  const names: GuideNames = {
-    ui: (key) => t(key as MsgKey),
-    key: (command) => shortcutLabel(command as CommandId),
-    mod: isMac ? '⌘' : 'Ctrl',
-    unbound: t('keys.unbound')
-  }
+  const names = guideNames()
 
-  useEffect(() => {
-    setKeyboardCaptured(true)
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== 'Escape') return
-      e.preventDefault()
-      e.stopPropagation()
-      onClose()
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      setKeyboardCaptured(false)
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [onClose])
+  useModalKeys(onClose)
   // Braces: scrollTo returns a promise in newer Chromium, and an effect must
   // return nothing but a cleanup
   useEffect(() => {

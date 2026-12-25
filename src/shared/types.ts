@@ -1407,6 +1407,9 @@ export interface PdfxApi {
   onOpenPath(cb: (path: string) => void): () => void
   /** App version for the About/settings surface (package.json / manifest) */
   getVersion(): Promise<string>
+  /** The version this reader updated from, once per update; null when there is
+   *  nothing to tell: no update, a new install, or asked already (shared/news.ts) */
+  newsClaim(): Promise<string | null>
   /** The system's preferred languages, most preferred first (BCP 47 tags):
    *  the OS's own list on desktop, navigator.languages in a browser. Only the
    *  AI's default answer language reads it (shared/answer-language.ts). */
