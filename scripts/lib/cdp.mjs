@@ -7,7 +7,7 @@
 // --remote-debugging-port`, list the page targets over HTTP, talk CDP over the
 // socket, and drive the UI with Runtime.evaluate.
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
@@ -125,6 +125,14 @@ export function launchApp({ root, mainJs, args = [], port, prepareProfile, env }
   }
   const profile = mkdtempSync(join(tmpdir(), 'pdfx-cdp-'))
   if (prepareProfile) prepareProfile(profile)
+  // A seeded profile reads as one from an older version, and the notice about
+  // the update would sit over what the run presses. Only the test of the
+  // notice itself says otherwise, by writing `newsSeen` (null: none stored).
+  const state = join(profile, 'pdfx-state.json')
+  if (existsSync(state)) {
+    const seeded = JSON.parse(readFileSync(state, 'utf8'))
+    if (!('newsSeen' in seeded)) writeFileSync(state, JSON.stringify({ ...seeded, newsSeen: '999.0.0' }))
+  }
   const bin = electronBinary(root)
   // pdf.js renders inside requestAnimationFrame, and Chromium throttles rAF for
   // a window it believes nobody can see. A run that starts in front and then

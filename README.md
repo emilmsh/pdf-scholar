@@ -16,6 +16,7 @@ assistant that cites its sources.
 <a href="#download">Download</a> ·
 <a href="#features">Features</a> ·
 <a href="docs/GUIDE.md">User guide</a> ·
+<a href="docs/WHATS-NEW.md">What's new</a> ·
 <a href="#local-by-default">Privacy</a>
 </p>
 

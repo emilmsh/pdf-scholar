@@ -1,0 +1,51 @@
+# What’s new in PDF Scholar
+
+## 0.97.0
+- {ui:news.open} in the settings menu tells you what each version brought. After a larger update a small notice says so once.
+
+## 0.96.2 2026-12-24
+- The assistant’s settings are shorter: {ui:ai.accessTitle} explains only the setting you have chosen, and each provider shows only what you need to set it up.
+
+## 0.96.1 2026-12-24
+- Zooming with {mod} and the mouse wheel is smoother. Each notch is a smaller step, and the page glides there around the pointer.
+
+## 0.96.0 2026-12-24
+! If you use the assistant with your ChatGPT plan, you need to sign in once more, under {ui:ai.keysTitle} in the settings menu. {desktop}
+- The assistant uses OpenAI’s own sign-in for open-source apps. If you use your ChatGPT plan, open {ui:ai.keysTitle} in the settings menu and sign in once more. Your questions still count against your plan. {desktop}
+- {ui:guide.open} in the settings menu explains how to do things in the app.
+- A PDF whose file name has Chinese, Polish or other letters from outside Western Europe can be annotated when you open it straight from the file manager. {desktop}
+- A read-only PDF can be annotated on Windows. The app asks before it saves over the original. {desktop}
+- A menu dragged to the top of the window no longer gets stuck under the tabs. {desktop}
+
+## 0.95.3 2026-12-22
+- With {ui:tb.pin} off, the toolbar is easier to bring out and harder to lose. It hides only when the pointer has left it and been still for a moment.
+
+## 0.95.2 2026-12-22
+- More models to choose from in the assistant: Claude 5.6, Gemini Helium and Mistral 5.
+- Models that cannot read images are marked in the model menu, and greyed-out buttons say why when you rest the pointer on them.
+- A page zoomed a little past the window can no longer be scrolled out of view.
+
+## 0.95.1 2026-12-20
+- A page that fits the window stays centred, also in documents with pages of different widths.
+
+## 0.95.0 2026-12-18
+- In split view, a button in the toolbar locks the two columns so they scroll together. Handy for reading an original beside its translation.
+
+## 0.94.0 2026-12-17
+- Citations become links to the reference list also in papers whose PDF has no links. Rest the pointer on one to see the reference.
+
+## 0.93.2 2026-12-16
+- GPT-6.3 Astra is available in the assistant.
+
+## 0.93.1 2026-12-16
+- The preview of a link finds the right figure, table or reference in more documents.
+
+## 0.93.0 2026-12-16
+- New themes: Gruvbox, Nord and Solarized. Every theme has a light and a dark version, and you can choose one for each.
+
+## 0.92.1 2026-12-13
+- Searching the library for a folder’s name finds the documents in it.
+
+## 0.92.0 2026-12-13
+- The library has folders and a search.
+- {ui:hood.title} in the assistant’s settings shows everything that is sent with a question, and lets you change the instructions.

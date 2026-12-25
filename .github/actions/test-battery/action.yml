@@ -206,6 +206,11 @@ runs:
     # text gives (npm run guide)
     - run: npm run test:guide
       shell: bash
+    # «Nytt i PDF Scholar»: this version has its text in both languages, who
+    # gets the notice after an update and who does not, and docs/WHATS-NEW.md,
+    # which the release notes are cut from, is what the text gives
+    - run: npm run test:news
+      shell: bash
     # The dictionaries' two tiers: English full, an added language's
     # placeholders the same as English, a missing key read as English
     - run: npm run test:i18n

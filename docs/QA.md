@@ -410,6 +410,13 @@ er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
       trinn, og punktet under musa skal stå i ro.
 - [ ] Knip på styreflaten: zoomen skal følge fingrene som før.
 
+## 23. Nytt i PDF Scholar
+
+- [ ] Oppdater fra en versjon før 0.97 med den vanlige oppdateringen. Varselet
+      skal komme én gang, og ikke ved neste start.
+- [ ] Åpne «Nytt i PDF Scholar» fra tannhjulet i utvidelsen. Punkter som bare
+      gjelder skrivebordsappen, skal ikke stå der.
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).

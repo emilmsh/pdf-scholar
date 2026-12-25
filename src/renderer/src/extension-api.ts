@@ -65,6 +65,7 @@ import {
 } from './extension-fs-grants'
 import { t } from './i18n'
 import { settingsFromStored } from '../../shared/themes'
+import { claimNews, K_NEWS_SEEN } from '../../shared/news'
 import {
   normalizeRecents,
   pinRecent,
@@ -331,6 +332,12 @@ export function createExtensionApi(base: PdfxApi): PdfxApi {
         }
         return handled
       }),
+
+    newsClaim: async () => {
+      const { since, seen } = claimNews(await store.get<unknown>(K_NEWS_SEEN, null), chrome!.runtime.getManifest().version)
+      if (since) store.set(K_NEWS_SEEN, seen)
+      return since
+    },
 
     // ---------- Persistence ----------
 

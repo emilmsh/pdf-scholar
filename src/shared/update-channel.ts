@@ -16,6 +16,9 @@ export const RELEASES_API_URL =
 /** Human-facing download page, for installs that did not come from Homebrew */
 export const RELEASES_PAGE_URL = 'https://github.com/emilmsh/pdf-scholar/releases/latest'
 
+/** Every version there has been, for what «Nytt i PDF Scholar» does not list */
+export const RELEASES_LIST_URL = 'https://github.com/emilmsh/pdf-scholar/releases'
+
 /** Fully qualified (`owner/tap/cask`) so it resolves whether or not the user
  *  still has the tap tapped — a bare `pdf-scholar` fails after `brew untap`. */
 export const BREW_UPGRADE_COMMAND = 'brew upgrade --cask emilmsh/tap/pdf-scholar'

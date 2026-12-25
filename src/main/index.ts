@@ -90,6 +90,7 @@ import {
   removeRecentEntry,
   restoreRecentEntry,
   saveState,
+  claimNewsSince,
   seedAnnotAuthor,
   setBookmarks,
   setPosition
@@ -1327,6 +1328,7 @@ function registerIpc(): void {
   registerToolBridgeIpc(toolBridge)
 
   ipcMain.handle('app:version', () => app.getVersion())
+  ipcMain.handle('app:news-claim', () => claimNewsSince())
 
   // The OS's own language list, not app.getLocale(): Chromium falls back to
   // en-US for a language it ships no translation for, and the AI's default

@@ -2063,8 +2063,10 @@ html.touch-ui .convs-row {
   background: var(--hover);
 }
 
-.welcome-version + .welcome-updates-btn::before {
+.welcome-updates-btn::before {
+  /* inline-block: the button's underline does not run under the dot */
   content: '·';
+  display: inline-block;
   margin-right: 10px;
   color: var(--text-secondary);
 }
@@ -6091,6 +6093,19 @@ button.bookmark-fold:hover {
   flex-shrink: 0;
 }
 
+.news-toast {
+  align-items: flex-start;
+}
+
+.news-toast .update-toast-text span strong {
+  font-size: inherit;
+}
+
+.news-toast .btn-primary {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
 .update-toast-close {
   flex-shrink: 0;
   padding: 4px 7px;
@@ -6107,11 +6122,13 @@ button.bookmark-fold:hover {
 /* Scrollbars */
 
 .welcome::-webkit-scrollbar,
+.news-body::-webkit-scrollbar,
 .recents-box::-webkit-scrollbar {
   width: 12px;
 }
 
 .welcome::-webkit-scrollbar-thumb,
+.news-body::-webkit-scrollbar-thumb,
 .recents-box::-webkit-scrollbar-thumb {
   background: color-mix(in srgb, var(--text-secondary) 42%, transparent);
   border-radius: 999px;
@@ -6120,6 +6137,7 @@ button.bookmark-fold:hover {
 }
 
 .welcome::-webkit-scrollbar-thumb:hover,
+.news-body::-webkit-scrollbar-thumb:hover,
 .recents-box::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--text-secondary) 65%, transparent);
   background-clip: content-box;
@@ -7897,6 +7915,48 @@ button.bookmark-fold:hover {
   height: min(680px, calc(100vh - 32px));
 }
 
+.shortcuts-dialog.news-dialog {
+  width: min(620px, calc(100vw - 48px));
+  height: min(640px, calc(100vh - 32px));
+}
+
+.news-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 24px 22px;
+}
+
+.news-entry {
+  margin-bottom: 22px;
+}
+
+.news-entry h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.news-entry h3 span {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
+.news-entry ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.news-entry li {
+  margin-bottom: 5px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
 .guide-topic + .guide-topic {
   margin-top: 26px;
 }
@@ -7936,6 +7996,8 @@ button.bookmark-fold:hover {
   color: var(--text-secondary);
 }
 
+.news-dialog kbd,
+.news-toast kbd,
 .guide-dialog kbd {
   padding: 1px 5px;
   border: 1px solid var(--border);
