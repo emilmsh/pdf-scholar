@@ -398,7 +398,8 @@ Thanks to everyone who has sent a change:
   ([#174](https://github.com/emilmsh/pdf-scholar/pull/174)) and inside lists
   ([#189](https://github.com/emilmsh/pdf-scholar/pull/189)).
 - [@gschare](https://github.com/gschare): paper tints of your own, from a hex code
-  ([#107](https://github.com/emilmsh/pdf-scholar/pull/107)).
+  ([#107](https://github.com/emilmsh/pdf-scholar/pull/107)), and choosing how often the app
+  looks for updates ([#246](https://github.com/emilmsh/pdf-scholar/pull/246)).
 - [@summoonc](https://github.com/summoonc): annotating a PDF whose name has
   Chinese or other non-Western characters, and read-only files
   ([#235](https://github.com/emilmsh/pdf-scholar/pull/235)), and menus that stay clear of the
