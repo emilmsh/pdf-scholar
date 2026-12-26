@@ -417,6 +417,18 @@ er FØLELSEN med ekte mus: hjulet er ikke animert når en test driver det.
 - [ ] Åpne «Nytt i PDF Scholar» fra tannhjulet i utvidelsen. Punkter som bare
       gjelder skrivebordsappen, skal ikke stå der.
 
+## 24. Oppdateringssjekk
+
+Krever en pakket app med lavere versjonsnummer enn siste utgivelse
+(`-c.extraMetadata.version=0.90.0` til electron-builder); `npm run dev` ser
+aldri etter oppdateringer. Reglene dekkes av `test:update-channel`.
+
+- [ ] Varselet kommer rundt ti sekunder etter start. Lukk det og start på nytt:
+      det skal ikke komme igjen, men «Se etter oppdateringer» skal vise det.
+- [ ] Tannhjulet → «Oppdateringssjekk» → «Aldri», start på nytt: ikke noe varsel.
+- [ ] Windows: last ned oppdateringen og lukk varselet underveis. «Oppdatering
+      klar» skal komme likevel.
+
 ## Står igjen fra RELEASE.md steg 1 (alltid)
 
 - Skriv ut én gang – bare når Electrons hovedversjon endres (se RELEASE.md).

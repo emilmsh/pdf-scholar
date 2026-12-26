@@ -57,6 +57,49 @@ export function isNewerVersion(a: string, b: string): boolean {
   return false
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/** Whether an AUTOMATIC check may go out now (Settings.updateChecks). `everyMs`
+ *  is the least time between two of them under 'always'; desktop leaves it at
+ *  0, its timer being the cadence. An unknown stored mode reads as 'always',
+ *  the default, and a last check in the future (the clock was moved) never
+ *  holds the next one back. */
+export function updateCheckDue(
+  mode: unknown,
+  checkedAt: number | undefined,
+  now: number,
+  everyMs = 0
+): boolean {
+  if (mode === 'off') return false
+  if (checkedAt === undefined || checkedAt > now) return true
+  return now - checkedAt >= (mode === 'weekly' ? WEEK_MS : everyMs)
+}
+
+/** What the desktop remembers between runs about its update checks. Outside
+ *  `settings`, so «Tilbakestill» does not bring a closed notice back. */
+export interface UpdateMemory {
+  /** When GitHub last answered (ms) */
+  checkedAt?: number
+  /** The version whose notice the reader closed */
+  skipped?: string
+}
+
+export function sanitizeUpdateMemory(stored: unknown): UpdateMemory {
+  if (!stored || typeof stored !== 'object') return {}
+  const { checkedAt, skipped } = stored as Record<string, unknown>
+  const out: UpdateMemory = {}
+  if (typeof checkedAt === 'number' && Number.isFinite(checkedAt)) out.checkedAt = checkedAt
+  const version = versionFromTag(skipped)
+  if (version) out.skipped = version
+  return out
+}
+
+/** Whether an automatic notice may name `version`: not the one the reader
+ *  closed, nor an older one (a release taken back), but anything newer. */
+export function mayAnnounce(version: string, skipped: string | undefined): boolean {
+  return skipped === undefined || isNewerVersion(version, skipped)
+}
+
 /** The NSIS uninstaller electron-builder writes beside the exe on install
  *  (`Uninstall ${productName}.exe`). A zip extract of the same tree has none. */
 export const NSIS_UNINSTALLER_NAME = 'Uninstall PDF Scholar.exe'

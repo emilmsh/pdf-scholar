@@ -220,6 +220,7 @@ const api: PdfxApi = {
   },
   updateSupport: () => ipcRenderer.invoke('update:support'),
   updateCheck: () => ipcRenderer.invoke('update:check'),
+  updateSkip: (version: string) => ipcRenderer.send('update:skip', version),
   updateDownload: () => ipcRenderer.send('update:download'),
   updateRestart: () => ipcRenderer.send('update:restart'),
   fileIconSupported: () => ipcRenderer.invoke('file-icon:supported'),

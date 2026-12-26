@@ -6,10 +6,13 @@
 // when chrome.management.getSelf() reports installType 'development'
 // (getSelf needs no extra permission); store installs auto-update and never
 // see the notice. The check is an anonymous HTTPS request to the GitHub
-// releases API, throttled to once per day (see docs/PRIVACY.md).
+// releases API, at most once per day — or per week, or never, as
+// Settings.updateChecks says (see docs/PRIVACY.md).
 
 import { isExtensionContext } from './extension-api'
 import { store } from './extension-store'
+import { updateCheckDue } from '../../shared/update-channel'
+import type { UpdateChecks } from '../../shared/types'
 
 const K_UPDATE = 'pdfx-update-check'
 const CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
@@ -38,19 +41,27 @@ function isNewer(a: string, b: string): boolean {
   return false
 }
 
+/** Loaded unpacked, and so without a store to update it? */
+export async function isSideloaded(): Promise<boolean> {
+  if (!isExtensionContext()) return false
+  try {
+    return (await chrome?.management?.getSelf())?.installType === 'development'
+  } catch {
+    return false
+  }
+}
+
 /** Returns the newer available version to announce, or null (also on any
  *  error — the check must never disturb the viewer). */
-export async function checkForExtensionUpdate(): Promise<string | null> {
-  if (!isExtensionContext()) return null
+export async function checkForExtensionUpdate(checks: UpdateChecks): Promise<string | null> {
+  if (checks === 'off' || !(await isSideloaded())) return null
   try {
-    const self = await chrome?.management?.getSelf()
-    if (self?.installType !== 'development') return null
     const current = chrome?.runtime.getManifest().version
     if (!current) return null
 
     const state = await store.get<UpdateCheckState>(K_UPDATE, {})
     let latest = state.latest
-    if (!state.checkedAt || Date.now() - state.checkedAt > CHECK_INTERVAL_MS) {
+    if (updateCheckDue(checks, state.checkedAt, Date.now(), CHECK_INTERVAL_MS)) {
       const res = await fetch(RELEASES_API)
       if (!res.ok) return null
       const release = (await res.json()) as { tag_name?: string }

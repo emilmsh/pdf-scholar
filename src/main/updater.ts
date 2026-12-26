@@ -7,6 +7,11 @@
 // "restart now" button). Errors are logged and swallowed: an offline machine
 // or a rate-limited GitHub API must never affect the app.
 //
+// How often the quiet checks go out is Settings.updateChecks, read at every
+// tick so a change needs no restart; 'off' sends nothing at all. A version
+// whose notice the reader closed is not announced again by itself. A check the
+// reader asks for ignores both.
+//
 // macOS and the portable Windows zip take a second path (initManualUpdates):
 // they can detect an update but not install one, so they check the releases
 // API directly and show a notice carrying the way out — the `brew upgrade`
@@ -24,10 +29,13 @@ import {
   CASKROOM_PATHS,
   RELEASES_API_URL,
   isNewerVersion,
+  mayAnnounce,
+  updateCheckDue,
   versionFromTag
 } from '../shared/update-channel'
 import { flushAllAnnotations } from './annotation-engine-embedpdf'
 import { isPortableBuild } from './portable'
+import { getState, saveState } from './storage'
 
 const FIRST_CHECK_DELAY_MS = 10_000
 const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000
@@ -45,6 +53,25 @@ function broadcast(channel: string, ...args: unknown[]): void {
       win.webContents.send(channel, ...args)
     }
   }
+}
+
+/** May a quiet check go out now? */
+function checkDue(): boolean {
+  const { settings, updates } = getState()
+  return updateCheckDue(settings.updateChecks, updates.checkedAt, Date.now())
+}
+
+/** GitHub answered. A failed check is not counted, or a week that began
+ *  offline would pass with no check in it. */
+function recordCheck(): void {
+  getState().updates.checkedAt = Date.now()
+  saveState()
+}
+
+/** May a notice nobody asked for name this version? */
+function mayNotify(version: string): boolean {
+  const { settings, updates } = getState()
+  return settings.updateChecks !== 'off' && mayAnnounce(version, updates.skipped)
 }
 
 /** Why this build can't INSTALL an update itself, or null when it can */
@@ -77,7 +104,9 @@ async function fetchLatestVersion(): Promise<string | null> {
     })
     if (!res.ok) return null
     const body = (await res.json()) as { tag_name?: unknown }
-    return versionFromTag(body.tag_name)
+    const version = versionFromTag(body.tag_name)
+    if (version) recordCheck()
+    return version
   } catch {
     return null
   }
@@ -98,7 +127,7 @@ function initManualUpdates(): void {
       ? 'brew'
       : 'download'
   /** Newest version already announced, so the 4-hourly re-check doesn't
-   *  re-open a notice the user dismissed */
+   *  announce it over and over */
   let announced: string | null = null
 
   const announce = (version: string): void => {
@@ -119,14 +148,16 @@ function initManualUpdates(): void {
   // Windows opened after a background check still get the notice
   app.on('browser-window-created', (_e, win) => {
     win.webContents.on('did-finish-load', () => {
-      if (win.isDestroyed() || !announced) return
+      if (win.isDestroyed() || !announced || !mayNotify(announced)) return
       win.webContents.send('update:manual', announced, channel)
     })
   })
 
   const check = (): void => {
+    if (!checkDue()) return
     void fetchLatestVersion().then((latest) => {
-      if (latest && latest !== announced && isNewerVersion(latest, current)) announce(latest)
+      if (!latest || latest === announced || !isNewerVersion(latest, current)) return
+      if (mayNotify(latest)) announce(latest)
     })
   }
   setTimeout(check, FIRST_CHECK_DELAY_MS)
@@ -140,6 +171,14 @@ export function initUpdater(): void {
   // check on builds where it's moot (notably Store/MSIX). Registered in EVERY
   // flavour, before the early returns below.
   ipcMain.handle('update:support', () => unsupported)
+
+  // ✕ on the notice
+  ipcMain.on('update:skip', (_e, version: unknown) => {
+    const skipped = versionFromTag(version)
+    if (!skipped) return
+    getState().updates.skipped = skipped
+    saveState()
+  })
 
   // macOS and the portable zip can detect but not install — they get their own
   // flow, including its own 'update:check' handler, so return before the
@@ -157,9 +196,13 @@ export function initUpdater(): void {
     if (downloadedVersion) return { status: 'ready', current, version: downloadedVersion }
     try {
       const result = await autoUpdater.checkForUpdates()
+      recordCheck()
       const version = result?.updateInfo?.version
       if (result?.isUpdateAvailable && version) {
         availableVersion = version
+        // The user asked, so the notice (it carries the download button) shows
+        // also for a version closed before, which the event below leaves out
+        broadcast('update:available', version)
         return { status: 'available', current, version }
       }
       return { status: 'none', current }
@@ -186,7 +229,9 @@ export function initUpdater(): void {
 
   autoUpdater.on('update-available', (info) => {
     availableVersion = info.version
-    broadcast('update:available', info.version)
+    // Downloaded already: 'update:ready' has said so, and a download button
+    // would have nothing left to do
+    if (!downloadedVersion && mayNotify(info.version)) broadcast('update:available', info.version)
   })
 
   autoUpdater.on('download-progress', (progress) => {
@@ -204,7 +249,7 @@ export function initUpdater(): void {
     win.webContents.on('did-finish-load', () => {
       if (win.isDestroyed()) return
       if (downloadedVersion) win.webContents.send('update:ready', downloadedVersion)
-      else if (availableVersion) win.webContents.send('update:available', availableVersion)
+      else if (availableVersion && mayNotify(availableVersion)) win.webContents.send('update:available', availableVersion)
     })
   })
 
@@ -236,9 +281,10 @@ export function initUpdater(): void {
   })
 
   const check = (): void => {
+    if (!checkDue()) return
     // checkForUpdates rejects when offline etc. — the 'error' listener above
     // already logs it, but keep the rejection from becoming unhandled
-    autoUpdater.checkForUpdates().catch(() => {})
+    autoUpdater.checkForUpdates().then(recordCheck, () => {})
   }
   // Don't compete with startup work; then re-check on a long-lived interval
   setTimeout(check, FIRST_CHECK_DELAY_MS)

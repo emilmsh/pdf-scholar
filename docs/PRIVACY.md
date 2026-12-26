@@ -248,15 +248,18 @@ closes.
 
 ## Automatic updates (desktop app)
 
-The Windows and Linux desktop builds check GitHub Releases
-(`github.com/emilmsh/pdf-scholar`) for new versions. This is an ordinary HTTPS
-request to GitHub and includes no personal data. Microsoft Store installs update
+The Windows, macOS and Linux desktop builds check GitHub Releases
+(`github.com/emilmsh/pdf-scholar`) for new versions, at startup and every few
+hours while the app is open. This is an ordinary HTTPS request to GitHub and
+includes no personal data. **Update checks** in the settings menu limits it to
+once a week or turns it off; with it off, the app asks GitHub only when you
+choose **Check for updates**. Microsoft Store installs update
 through the Store instead and perform no self-update checks.
 
 The browser extension performs the same anonymous GitHub version check (at most
 once per day) **only when it is sideloaded** ("Load unpacked"), to show a
 "new version available" notice — store installs are updated by the store and
-never check.
+never check. The same setting limits or turns off this check.
 
 ## Browser extension permissions
 

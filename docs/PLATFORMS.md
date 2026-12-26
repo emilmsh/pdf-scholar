@@ -51,7 +51,8 @@ regressions are treated as bugs, not as acceptable platform lag.
    not the Developer ID that distribution outside the App Store requires.)
    **Detection is not affected** — it is an HTTPS GET against the releases API,
    no signature involved — so the mac build DOES check on the same cadence as
-   the others (`initManualUpdates` in `src/main/updater.ts`) and shows a notice
+   the others (`initManualUpdates` in `src/main/updater.ts`), under the same
+   `Settings.updateChecks` and the same closed-version rule, and shows a notice
    carrying the way out: the `brew upgrade` command with a copy button when the
    app was installed from the cask (a `Caskroom/pdf-scholar` directory exists),
    a "download" button to the releases page otherwise. The **Homebrew tap**
@@ -128,7 +129,9 @@ regressions are treated as bugs, not as acceptable platform lag.
 8. **Extension update mechanism**: store installs auto-update (that is the whole
    point of publishing — see `docs/STORE.md`); Chromium gives sideloaded
    ("Load unpacked") installs NO update channel, so those get a once-a-day
-   GitHub-release check + dismissible notice
+   GitHub-release check + dismissible notice (once a week or never if
+   `Settings.updateChecks` says so — the row is in the gear menu there, and in
+   every desktop build but the Store's; a store install has neither)
    (`src/renderer/src/extension-update.ts`), gated on
    `chrome.management.getSelf().installType === 'development'`.
 9. **«Save a copy» adopts the copy on desktop only**: after the save dialog,

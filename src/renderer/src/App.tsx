@@ -325,8 +325,8 @@ export default function App(): React.JSX.Element {
   // Auto-update (Electron only). Checks run quietly in main, but downloading
   // is the user's decision: available → "Last ned" button → downloading (with
   // progress) → ready → "Start på nytt nå" (or it installs on quit).
-  // Dismissing the toast changes nothing about that flow — a completed
-  // download still announces itself, and install-on-quit still happens.
+  // Closing the notice about a version skips that version (updateSkip); a
+  // download under way still announces itself, and install-on-quit still happens.
   // 'manual' is the macOS terminus: detected, but we can't install it, so the
   // notice hands over the command instead of a button that would do nothing.
   const [update, setUpdate] = useState<
@@ -336,6 +336,8 @@ export default function App(): React.JSX.Element {
     | { phase: 'manual'; version: string; channel: ManualUpdateChannel }
     | null
   >(null)
+  /** ✕ on these two says no to the version; on the others it only tidies up */
+  const skippable = update?.phase === 'available' || update?.phase === 'manual'
   useEffect(() => bridge.onUpdateAvailable((version) => {
     setUpdate((prev) => (prev && prev.phase !== 'available' ? prev : { phase: 'available', version }))
   }), [])
@@ -1733,9 +1735,12 @@ export default function App(): React.JSX.Element {
           )}
           <button
             className="update-toast-close"
-            aria-label={t('update.dismissTip')}
-            title={t('update.dismissTip')}
-            onClick={() => setUpdate(null)}
+            aria-label={t(skippable ? 'update.skipTip' : 'update.dismissTip')}
+            title={t(skippable ? 'update.skipTip' : 'update.dismissTip')}
+            onClick={() => {
+              if (skippable) bridge.updateSkip(update.version)
+              setUpdate(null)
+            }}
           >
             ✕
           </button>

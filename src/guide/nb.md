@@ -195,6 +195,9 @@ Du finner {ui:tb.language} i innstillingsmenyen. Det bestemmer også språket i 
 ### Bestemme når menyen åpnes på merket tekst {#selection-menu}
 Slå av {ui:settings.selectionMenuAuto} i innstillingsmenyen, så åpnes den bare når du høyreklikker på teksten. {ui:settings.selectionMenuCompact} gjør den mindre.
 
+### Bestemme når appen ser etter oppdateringer {#updates desktop}
+{ui:settings.updateChecks} i innstillingsmenyen bestemmer hvor ofte appen selv ser etter en ny versjon. Lukker du varselet om en versjon, får du ikke høre om den igjen. {ui:update.check} ser alltid etter med en gang. Utgaven fra Microsoft Store oppdateres av butikken.
+
 ## Når noe er galt {#help}
 
 ### En lokal PDF åpnes ikke i nettleseren {#file-access extension}

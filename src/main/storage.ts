@@ -27,6 +27,7 @@ import { sanitizeSession, type StoredSession } from '../shared/session'
 import { sanitizeFingerprints } from '../shared/doc-identity'
 import { seedAuthor } from '../shared/annot-author'
 import { claimNews } from '../shared/news'
+import { sanitizeUpdateMemory, type UpdateMemory } from '../shared/update-channel'
 import { sanitizeChatgptClient, type ChatgptClient } from './chatgpt-oauth'
 export type { Settings }
 
@@ -83,6 +84,9 @@ export interface AppState {
    *  profile starts at its own version; a profile without the field is from
    *  before it existed. */
   newsSeen?: string
+  /** The last update check and the version whose notice was closed
+   *  (shared/update-channel.ts) */
+  updates: UpdateMemory
   /** Who this install is to «Sign in with ChatGPT»: the host's id and the
    *  accounts it holds a client id for (chatgpt-oauth.ts). No tokens; those are
    *  sealed in a file of their own (chatgpt-store.ts). Outside `settings`, so
@@ -124,6 +128,7 @@ const DEFAULTS: AppState = {
   modelCatalog: {},
   mcp: sanitizeMcpPolicy(null),
   notesScanned: {},
+  updates: {},
   chatgptClient: sanitizeChatgptClient(null)
 }
 
@@ -177,6 +182,7 @@ export function getState(): AppState {
       ai: mergeAiConfig(DEFAULT_AI, parsed.ai ?? {}),
       mcp: sanitizeMcpPolicy(parsed.mcp),
       notesScanned: sanitizeScanned(parsed.notesScanned),
+      updates: sanitizeUpdateMemory(parsed.updates),
       chatgptClient: sanitizeChatgptClient(parsed.chatgptClient)
     }
   } catch (err) {

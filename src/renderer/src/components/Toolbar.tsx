@@ -47,6 +47,7 @@ import type { CitationStyleId } from '../../../shared/citation-style'
 import type { ThemeLook } from '../theme-tune'
 import { bridge, isElectron, isExtension } from '../bridge'
 import { setWebTakeover, webTakeoverEnabled } from '../extension-takeover'
+import { isSideloaded } from '../extension-update'
 import {
   addCustomColor,
   annotTypeLabel,
@@ -799,6 +800,11 @@ export default function Toolbar({
   const [updOutcome, setUpdOutcome] = useState<UpdateCheckOutcome | null>(null)
   // undefined until probed; 'store' hides the check (Store owns updates there)
   const [updSupport, setUpdSupport] = useState<UpdateUnsupportedReason | null | undefined>(undefined)
+  // The extension looks for updates itself only when it was loaded unpacked
+  const [sideloaded, setSideloaded] = useState(false)
+  useEffect(() => {
+    if (isExtension) void isSideloaded().then(setSideloaded)
+  }, [])
   // The Explorer file icon: offered only where main says it can be changed
   // (an installed Windows build); the note under it reports the outcome
   const [fileIconOk, setFileIconOk] = useState<boolean | undefined>(undefined)
@@ -2950,6 +2956,27 @@ export default function Toolbar({
                 </button>
               )}
               {updOutcome && <div className="menu-hint">{updateOutcomeText(updOutcome)}</div>}
+              {/* How often it looks by itself. Absent where a store does the
+                  updating; a sideloaded extension has the row without the
+                  button above. */}
+              {(sideloaded || (isElectron && updSupport !== undefined && updSupport !== 'store')) && (
+                <div className="link-preview-delays" title={t('settings.updateChecksTip')}>
+                  <span className="link-preview-delay-caption">{t('settings.updateChecks')}</span>
+                  <div className="lang-options" role="radiogroup" aria-label={t('settings.updateChecks')}>
+                    {(['always', 'weekly', 'off'] as const).map((c) => (
+                      <button
+                        key={c}
+                        role="radio"
+                        aria-checked={settings.updateChecks === c}
+                        className={`lang-option${settings.updateChecks === c ? ' selected' : ''}`}
+                        onClick={() => onSettingsChange({ updateChecks: c })}
+                      >
+                        {t(`settings.updateChecks.${c}`)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* No «choose the default PDF app» entry here. It shipped in
                   v0.36.0 as a deep link to ms-settings:defaultapps and came

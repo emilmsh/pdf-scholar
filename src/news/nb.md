@@ -2,6 +2,7 @@
 
 ## 0.97.0
 - {ui:news.open} i innstillingsmenyen forteller hva som kom i hver versjon. Etter en større oppdatering sier et lite varsel fra én gang.
+- {ui:settings.updateChecks} i innstillingsmenyen bestemmer hvor ofte appen ser etter en ny versjon: alltid, ukentlig eller aldri. Lukk varselet om en versjon, så får du ikke høre om den igjen. {desktop}
 
 ## 0.96.2 2026-12-24
 - Innstillingene for assistenten er kortere: {ui:ai.accessTitle} forklarer bare det valget du har tatt, og hver leverandør viser bare det du trenger for å sette den opp.

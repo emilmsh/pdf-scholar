@@ -286,6 +286,12 @@ You find **Language** in the settings menu. It also decides the language of expo
 
 Turn off **Menu on text selection** in the settings menu, and it opens only when you right-click the text. **Compact selection menu** makes it smaller.
 
+### Decide when the app looks for updates
+
+*Desktop app*
+
+**Update checks** in the settings menu decides how often the app looks for a new version by itself. Closing the notice about a version means you are not told about that one again. **Check for updates** always looks right away. The Microsoft Store edition is updated by the Store.
+
 <a id="help"></a>
 
 ## When something is wrong
