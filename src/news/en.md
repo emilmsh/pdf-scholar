@@ -1,6 +1,6 @@
 # What’s new in PDF Scholar
 
-## 0.97.0
+## 0.97.0 2026-12-26
 - {ui:news.open} in the settings menu tells you what each version brought. After a larger update a small notice says so once.
 - {ui:settings.updateChecks} in the settings menu decides how often the app looks for a new version: always, weekly or never. Close the notice about a version, and you are not told about it again. {desktop}
 

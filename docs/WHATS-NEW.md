@@ -2,6 +2,11 @@
 
 # What’s new in PDF Scholar
 
+## 0.97.0 – 2026-12-26
+
+- **What’s new in PDF Scholar** in the settings menu tells you what each version brought. After a larger update a small notice says so once.
+- **Update checks** in the settings menu decides how often the app looks for a new version: always, weekly or never. Close the notice about a version, and you are not told about it again.
+
 ## 0.96.2 – 2026-12-24
 
 - The assistant’s settings are shorter: **AI access** explains only the setting you have chosen, and each provider shows only what you need to set it up.

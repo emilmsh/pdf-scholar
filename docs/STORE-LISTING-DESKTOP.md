@@ -156,30 +156,42 @@ Kildekode: https://github.com/emilmsh/pdf-scholar
 
 ---
 
-## What's new in this version (≤ 1 500 chars) — v0.92.0
+## What's new in this version (≤ 1 500 chars) — v0.97.0
 
-*(The Store was sent v0.90.1's notes on 2026-11-28, so this covers
-v0.90.2–v0.92.0. The next full release restamps the heading with its own
+*(The Store was sent v0.91.0 on 2026-12-01, so this covers
+v0.91.1–v0.97.0. The next full release restamps the heading with its own
 version and adds what came after.)*
 
 **EN:**
 ```
-• Folders in the library: sort your documents into folders of your own (Math, Physics …); a document can be in several, and a search field finds documents by name or folder
-• «Under the hood» in the AI settings shows exactly what each AI feature sends, lets you change its instructions with a reset for each, and holds your own standing instructions
-• Searching names (tabs, library, folders, annotations) works the same on every system, also for letters written in two ways
-• Answers to questions about selected text are kept as conversations; a pin keeps one open and leaves a mark in the margin that opens it again
-• «Continue in chat» takes such an answer into the assistant panel
-• Formulas and source chips in the assistant's answers are shown correctly inside bold, italic and numbered lists
+• Folders in the library, and a search over names and folders
+• "Under the hood" in the AI settings shows what each AI feature sends and lets you change its instructions
+• New themes: Gruvbox, Nord and Solarized. Every theme has a light and a dark version, and you can choose one for each
+• Citations become links to the reference list also in papers whose PDF has no links; rest the pointer on one to see the reference
+• In split view, a button locks the two columns so they scroll together
+• A page that fits the window stays centred, also in documents with pages of different widths
+• Zooming with Ctrl and the mouse wheel is smoother
+• An unpinned toolbar is easier to bring out and harder to lose
+• PDFs whose file names have Chinese, Polish or other letters from outside Western Europe can be annotated when opened straight from File Explorer, and read-only PDFs can be annotated too
+• If you use the assistant with your ChatGPT plan: sign in once more under "API keys & providers" in the settings menu. The app uses OpenAI's own sign-in for open-source apps
+• More models in the assistant, and models that cannot read images are marked in the menu
+• A user guide and "What's new in PDF Scholar" in the settings menu
 ```
 
 **NO:**
 ```
-• Mapper i biblioteket: sorter dokumentene i dine egne mapper (Matte, Fysikk …); et dokument kan ligge i flere, og et søkefelt finner dokumenter etter navn eller mappe
-• «Under panseret» i KI-innstillingene viser nøyaktig hva hver KI-funksjon sender, lar deg endre instruksjonene med tilbakestilling for hver, og har plass til dine egne faste instruksjoner
-• Søk i navn (faner, bibliotek, mapper, merknader) virker likt på alle systemer, også for bokstaver som kan skrives på to måter
-• Svar på spørsmål om markert tekst lagres som samtaler; en nål holder et svar åpent og setter et merke i margen som åpner det igjen
-• «Fortsett i chat» tar et slikt svar med til assistentpanelet
-• Formler og kildebrikker i assistentens svar vises riktig i fet og kursiv tekst og i nummererte lister
+• Mapper i biblioteket, og søk i navn og mapper
+• «Under panseret» i KI-innstillingene viser hva hver KI-funksjon sender, og lar deg endre instruksjonene
+• Nye temaer: Gruvbox, Nord og Solarized. Hvert tema har en lys og en mørk utgave, og du kan velge ett for hver
+• Henvisninger blir lenker til litteraturlisten også i artikler der PDF-en ikke har lenker; hold pekeren over en for å se referansen
+• I delt visning låser en knapp de to kolonnene så de ruller sammen
+• En side som får plass i vinduet, holder seg midtstilt, også i dokumenter med sider av ulik bredde
+• Zoom med Ctrl og musehjulet er mykere
+• En løsnet verktøylinje er lettere å hente fram og vanskeligere å miste
+• PDF-er med kinesiske, polske eller andre bokstaver utenfor Vest-Europa i filnavnet kan annoteres når de åpnes rett fra Utforsker, og skrivebeskyttede PDF-er kan også annoteres
+• Bruker du assistenten med ChatGPT-abonnementet ditt: logg inn én gang til under «API-nøkler og leverandører» i innstillingsmenyen. Appen bruker OpenAIs egen innlogging for åpen kildekode
+• Flere modeller i assistenten, og modeller som ikke kan lese bilder, er merket i menyen
+• En brukerveiledning og «Nytt i PDF Scholar» i innstillingsmenyen
 ```
 
 ---
