@@ -685,12 +685,23 @@ export function defaultFigureSystem(): string {
 - Answer briefly (3–8 sentences), in ${answerLanguage()}, with no preamble or summary.`
 }
 
+/** The language said once more, last in a chip's own message. The rule in the
+ *  system prompt alone let Claude Sonnet 5.6 follow the text it was handed: on a
+ *  Spanish system, «Explain» about a Norwegian passage came back in Norwegian
+ *  in 52 of 60 answers with the document attached, and in none of 60 with this
+ *  line (2026-12-26). The Norwegian prompts pull the right way by themselves
+ *  (48 of 48 about an English text), so they are left as they are. Never on a
+ *  typed question: there the reader's own words decide. */
+function chipLanguageLine(): string {
+  return getLanguage() === 'nb' ? '' : `\n\nWrite your answer in ${answerLanguage()}.`
+}
+
 /** User-message scaffold for the figure snip (the image itself is attached
  *  on the message via AiMessage.images) */
 export function figureUserMessage(pageNumber: number, pageContext: string): string {
   return getLanguage() === 'nb'
     ? `Utsnittet er fra side ${pageNumber} (vedlagt som bilde).\n\nKontekst fra siden:\n${pageContext}`
-    : `The snippet is from page ${pageNumber} (attached as an image).\n\nContext from the page:\n${pageContext}`
+    : `The snippet is from page ${pageNumber} (attached as an image).\n\nContext from the page:\n${pageContext}${chipLanguageLine()}`
 }
 
 /** User-message scaffold for a free-form question about the selection */
@@ -709,7 +720,7 @@ export function askUserMessage(
 export function explainUserMessage(selection: string, pageNumber: number, pageContext: string): string {
   return getLanguage() === 'nb'
     ? `Utvalgt tekst (fra side ${pageNumber}):\n«${selection}»\n\nKontekst fra siden:\n${pageContext}`
-    : `Selected text (from page ${pageNumber}):\n"${selection}"\n\nContext from the page:\n${pageContext}`
+    : `Selected text (from page ${pageNumber}):\n"${selection}"\n\nContext from the page:\n${pageContext}${chipLanguageLine()}`
 }
 
 /** Reference lookup: the whole document is attached by the pipeline, so the
@@ -768,7 +779,7 @@ Write the descriptions in ${answerLanguage()}, whatever language the topic and t
 export function referenceUserMessage(selection: string, pageNumber: number, pageContext: string): string {
   return getLanguage() === 'nb'
     ? `Markert henvisning (side ${pageNumber}):\n«${selection}»\n\nTekst rundt henvisningen:\n${pageContext}`
-    : `Selected citation (page ${pageNumber}):\n"${selection}"\n\nText around the citation:\n${pageContext}`
+    : `Selected citation (page ${pageNumber}):\n"${selection}"\n\nText around the citation:\n${pageContext}${chipLanguageLine()}`
 }
 
 /** Default (editable) question for the annotations flow — prefilled in the

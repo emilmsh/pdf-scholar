@@ -1,5 +1,8 @@
 # Nytt i PDF Scholar
 
+## 0.97.1
+- Hurtigvalgene for markert tekst, som {ui:menu.aiExplain}, svarer sikrere på ditt eget språk når dokumentet er på et annet.
+
 ## 0.97.0 2026-12-26
 - {ui:news.open} i innstillingsmenyen forteller hva som kom i hver versjon. Etter en større oppdatering sier et lite varsel fra én gang.
 - {ui:settings.updateChecks} i innstillingsmenyen bestemmer hvor ofte appen ser etter en ny versjon: alltid, ukentlig eller aldri. Lukk varselet om en versjon, så får du ikke høre om den igjen. {desktop}
