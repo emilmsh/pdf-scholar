@@ -126,6 +126,8 @@ function prompts() {
     askRule: A.quickLanguageRule('ask'),
     chipRules: ['explain', 'simplify', 'critique', 'reference', 'figure'].map((m) => A.quickLanguageRule(m)),
     chips: [A.explainSystem('explain'), A.explainSystem('simplify'), A.critiqueSystem(), A.referenceSystem(), A.figureSystem()],
+    chipMessages: [A.explainUserMessage('utvalg', 3, 'side'), A.referenceUserMessage('utvalg', 3, 'side'), A.figureUserMessage(3, 'side')],
+    askMessage: A.askUserMessage('¿Por qué?', 'utvalg', 3, 'side'),
     chat: A.chatSystem(),
     ask: A.askSystem(),
     summary: A.summaryPrompt(),
@@ -149,6 +151,10 @@ eq(A.getLanguage(), 'en', 'a Spanish system gets the English interface')
   ok(/answer in Spanish\./.test(p.askRule), '«Spør …»: the default behind it is Spanish')
   for (const r of p.chipRules) ok(/Write your whole answer in Spanish/.test(r), 'chip rule names Spanish outright')
   for (const c of p.chips) ok(!/in English/.test(c) && /in Spanish/.test(c), 'chip prompt asks for Spanish, never «in English»')
+  // Said again LAST in the message itself: the system prompt alone let a
+  // model follow the passage's language instead (Sonnet 5.6, 2026-12-26)
+  for (const m of p.chipMessages) ok(m.endsWith('\n\nWrite your answer in Spanish.'), 'chip message ends on the answer language')
+  ok(p.askMessage.endsWith('side'), 'a typed question\'s message names no language: the reader\'s words decide')
   ok(/otherwise write it in Spanish/.test(p.summary), 'summary: Spanish unless the conversation holds the reader\'s own messages')
   ok(/earlier in this conversation/.test(p.summary), 'summary: the reader\'s earlier messages decide first')
   ok(/Write the descriptions in Spanish/.test(p.search), 'search: Spanish descriptions')
@@ -161,6 +167,7 @@ A.setLanguage('en')
   const p = prompts()
   ok(/too few words .* answer in English\./.test(p.chatRule), 'chosen English: the default is English')
   for (const r of p.chipRules) ok(/Write your whole answer in English/.test(r), 'chosen English: chips in English')
+  for (const m of p.chipMessages) ok(m.endsWith('Write your answer in English.'), 'chosen English: chip messages say English')
   ok(/A question in Spanish gets an answer in Spanish/.test(p.chatRule), 'chosen English: a Spanish question still gets Spanish')
 }
 
@@ -183,6 +190,7 @@ A.setSystemLanguages(['nb-NO'])
   ok(/svar på norsk bokmål\./.test(p.chatRule), 'nb chat: too short to tell → Norwegian')
   ok(/Svar på språket spørsmålet er skrevet på/.test(p.askRule), 'nb «Spør …»: the question decides')
   for (const r of p.chipRules) ok(/Skriv hele svaret på norsk bokmål/.test(r), 'nb chips: Norwegian')
+  for (const m of p.chipMessages) ok(m.endsWith('side'), 'nb chip messages: no language line')
   ok(/ellers på norsk bokmål/.test(p.summary), 'nb summary: Norwegian unless the reader wrote otherwise')
   ok(/Skriv beskrivelsene på norsk bokmål/.test(p.search), 'nb search: Norwegian descriptions')
   ok(!/Svar på språket brukeren skriver på\./.test(p.chat), 'nb chat: the old mid-prompt line is gone')
@@ -196,6 +204,7 @@ eq(A.getLanguage(), 'zh', 'a Taiwanese system gets the (Simplified) Chinese inte
 {
   const p = prompts()
   for (const r of p.chipRules) ok(/Write your whole answer in Traditional Chinese/.test(r), 'zh-TW: chips in Traditional Chinese')
+  for (const m of p.chipMessages) ok(m.endsWith('Write your answer in Traditional Chinese.'), 'zh-TW: chip messages say Traditional Chinese')
 }
 
 // The renderer's own guard: an empty list never replaces a good one

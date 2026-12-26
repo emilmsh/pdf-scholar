@@ -345,6 +345,10 @@ export async function runLiveSuite({ keys = {}, args = [] } = {}) {
     // 4. A chip sends no words of the reader's: on a Spanish system, where the
     // interface is English for want of a dictionary, «Explain» answers in
     // Spanish — not in the interface's English, not in the document's Norwegian.
+    // The app sends «Explain» without the document and with web search on
+    // request; here the document rides along and search is off ON PURPOSE. That
+    // is the harder case, and the one that caught Sonnet 5.6 answering in
+    // Norwegian (52 of 60) before the chip's message named the language.
     languageState('auto', ['es-ES', 'en'])
     const chip = await ask({
       provider,

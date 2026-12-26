@@ -66,7 +66,9 @@ then shown one 2×2 red PNG. Per model it asserts:
   question in Spanish, in a NORWEGIAN interface, about the Norwegian test
   document, is answered in Spanish (the reader's words win), and «Explain» on
   a Spanish system — where the interface is English for want of a dictionary —
-  answers in Spanish (a chip takes the system's language). The verdict is a
+  answers in Spanish (a chip takes the system's language). «Explain» is sent
+  with the document attached here, which the app does not do: it is the harder
+  case, and it found Sonnet 5.6 answering in Norwegian. The verdict is a
   majority of function words, since a quote stays verbatim in Norwegian.
 
 It is not in CI on purpose: it needs keys, it spends tokens, and a provider
