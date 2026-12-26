@@ -1,6 +1,6 @@
 # The agent rig
 
-Three Claude agents run against this repo from GitHub Actions. They exist for
+Two Claude agents run against this repo from GitHub Actions. They exist for
 one reason: the parts of this project that go stale on *other people's*
 schedules — provider model catalogues above all — cannot wait for someone's
 laptop to be awake. Everything here runs on GitHub's runners.
@@ -10,7 +10,7 @@ come through Emil, and what none of them may ever do. The per-task protocols
 live elsewhere (`docs/MODEL-UPDATE.md` for the model review); this is the rig
 around them.
 
-## Why three jobs and not one agent
+## Why separate jobs and not one agent
 
 Two design facts drive the whole shape:
 
@@ -27,12 +27,11 @@ pass the issue *number* (an integer) and let the agent fetch the body with
 `gh issue view`. Interpolating `github.event.issue.body` into YAML would be a
 shell- and prompt-injection hole in one.
 
-## The three jobs
+## The two jobs
 
 | Job | Trigger | May do | Token scope | Model |
 |---|---|---|---|---|
 | **Model review** (`model-review.yml`) | Weekly, Mondays 09:00 Oslo (+ manual) | Read provider docs, edit the curated lists and notes (within MODEL-UPDATE.md § Curation rules), repair the OpenRouter listing fields the menu's selection rule reads, run typecheck/tests, open a PR | `contents: write`, `pull-requests: write` | Sonnet 5 |
-| **Issue triage** (`issue-triage.yml`) | Issue opened/reopened | Apply labels. Nothing else — no comments, no closing | `contents: read`, `issues: write`, and the Bash tool is restricted to `gh issue view/list/edit` | Haiku 4.5 |
 | **On request** (`claude-assist.yml`) | Emil writes `@claude` in a comment | Diagnose in a reply, or fix and open a PR | `contents: write`, `pull-requests: write`, `issues: write` | Sonnet 5; Opus 5 when the comment says `@claude opus` |
 
 Every job additionally carries `id-token: write`. That is not repo access — it
@@ -45,12 +44,11 @@ The on-request job is gated on `author_association == 'OWNER'`. Without that
 gate, anyone outside could burn Emil's subscription quota and steer an agent
 that holds write access to the repo.
 
-Model choice follows the work: Haiku for labelling because it is mechanical and
-high-volume, Sonnet for the review because it reads documentation carefully and
-writes little code, and Opus on request for *fixes* — this codebase punishes
-shallow reading (blend modes that die inside stacking contexts, overlay hosts
-that kill text selection, the FreeText font ceiling), and those traps are worth
-the heavier model when code is actually changing.
+Model choice follows the work: Sonnet for the review because it reads
+documentation carefully and writes little code, and Opus on request for *fixes* —
+this codebase punishes shallow reading (blend modes that die inside stacking
+contexts, overlay hosts that kill text selection, the FreeText font ceiling), and
+those traps are worth the heavier model when code is actually changing.
 
 ## What no agent may ever do
 
@@ -68,8 +66,9 @@ These hold regardless of who asked, including Emil:
 - **Add a runtime dependency.** The installer's size lives in `dependencies`;
   that list changes deliberately or not at all.
 - **Commit a secret**, or read one beyond the token its own job was given.
-- **Speak to a stranger unprompted.** Only the triage job runs on someone
-  else's issue, and it may only attach labels.
+- **Speak to a stranger unprompted**, or start because a stranger wrote
+  something. No agent job runs on an issue or pull request someone else opened until
+  Emil asks for it.
 
 An agent that proposes any of the above has found a bug in the rig, not a good
 idea. Reject the PR and fix the prompt.
@@ -105,7 +104,6 @@ land in an inbox:
 | Review finds nothing | Nothing at all. The run summary in the Actions tab is the only trace |
 | A scheduled run fails | GitHub emails whoever last modified the workflow file |
 | Someone opens an issue | GitHub's ordinary issue notification, unchanged by this rig |
-| Triage labels that issue | Nothing. Label changes never notify — the labels are simply there when the issue is opened |
 
 The gap that leaves: a silent week is indistinguishable from a dead workflow.
 Two things cover it — GitHub emails before suspending cron after ~60 days
@@ -130,16 +128,26 @@ Things this rig does *not* give, so nobody counts on them:
   tells us. The agents run `typecheck` and the relevant tests in-session
   regardless, so a PR is never unverified — but the three-OS build may be
   missing. Fix with a PAT if it turns out to matter.
-- **The triage job could, if injected, post a comment.** GitHub's `issues`
-  scope covers labels and comments together, so "labels only" is enforced by
-  the Bash tool restriction and the prompt, not by the token. What *is*
-  structural is that it cannot touch code: it has no write access to contents.
-  (The restriction syntax itself is confirmed working — first real run on issue
-  #6, 2026-08-13: labels applied, no comment, 33 seconds on Haiku.)
 - **Cron is approximate.** Scheduled runs can be delayed under load, which is
   why the review fires at :17 rather than on the hour.
 - **No agent verifies a model against a live API.** They read documentation.
   Live verification is Emil's pass, by design — see the keys point above.
+
+## Why there is no issue triage
+
+A third job labelled new issues until 2026-12-25. `claude-code-action` refuses
+to run for someone without write access, so it failed on nearly every issue a
+stranger opened. Do not bring it back by lifting that check
+(`allowed_non_write_users`): the job held the subscription token, and
+`gh issue edit`, the one write command it had, can also replace an issue's text
+from a file. A steered agent could have published what it could read.
+
+## Pinned actions
+
+Every third-party action is pinned to a full commit SHA with its version in a
+comment, since a tag like `v7` can be moved to other code. A new `uses:` line
+follows suit. They are moved by hand in the monthly pass
+(`docs/MAINTENANCE.md` row 5b).
 
 ## Adding a job to the rig
 
