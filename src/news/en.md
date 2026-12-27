@@ -1,5 +1,8 @@
 # What’s new in PDF Scholar
 
+## 0.97.2 2026-12-27
+- When an AI tool cites a passage on a scanned page through {ui:mcp.live}, it is now told that the words could not be checked, not that they are missing, also when other pages of the PDF have text. {desktop}
+
 ## 0.97.1 2026-12-27
 - The assistant’s quick actions on selected text, such as {ui:menu.aiExplain}, answer in your language more reliably when the document is in another one.
 - Formulas in comments: write LaTeX between dollar signs, such as $\beta$ or $x_i^2$, and the comment shows it as math. The file keeps the text as you typed it.

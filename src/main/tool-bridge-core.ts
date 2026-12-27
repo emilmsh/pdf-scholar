@@ -264,6 +264,7 @@ export function createBridgeHandler(deps: BridgeDeps): (line: string) => Promise
       citedPage: req.page,
       pageCount: answer.pageCount,
       hasText: answer.hasText,
+      pageHasText: answer.pageHasText,
       shown: req.show
     }
   }

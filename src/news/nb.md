@@ -1,5 +1,8 @@
 # Nytt i PDF Scholar
 
+## 0.97.2 2026-12-27
+- Når et KI-verktøy viser til et sted på en skannet side gjennom {ui:mcp.live}, får det beskjed om at ordene ikke kunne kontrolleres, ikke at de mangler, også når andre sider i PDF-en har tekst. {desktop}
+
 ## 0.97.1 2026-12-27
 - Hurtigvalgene for markert tekst, som {ui:menu.aiExplain}, svarer sikrere på ditt eget språk når dokumentet er på et annet.
 - Formler i kommentarer: skriv LaTeX mellom dollartegn, for eksempel $\beta$ eller $x_i^2$, så viser kommentaren det som matematikk. Filen beholder teksten slik du skrev den.

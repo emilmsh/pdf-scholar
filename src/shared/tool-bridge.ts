@@ -237,8 +237,12 @@ export type BridgeReply =
       page: number
       citedPage: number
       pageCount: number
-      /** The document has no text the app could search (a scan not yet read) */
+      /** False: the document has no text the app could search (a scan not yet read) */
       hasText: boolean
+      /** The CITED page has some. A scan with a cover page added by an archive
+       *  has text, and its scanned pages none: words not found there were not
+       *  looked for, which is another answer than «not in the document». */
+      pageHasText: boolean
       /** The window was brought up on the passage */
       shown: boolean
     }
@@ -262,7 +266,7 @@ export type ViewReply =
   // as «no window», which for «what is open» says no document is
   | { ok: false; error: 'locked' | 'unreadable' | 'no-window' | 'timeout' }
   | { ok: true; op: 'holds'; holds: boolean }
-  | { ok: true; op: 'cite'; found: boolean; whole: boolean; page: number; pageCount: number; hasText: boolean }
+  | { ok: true; op: 'cite'; found: boolean; whole: boolean; page: number; pageCount: number; hasText: boolean; pageHasText: boolean }
   | ReadReply
   | {
       ok: true
