@@ -2822,6 +2822,18 @@ html.touch-ui .convs-row {
   border-radius: 3px;
 }
 
+/* A formula on a line of its own (issue #248): the card is small, and KaTeX's
+   own em above and below read as empty lines in it */
+.margin-card-text .ai-math-block,
+.annot-hover-text .ai-math-block {
+  margin: 5px 0;
+}
+
+.margin-card-text .katex-display,
+.annot-hover-text .katex-display {
+  margin: 0;
+}
+
 /* The chip itself is the chat's .ai-chip; outside the assistant it needs the
    interface face (a card and the hover card are set in the reading one) */
 .comment-source {

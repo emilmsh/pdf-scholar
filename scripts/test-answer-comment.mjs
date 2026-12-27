@@ -13,7 +13,7 @@ const SRC = fileURLToPath(new URL('../src/shared/answer-comment.ts', import.meta
 
 const dir = mkdtempSync(join(tmpdir(), 'answer-comment-'))
 const out = join(dir, 'answer-comment.mjs')
-await build({ entryPoints: [SRC], outfile: out, format: 'esm', bundle: false, logLevel: 'silent' })
+await build({ entryPoints: [SRC], outfile: out, format: 'esm', bundle: true, logLevel: 'silent' })
 const { plainAnswer, answerComment, answerCommentWithSources, commentSources } = await import(pathToFileURL(out).href)
 
 let failures = 0

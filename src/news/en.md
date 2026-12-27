@@ -2,6 +2,7 @@
 
 ## 0.97.1
 - The assistant’s quick actions on selected text, such as {ui:menu.aiExplain}, answer in your language more reliably when the document is in another one.
+- Formulas in comments: write LaTeX between dollar signs, such as $\beta$ or $x_i^2$, and the comment shows it as math. The file keeps the text as you typed it.
 
 ## 0.97.0 2026-12-26
 - {ui:news.open} in the settings menu tells you what each version brought. After a larger update a small notice says so once.

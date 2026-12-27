@@ -27,7 +27,7 @@ import { IconChevronDown } from './icons'
 import { bubblesWhileTyping } from '../keymap'
 import { t, useLang } from '../i18n'
 import { inTextField } from './TextContextMenu'
-import { CommentBody, useCommentSources } from './CommentSources'
+import { CommentBody, useCommentView } from './CommentSources'
 
 /** Vertical gap between stacked cards, CSS px */
 const CARD_GAP = 8
@@ -191,10 +191,26 @@ export function MarginCard({
   // the text and the passages listed under it (issue #168) — is READ with the
   // markers as chips and the list folded into them, and WRITTEN as the plain
   // text it is in the file: a press on the words swaps the one for the other.
+  // So is one with LaTeX in it (issue #248): formulas read, their source written.
   // Every other comment has no such state and is the bare field it always was.
-  const sources = useCommentSources(a.contents)
+  const view = useCommentView(a.contents)
   const [editing, setEditing] = useState(false)
-  const reading = sources !== null && !editing
+  const reading = view !== null && !editing
+  const hasMath = reading && view.math.length > 0
+  const onHeightRef = useRef(onHeight)
+  onHeightRef.current = onHeight
+  useLayoutEffect(() => {
+    // The math faces load with the first formula shown, and a line set in them
+    // can break elsewhere than it did in the face standing in
+    if (!hasMath) return
+    let gone = false
+    void document.fonts.ready.then(() => {
+      if (!gone) onHeightRef.current?.()
+    })
+    return () => {
+      gone = true
+    }
+  }, [hasMath])
   const fieldRef = useRef<HTMLTextAreaElement>(null)
   const swapped = useRef(false)
   useLayoutEffect(() => {
@@ -230,7 +246,7 @@ export function MarginCard({
         <div
           className="margin-card-text"
           tabIndex={0}
-          title={t('margin.editSourcedTip')}
+          title={t(view.sources.length ? 'margin.editSourcedTip' : 'margin.editTip')}
           onClick={() => setEditing(true)}
           onKeyDown={(e) => {
             if (e.target !== e.currentTarget) return // a chip's own Enter
@@ -241,7 +257,7 @@ export function MarginCard({
             }
           }}
         >
-          <CommentBody parsed={sources} />
+          <CommentBody parsed={view} />
         </div>
       ) : (
         <textarea

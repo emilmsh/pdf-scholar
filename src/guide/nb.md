@@ -93,6 +93,8 @@ Merk tekst og velg {ui:menu.comment}, eller høyreklikk på et tomt sted og velg
 
 {key:view.marginNotes} viser alle kommentarene i margen, ved siden av teksten de hører til.
 
+Du kan skrive formler i LaTeX mellom dollartegn: $\beta$ vises som β i margen og i fanen {ui:side.annots}. Filen beholder teksten slik du skrev den, og det er den andre lesere viser.
+
 ### Skrive på siden {#text}
 Velg tekstverktøyet, klikk der teksten skal stå, og skriv. Klikk på teksten senere for å endre, flytte eller skalere den.
 

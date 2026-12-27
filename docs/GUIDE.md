@@ -144,6 +144,8 @@ Select text and choose **Comment**, or right-click an empty spot and choose **Ne
 
 <kbd>M</kbd> shows all comments in the margin, beside the text they belong to.
 
+You can write formulas in LaTeX between dollar signs: $\beta$ is shown as β in the margin and in the **Annotations** tab. The file keeps the text as you typed it, and that is what other readers show.
+
 ### Write on the page
 
 Choose the text tool, click where the text should go and type. Click the text later to change it, move it or resize it.

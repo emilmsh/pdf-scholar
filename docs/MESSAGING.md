@@ -416,6 +416,10 @@ kommentarene satt i en utvidet marg.
 - Comments in the margin: every note and comment as a visible card beside the
   page — left or right — colour-keyed to its mark, with a leader line to the
   passage it belongs to
+- LaTeX between delimiters in a comment (`$x_i^2$`) is shown as math in the
+  margin, the notes panel and the hover card *(issue #248)*. The file keeps
+  the text as typed: say so wherever this is claimed, and never claim it for
+  text boxes on the page, the margin export or other readers
 - Margin export: a copy of the document with every page widened and the
   comments set in the new margin as ordinary annotations, numbered at their
   anchors. The original file is untouched
