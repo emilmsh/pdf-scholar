@@ -1,6 +1,6 @@
 # Nytt i PDF Scholar
 
-## 0.97.1
+## 0.97.1 2026-12-27
 - Hurtigvalgene for markert tekst, som {ui:menu.aiExplain}, svarer sikrere på ditt eget språk når dokumentet er på et annet.
 - Formler i kommentarer: skriv LaTeX mellom dollartegn, for eksempel $\beta$ eller $x_i^2$, så viser kommentaren det som matematikk. Filen beholder teksten slik du skrev den.
 
