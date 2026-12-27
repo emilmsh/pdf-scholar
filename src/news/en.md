@@ -1,6 +1,6 @@
 # What’s new in PDF Scholar
 
-## 0.97.1
+## 0.97.1 2026-12-27
 - The assistant’s quick actions on selected text, such as {ui:menu.aiExplain}, answer in your language more reliably when the document is in another one.
 - Formulas in comments: write LaTeX between dollar signs, such as $\beta$ or $x_i^2$, and the comment shows it as math. The file keeps the text as you typed it.
 
