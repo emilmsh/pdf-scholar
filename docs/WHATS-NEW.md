@@ -2,6 +2,10 @@
 
 # What’s new in PDF Scholar
 
+## 0.97.2 – 2026-12-27
+
+- When an AI tool cites a passage on a scanned page through **Read together**, it is now told that the words could not be checked, not that they are missing, also when other pages of the PDF have text.
+
 ## 0.97.1 – 2026-12-27
 
 - The assistant’s quick actions on selected text, such as **Explain**, answer in your language more reliably when the document is in another one.
