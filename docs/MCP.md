@@ -168,7 +168,9 @@ What it adds, on top of the notes:
   neither shown, read nor named.
 - A PDF that is not open in PDF Scholar is read without being opened. A
   scanned one has no text until PDF Scholar has recognised it, which it does
-  when you open it, never on a tool's word.
+  when you open it, never on a tool's word. The same goes for a single scanned
+  page in a PDF that otherwise has text: the tool is told that the quote could
+  not be checked, not that the words are missing.
 
 ### Links in Claude Code: Show your work
 

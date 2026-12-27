@@ -24,7 +24,7 @@ import { MAX_SELECTION, pathKey } from '../../shared/tool-bridge'
 import type { ResolvedCitation } from './ai'
 import { citedPage, locatePassage } from './ai'
 import { isPasswordException, openDocument } from './pdf-doc'
-import { buildPageTexts, hasExtractableText, type PageText } from './search'
+import { buildPageTexts, hasExtractableText, pageHasText, type PageText } from './search'
 
 export interface DocumentText {
   pages: PageText[]
@@ -208,7 +208,8 @@ async function cite(req: Extract<ViewRequest, { op: 'cite' }>): Promise<ViewRepl
     whole: hit?.whole ?? false,
     page: hit?.target.pageNumber ?? cited,
     pageCount: pages.length,
-    hasText
+    hasText,
+    pageHasText: pageHasText(pages, cited)
   }
 }
 

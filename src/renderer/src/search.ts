@@ -258,6 +258,11 @@ export async function buildPageTexts(
 export const hasExtractableText = (pages: PageText[]): boolean =>
   pages.some((p) => p.text.trim() !== '')
 
+/** Whether ONE page (from 1) has any: the scanned pages behind a cover page
+ *  with text have none, though the document does */
+export const pageHasText = (pages: PageText[], page: number): boolean =>
+  (pages[page - 1]?.text ?? '').trim() !== ''
+
 const WORD_CHAR = /[\p{L}\p{N}_]/u
 
 function isWholeWord(text: string, start: number, end: number): boolean {

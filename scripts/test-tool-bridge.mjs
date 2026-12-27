@@ -224,7 +224,7 @@ function world(over = {}) {
       // is found where a page holds it, whole only when all of it is there
       const at = PAGES.findIndex((p) => p.includes(req.quote))
       const part = PAGES.findIndex((p) => p.includes(req.quote.slice(0, 20)))
-      return { ok: true, op: 'cite', found: at > -1 || part > -1, whole: at > -1, page: (at > -1 ? at : part > -1 ? part : req.page - 1) + 1, pageCount: PAGES.length, hasText: true }
+      return { ok: true, op: 'cite', found: at > -1 || part > -1, whole: at > -1, page: (at > -1 ? at : part > -1 ? part : req.page - 1) + 1, pageCount: PAGES.length, hasText: true, pageHasText: !req.quote.startsWith('Scanned:') }
     },
     raise: () => raised++,
     changed: (session, entry, shown) => changes.push({ session: session.id, kind: entry.kind, shown }),
@@ -404,8 +404,12 @@ console.log('\n10. the server’s tools, over the pipe')
   const part = await call('show_passage', { path: W('C:/papers/card.pdf'), page: 2, quote: 'The dominant view holds that wages are too low.' })
   check('found in part is not reported as found', /Only part of the quote/.test(part.text) && !/word for word/.test(part.text))
   const none = await call('show_passage', { path: W('C:/papers/card.pdf'), page: 2, quote: 'Unemployment tripled within a year.' })
+  // The cited page is a picture though the document has text (a scan behind a
+  // cover page): the words were not looked for there, so never NOT FOUND
+  const scanned = await call('show_passage', { path: W('C:/papers/card.pdf'), page: 2, quote: 'Scanned: words in a picture.' })
+  check('a cited page with no text: could not be checked, not NOT FOUND', /^\[5\] The quote could not be checked: PDF Scholar has no text for page 2/.test(scanned.text) && /unverified/.test(scanned.text) && !/NOT FOUND/.test(scanned.text), scanned.text)
   check('not found: NOT FOUND, and «unverified»', /^\[4\] NOT FOUND/.test(none.text) && /unverified/.test(none.text), none.text)
-  check('every answer came from the same session id', (await w.store.all()).length === 1 && (await w.store.all())[0].entries.length === 4)
+  check('every answer came from the same session id', (await w.store.all()).length === 1 && (await w.store.all())[0].entries.length === 5)
 
   const text = await call('read_document', { path: W('C:/papers/card.pdf') })
   check('read_document: every page under its own heading, word for word', !text.isError && PAGES.every((p, i) => text.text.includes(`## Page ${i + 1}\n\n${p}`)) && /pages 1–3 of 3/.test(text.text))

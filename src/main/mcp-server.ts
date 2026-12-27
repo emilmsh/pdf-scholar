@@ -395,6 +395,10 @@ export function createMcpServer(opts: McpServerOptions): McpServer {
     if (!r.hasText) {
       return `${n}The quote could not be checked: PDF Scholar has no text for this document (a scan it has not read yet). ${r.shown ? `It went to page ${r.citedPage}.` : 'The reference is listed, marked as not found.'} Tell the user the claim is unverified.`
     }
+    // The document has text, the cited page none: a scan behind a cover page
+    if (!r.pageHasText) {
+      return `${n}The quote could not be checked: PDF Scholar has no text for page ${r.citedPage} (a scanned page it has not read yet), and the words are on no page that has text. ${r.shown ? `It went to page ${r.citedPage}.` : 'The reference is listed, marked as not found.'} Tell the user the claim is unverified.`
+    }
     return `${n}NOT FOUND: these words are not in the document’s text. ${r.shown ? `PDF Scholar went to page ${r.citedPage} without a highlight.` : 'The reference is listed, marked as not found.'} Treat the claim as unverified and tell the user; read_document gives the document’s exact words.`
   }
 

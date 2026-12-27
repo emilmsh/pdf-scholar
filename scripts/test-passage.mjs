@@ -24,7 +24,7 @@ const src = (name) => fileURLToPath(new URL(`../src/renderer/src/${name}`, impor
 const entry = join(dir, 'entry.ts')
 writeFileSync(
   entry,
-  `export { locatePassage } from '${src('ai.ts')}'\nexport { buildPageTexts } from '${src('search.ts')}'\n`
+  `export { locatePassage } from '${src('ai.ts')}'\nexport { buildPageTexts, hasExtractableText, pageHasText } from '${src('search.ts')}'\n`
 )
 const out = join(dir, 'entry.mjs')
 await build({
@@ -39,7 +39,7 @@ await build({
 })
 globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} }
 globalThis.navigator ??= { language: 'nb', languages: ['nb'] }
-const { locatePassage, buildPageTexts } = await import(pathToFileURL(out).href)
+const { locatePassage, buildPageTexts, hasExtractableText, pageHasText } = await import(pathToFileURL(out).href)
 
 // ---------- The report ----------
 
@@ -117,7 +117,9 @@ const pagesOf = [
       'Etaten kaller dette «et forsiktig anslag» – og viser til at mørketallene er',
       'store. Tallet gjelder 2019–2023, ifølge direktøren, som kaller det “et gulv”.'
     ])
-  ]
+  ],
+  // 7: a scanned page in a document with text — no text at all, header included
+  null
 ]
 
 function reportPdf() {
@@ -126,7 +128,7 @@ function reportPdf() {
   const kids = pagesOf.map((_, i) => `${3 + i * 2} 0 R`).join(' ')
   objs.push(`<< /Type /Pages /Kids [${kids}] /Count ${pagesOf.length} >>`)
   pagesOf.forEach((lines, i) => {
-    const all = [[72, 40, 9, 'Delrapport 1 – utkast til oppdragsgiver'], [290, 810, 9, `Side ${i + 1}`], ...lines]
+    const all = lines === null ? [] : [[72, 40, 9, 'Delrapport 1 – utkast til oppdragsgiver'], [290, 810, 9, `Side ${i + 1}`], ...lines]
     const content = all
       .map(([x, y, size, s]) => `BT /F1 ${size} Tf ${x} ${H - y} Td (${pdfString(s)}) Tj ET`)
       .join('\n')
@@ -171,9 +173,9 @@ function expect(why, quote, cited, page, whole = true, holds = null) {
   if (hit) console.error(`      marked: ${JSON.stringify(marked)}`)
 }
 
-if (pages.length !== 6 || !pages[0].text.includes('innloggingsdata')) {
+if (pages.length !== 7 || !pages[0].text.includes('innloggingsdata')) {
   failures++
-  console.error('FAIL  the report did not come out as six pages of text')
+  console.error('FAIL  the report did not come out as six pages of text and one without')
 }
 
 const SWEDEN = 'Sverige bruker innloggingsdata til å anslå uoppgitt samboerskap i bidragsforskudd.'
@@ -243,6 +245,14 @@ expect('words of two pages put together', 'Høyre spalte sier at Finland anslo i
     failures++
     console.error('FAIL  one word changed in a long sentence was reported as found whole')
   }
+}
+
+// What a tool is told when nothing was found: a page without text was never
+// looked through, though the document has text
+checks++
+if (!hasExtractableText(pages) || !pageHasText(pages, 1) || pageHasText(pages, 7)) {
+  failures++
+  console.error('FAIL  the page without text was not told apart from the document’s')
 }
 
 if (failures) {
