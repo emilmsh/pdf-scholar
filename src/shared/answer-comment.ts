@@ -1,3 +1,4 @@
+import { mathSpans } from './comment-math'
 import type { AiCitation, AiContentPart } from './types'
 
 // An AI answer kept as a COMMENT on the passage it was asked about (issue #137:
@@ -12,7 +13,19 @@ import type { AiCitation, AiContentPart } from './types'
 
 /** Markdown → the same words as plain text. */
 export function plainAnswer(markdown: string): string {
-  const lines = markdown.replace(/\r\n?/g, '\n').split('\n')
+  // A formula is held out of every rule below: its «_» and «*» are not
+  // emphasis, and the comment draws it from this very text (comment-math.ts)
+  const formulas: string[] = []
+  let source = ''
+  let at = 0
+  const text = markdown.replace(/\r\n?/g, '\n')
+  for (const span of mathSpans(text)) {
+    source += `${text.slice(at, span.start)}\uE002${formulas.length}\uE003`
+    formulas.push(text.slice(span.start, span.end))
+    at = span.end
+  }
+  source += text.slice(at)
+  const lines = source.split('\n')
   const out: string[] = []
   let fenced = false
   for (const raw of lines) {
@@ -52,6 +65,7 @@ export function plainAnswer(markdown: string): string {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
+    .replace(/\uE002(\d+)\uE003/g, (whole, i: string) => formulas[Number(i)] ?? whole)
 }
 
 /** The comment's text: the reader's own question first when they typed one

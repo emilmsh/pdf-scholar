@@ -2,6 +2,7 @@
 
 ## 0.97.1
 - Hurtigvalgene for markert tekst, som {ui:menu.aiExplain}, svarer sikrere på ditt eget språk når dokumentet er på et annet.
+- Formler i kommentarer: skriv LaTeX mellom dollartegn, for eksempel $\beta$ eller $x_i^2$, så viser kommentaren det som matematikk. Filen beholder teksten slik du skrev den.
 
 ## 0.97.0 2026-12-26
 - {ui:news.open} i innstillingsmenyen forteller hva som kom i hver versjon. Etter en større oppdatering sier et lite varsel fra én gang.

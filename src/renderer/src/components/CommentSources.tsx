@@ -12,9 +12,17 @@
 // the margin cards, the Merknader tab, the hover card, the comment bubble —
 // gets working chips with no prop passed down. With no handler the markers
 // stay the text they are.
+//
+// The same body draws the comment's MATH (issue #248): LaTeX between
+// delimiters, plain text in the file and set by KaTeX here
+// (shared/comment-math.ts).
 import { createContext, useContext, useMemo } from 'react'
+import katex from 'katex'
+import 'katex/dist/katex.min.css'
 import { commentSources } from '../../../shared/answer-comment'
 import type { CommentSource, CommentSources } from '../../../shared/answer-comment'
+import { mathSpans } from '../../../shared/comment-math'
+import type { MathSpan } from '../../../shared/comment-math'
 import { t } from '../i18n'
 
 /** `from` is the chip pressed: the viewer reads which column or bubble it
@@ -28,6 +36,47 @@ export const CommentSourceContext = createContext<CommentSourceHandler | null>(n
 export function useCommentSources(text: string | undefined): CommentSources | null {
   const jump = useContext(CommentSourceContext)
   return useMemo(() => (jump && text ? commentSources(text) : null), [jump, text])
+}
+
+/** A comment that reads differently from the text it is written as */
+export interface CommentView extends CommentSources {
+  math: MathSpan[]
+}
+
+/** How a comment reads — null when it reads as the text it is, which is
+ *  nearly every comment: no sources to follow and no math */
+export function useCommentView(text: string | undefined): CommentView | null {
+  const sources = useCommentSources(text)
+  return useMemo(() => {
+    if (!text) return null
+    const body = sources?.body ?? text.replace(/\r\n?/g, '\n')
+    const math = mathSpans(body)
+    return sources || math.length ? { body, sources: sources?.sources ?? [], math } : null
+  }, [sources, text])
+}
+
+/** One formula — or its source as written when KaTeX cannot read it: in a
+ *  comment the words are the reader's, and a red error would be ours */
+function Formula({ span, source }: { span: MathSpan; source: string }): React.JSX.Element {
+  const html = useMemo(() => {
+    try {
+      return katex.renderToString(span.tex, {
+        displayMode: span.display,
+        throwOnError: true,
+        strict: 'ignore',
+        // The text comes from whoever annotated the file: no commands that
+        // reach outside the formula, and no box larger than a card
+        trust: false,
+        maxSize: 20
+      })
+    } catch {
+      return null
+    }
+  }, [span.tex, span.display])
+  if (html === null) return <>{source}</>
+  return (
+    <span className={span.display ? 'ai-math-block' : 'ai-math'} dangerouslySetInnerHTML={{ __html: html }} />
+  )
 }
 
 function SourceChip({ source }: { source: CommentSource }): React.JSX.Element {
@@ -55,15 +104,28 @@ function SourceChip({ source }: { source: CommentSource }): React.JSX.Element {
   )
 }
 
-/** The comment as it reads, each marker a chip where it stood */
-export function CommentBody({ parsed }: { parsed: CommentSources }): React.JSX.Element {
+/** The comment as it reads: each marker a chip where it stood, each formula set */
+export function CommentBody({ parsed }: { parsed: CommentView }): React.JSX.Element {
   const out: React.ReactNode[] = []
   let at = 0
-  parsed.sources.forEach((source, i) => {
-    if (source.start > at) out.push(parsed.body.slice(at, source.start))
-    out.push(<SourceChip key={i} source={source} />)
-    at = source.end
-  })
+  const pieces = [
+    ...parsed.sources.map((source) => ({ source, span: null, start: source.start, end: source.end })),
+    ...parsed.math.map((span) => ({ source: null, span, start: span.start, end: span.end }))
+  ].sort((a, b) => a.start - b.start)
+  for (const { source, span, start, end } of pieces) {
+    if (start < at) continue // «[p. 4]» inside a formula is the formula's
+    if (start > at) out.push(parsed.body.slice(at, start))
+    out.push(
+      source ? (
+        <SourceChip key={start} source={source} />
+      ) : (
+        <Formula key={start} span={span} source={parsed.body.slice(start, end)} />
+      )
+    )
+    at = end
+    // A display is a block and ends its own line
+    if (span?.display && parsed.body[at] === '\n') at++
+  }
   if (at < parsed.body.length) out.push(parsed.body.slice(at))
   return <>{out}</>
 }

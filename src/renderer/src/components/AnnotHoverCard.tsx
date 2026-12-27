@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { useEdgeFade } from '../edge-fade'
-import { CommentBody, useCommentSources } from './CommentSources'
+import { CommentBody, useCommentView } from './CommentSources'
 
 /** The card's width: ~50 characters of the reading face at 12 px, enough to
  *  read a paragraph without the lines breaking every few words */
@@ -34,8 +34,8 @@ export default function AnnotHoverCard({ text, anchor, onPointerEnter, onPointer
   const scrollRef = useRef<HTMLDivElement>(null)
   useEdgeFade(scrollRef, [text])
   // An AI answer kept as a comment names its sources in the text: here they
-  // are the chips they were in the chat (issue #168)
-  const sources = useCommentSources(text)
+  // are the chips they were in the chat (issue #168), and LaTeX is set (#248)
+  const view = useCommentView(text)
 
   const winW = window.innerWidth
   const winH = window.innerHeight
@@ -59,7 +59,7 @@ export default function AnnotHoverCard({ text, anchor, onPointerEnter, onPointer
       onPointerLeave={onPointerLeave}
     >
       <div className="annot-hover-text" ref={scrollRef}>
-        {sources ? <CommentBody parsed={sources} /> : text}
+        {view ? <CommentBody parsed={view} /> : text}
       </div>
     </div>
   )

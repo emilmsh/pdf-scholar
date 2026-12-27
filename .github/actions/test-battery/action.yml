@@ -191,6 +191,10 @@ runs:
     # words stay, and what the rule does not recognise is left as written
     - run: npm run test:answer-comment
       shell: bash
+    # LaTeX in a comment (issue #248): what counts as a formula and what is
+    # money, a path or prose, and how the comment is drawn
+    - run: npm run test:comment-math
+      shell: bash
     # «Navn på merknader» filled from the system once: the system's name is
     # cleaned before it is stored, a cleared field is never re-signed, and the
     # real lookup answers on every OS without hanging
