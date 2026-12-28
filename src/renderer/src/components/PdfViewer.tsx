@@ -81,7 +81,9 @@ import {
 import {
   clearToolPrefs,
   DEFAULT_TOOL_PREFS,
+  loadCommentColor,
   loadToolPrefs,
+  rememberCommentColor,
   saveToolPrefs
 } from '../tool-prefs'
 import type { DrawPrefKey, EraserScope, MarkupPref, TextPref, ToolPref } from '../tool-prefs'
@@ -1486,9 +1488,11 @@ export default function PdfViewer({
     }))
   }, [])
   const patchMarkupPref = useCallback((type: MarkupToolType, patch: Partial<MarkupPref>) => {
+    if (type === 'highlight' && patch.color) rememberCommentColor(patch.color)
     setPrefs((p) => ({ ...p, markup: { ...p.markup, [type]: { ...p.markup[type], ...patch } } }))
   }, [])
   const resetMarkupPref = useCallback((type: MarkupToolType) => {
+    if (type === 'highlight') rememberCommentColor(DEFAULT_TOOL_PREFS.markup.highlight.color)
     setPrefs((p) => ({
       ...p,
       markup: { ...p.markup, [type]: { ...DEFAULT_TOOL_PREFS.markup[type] } }
@@ -4893,6 +4897,7 @@ export default function PdfViewer({
       const perPage = collectSelectionRects()
       setMenu(null)
       if (perPage.length === 0) return
+      if (type === 'highlight') rememberCommentColor(color)
       // The user's opacity for this markup type — so a mark made from the
       // right-click menu and one made with the armed toolbar tool are the same
       // annotation, not two different-looking ones.
@@ -5141,7 +5146,8 @@ export default function PdfViewer({
           const perPage = collectSelectionRects()
           setMenu(null)
           if (perPage.length === 0) break
-          const { color, opacity } = prefsRef.current.markup.highlight
+          const color = loadCommentColor()
+          const { opacity } = prefsRef.current.markup.highlight
           let lastHandle: AnnotHandle | null = null
           for (const { pageNumber, rects, doc } of perPage) {
             lastHandle = persistAnnotation(
@@ -5485,7 +5491,8 @@ export default function PdfViewer({
         void persistAnnotation(target.pageNumber, 'note', [target.anchor], NOTE_COLOR, 1, text, undefined, target.doc)
         return
       }
-      const { color, opacity } = prefsRef.current.markup.highlight
+      const color = loadCommentColor()
+      const { opacity } = prefsRef.current.markup.highlight
       target.perPage.forEach(({ pageNumber, rects, doc }, i) => {
         const last = i === target.perPage.length - 1
         void persistAnnotation(pageNumber, 'highlight', rects, color, opacity, last ? text : undefined, undefined, doc)
@@ -9415,9 +9422,10 @@ export default function PdfViewer({
               avoid={annotPopover.avoid}
               focusText={annotPopover.focusText}
               annotation={record}
-              onColor={(color) =>
+              onColor={(color) => {
+                if (record.type === 'highlight') rememberCommentColor(color)
                 changeAnnotation(annotPopover.pageNumber, record, { color }, annotPopover.doc)
-              }
+              }}
               onFont={(font) => {
                 // Re-measure in the NEW face before sending: Courier is far
                 // wider than Helvetica at the same size, so keeping the old box
