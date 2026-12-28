@@ -278,7 +278,7 @@ Press and hold for the menus a right-click opens, and to preview a link.
 
 ### Find a command or setting
 
-Press <kbd>Ctrl+Shift+P</kbd>, or choose **Find a command …** at the top of the settings menu. Type a few letters of what you want to do and press Enter. The list holds only what can be done right now, with what you used last on top.
+Press <kbd>Ctrl+Shift+P</kbd>, or choose **Find a command …** at the top of the settings menu. In a browser the shortcut may be taken by printing; use the menu there. Type a few letters of what you want to do and press Enter. The list holds only what can be done right now, with what you used last on top.
 
 ### Change the shortcuts
 

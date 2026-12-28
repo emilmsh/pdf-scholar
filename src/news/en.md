@@ -1,7 +1,8 @@
 # What’s new in PDF Scholar
 
-## 0.98.0
-- Find commands and settings by typing: press {key:app.palette}, or choose {ui:palette.open} in the settings menu.
+## 0.98.0 2026-12-28
+- Find commands and settings by typing: press {key:app.palette}, or choose {ui:palette.open} in the settings menu. {desktop}
+- Find commands and settings by typing: choose {ui:palette.open} in the settings menu. {extension}
 
 ## 0.97.2 2026-12-27
 - When an AI tool cites a passage on a scanned page through {ui:mcp.live}, it is now told that the words could not be checked, not that they are missing, also when other pages of the PDF have text. {desktop}
