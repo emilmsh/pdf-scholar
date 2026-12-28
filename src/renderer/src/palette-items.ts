@@ -13,6 +13,7 @@ import { CATEGORY_LABELS, CATEGORY_ORDER, COMMANDS, commandLabel, shortcutLabel 
 import { MODE_LABELS, themeLabel } from './components/ThemePicker'
 import { openAiTools } from './components/AiToolsDialog'
 import { openNews } from './components/News'
+import { placeOf } from './locate'
 import type { ThemeLook } from './theme-tune'
 
 /** Other words a reader may look for a thing by, in both languages whatever
@@ -163,7 +164,7 @@ function settingItems(settings: Settings, look: ThemeLook, change: (patch: Parti
 
 export function paletteItems(settings: Settings, look: ThemeLook, change: (patch: Partial<Settings>) => void): PaletteItem[] {
   const app = t('palette.app')
-  return [
+  const items: PaletteItem[] = [
     ...commandItems(),
     ...hostExtras(),
     ...settingItems(settings, look, change),
@@ -177,6 +178,11 @@ export function paletteItems(settings: Settings, look: ThemeLook, change: (patch
       run: () => bridge.openExternal('https://github.com/emilmsh/pdf-scholar/issues/new')
     }
   ]
+  // An option is found where its setting is
+  return items.map((item) => {
+    const locate = placeOf(item.id)
+    return { ...item, locate, ...(item.options ? { options: item.options.map((o) => ({ ...o, locate })) } : {}) }
+  })
 }
 
 /** With something typed, a choice's options can be found directly: «svart»

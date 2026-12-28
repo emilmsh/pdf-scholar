@@ -561,10 +561,10 @@ export default function TabBar({
         )
       })}
       </div>
-      <button className="tab-new" onClick={onNewTab} title={withShortcut(t('tabs.new'), 'file.open')}>
+      <button className="tab-new" data-place="file.open" onClick={onNewTab} title={withShortcut(t('tabs.new'), 'file.open')}>
         +
       </button>
-      <button className="tab-new-window" onClick={onNewWindow} title={withShortcut(t('tabs.newWindow'), 'window.new')}>
+      <button className="tab-new-window" data-place="window.new" onClick={onNewWindow} title={withShortcut(t('tabs.newWindow'), 'window.new')}>
         ⧉
       </button>
       {/* Every open tab as a list. The strip compresses titles as it fills up,
@@ -574,6 +574,7 @@ export default function TabBar({
       {tabs.length > 2 && (
         <button
           className={`tab-all${allOpen ? ' is-open' : ''}`}
+          data-place="tab.search"
           title={withShortcut(t('tabs.allTip'), 'tab.search')}
           aria-expanded={allOpen}
           onMouseDown={(e) => e.stopPropagation()}

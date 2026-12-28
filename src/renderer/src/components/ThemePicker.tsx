@@ -78,7 +78,7 @@ export function ThemePicker({
 
   return (
     <div className="theme-picker">
-      <div className="theme-auto-choices theme-modes" role="group" aria-label={t('tb.readingMode')}>
+      <div className="theme-auto-choices theme-modes" data-place="settings.mode" role="group" aria-label={t('tb.readingMode')}>
         {(['light', 'dark', 'auto'] as const).map((mode) => (
           <button
             key={mode}
@@ -112,7 +112,7 @@ export function ThemePicker({
         </div>
       )}
 
-      <div className="theme-options">
+      <div className="theme-options" data-place="settings.theme view.cycleTheme">
         {(dark ? DARK_THEMES : LIGHT_THEMES).map((id) => {
           const { paper, ink } = themePair(id, dark)
           return (
@@ -202,7 +202,7 @@ export function ThemePicker({
       )}
 
       {dark && (
-        <label className="theme-menu-toggle" title={t('tb.tonePaperTip')}>
+        <label className="theme-menu-toggle" data-place="settings.whitePage" title={t('tb.tonePaperTip')}>
           <input
             type="checkbox"
             checked={settings.whitePage}

@@ -3469,7 +3469,8 @@ export default function PdfViewer({
           ((focus instanceof HTMLInputElement && wrap.contains(focus)) ||
             wrap.matches(':hover') ||
             // A menu the command palette opened, the pointer elsewhere
-            wrap.querySelector('.theme-menu') !== null)
+            // — or a button it has just pointed out
+            wrap.querySelector('.theme-menu, .tool-menu, [data-located]') !== null)
         if (inUse) arm()
         else setToolbarPeek(false)
       }, KEY_PEEK_MS)

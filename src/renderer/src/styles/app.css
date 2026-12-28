@@ -9607,7 +9607,7 @@ html.is-mac {
   background: rgba(255, 255, 255, 0.55);
   box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55);
   outline: 1.5px dashed var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
   border-radius: 1px;
   /* The file's line breaking — see .annot-freetext */
   white-space: break-spaces;
@@ -12145,6 +12145,64 @@ html.touch-ui .keys-reset-one {
 .palette-row svg {
   flex: none;
   color: var(--text-secondary);
+}
+
+/* Shows where the row's thing lives in the app: quiet until the row is the
+   chosen one or pointed at */
+.palette-locate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: 0 -4px 0 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  opacity: 0;
+}
+
+.palette-row.is-at .palette-locate,
+.palette-row:hover .palette-locate,
+html.touch-ui .palette-locate {
+  opacity: 1;
+}
+
+.palette-locate:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.palette-locate:hover svg {
+  color: var(--accent);
+}
+
+/* A control the palette has pointed out (locate.ts). The outline takes no
+   room, so nothing moves. */
+[data-located] {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px;
+  border-radius: 5px;
+  animation: located 0.7s ease-in-out 2;
+}
+
+/* These have air of their own around what they say */
+.tb-btn[data-located],
+.menu-action[data-located] {
+  outline-offset: -1px;
+  border-radius: 7px;
+}
+
+@keyframes located {
+  50% {
+    outline-color: transparent;
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-located] {
+    animation: none;
+  }
 }
 
 .palette-row kbd,

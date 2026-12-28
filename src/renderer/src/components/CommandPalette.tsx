@@ -11,10 +11,11 @@ import type { Settings } from '../../../shared/types'
 import type { PaletteItem } from '../command-host'
 import { t, useLang } from '../i18n'
 import { commandForEvent, isKeyboardCaptured, setKeyboardCaptured } from '../keymap'
+import { isMac } from '../platform'
 import { paletteItems, withOptions } from '../palette-items'
 import type { ThemeLook } from '../theme-tune'
 import { useDismissable } from '../useDismissable'
-import { IconCheck, IconChevronRight } from './icons'
+import { IconCheck, IconChevronRight, IconLocate } from './icons'
 
 const OPEN_EVENT = 'pdfx:palette'
 const LS_RECENT = 'pdfx-palette-recent'
@@ -121,6 +122,10 @@ export default function CommandPalette(props: Props): React.JSX.Element | null {
           <Palette
             {...props}
             onClose={close}
+            onLocate={(show) => {
+              close()
+              show()
+            }}
             onRun={(item) => {
               close()
               item.run?.()
@@ -145,13 +150,16 @@ function Palette({
   look,
   onSettingsChange,
   onClose,
-  onRun
-}: Props & { onClose(): void; onRun(item: PaletteItem): void }): React.JSX.Element {
+  onRun,
+  onLocate
+}: Props & { onClose(): void; onRun(item: PaletteItem): void; onLocate(show: () => void): void }): React.JSX.Element {
   const lang = useLang()
   const [query, setQuery] = useState('')
   const [at, setAt] = useState(0)
   /** The choice whose options are listed */
   const [inside, setInside] = useState<PaletteItem | null>(null)
+  /** Where the list stood when the choice was opened: going back lands there */
+  const above = useRef({ query: '', at: 0 })
   const [recent] = useState(storedRecent)
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -177,6 +185,7 @@ function Palette({
 
   const enter = (item: PaletteItem): void => {
     if (item.options) {
+      above.current = { query, at: Math.max(0, hits.findIndex((h) => h.item.id === item.id)) }
       setInside(item)
       setQuery('')
       setAt(Math.max(0, item.options.findIndex((o) => o.current)))
@@ -193,7 +202,19 @@ function Palette({
     onRun(item)
   }
 
-  const onKeyDown = (e: React.KeyboardEvent): void => {
+  const back = (): void => {
+    setInside(null)
+    setQuery(above.current.query)
+    setAt(above.current.at)
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>): void => {
+    // ← and → go out of and into a choice, as in any menu, once the caret has
+    // no text left to move through in that direction
+    const field = e.currentTarget
+    const plain = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey
+    const caretAt = (edge: number): boolean => plain && field.selectionStart === edge && field.selectionEnd === edge
+    const chosen = hits[at]?.item
     const last = hits.length - 1
     const go = (to: number): void => {
       e.preventDefault()
@@ -207,16 +228,22 @@ function Palette({
     else if (e.key === 'Tab') e.preventDefault()
     else if (e.key === 'Enter') {
       e.preventDefault()
-      if (hits[at]) enter(hits[at].item)
-    } else if (e.key === 'Backspace' && inside && query === '') {
+      if (e.ctrlKey || e.metaKey) {
+        if (chosen?.locate) onLocate(chosen.locate)
+      } else if (chosen) enter(chosen)
+    } else if (e.key === 'ArrowRight' && chosen?.options && caretAt(query.length)) {
       e.preventDefault()
-      setInside(null)
-      setAt(0)
+      enter(chosen)
+    } else if (inside && ((e.key === 'ArrowLeft' && caretAt(0)) || (e.key === 'Backspace' && query === ''))) {
+      e.preventDefault()
+      back()
     } else if (commandForEvent(e, true) === 'app.palette') {
       e.preventDefault()
       onClose()
     }
   }
+
+  const locateTip = `${t('palette.locate')} (${isMac ? '⌘↩' : 'Ctrl+Enter'})`
 
   return (
     <div className="palette" ref={root} role="dialog" aria-label={t('keys.palette')}>
@@ -259,6 +286,20 @@ function Palette({
               <span className="palette-label">
                 <Marked text={item.label} marks={marks} />
               </span>
+              {item.locate && (
+                <button
+                  className="palette-locate"
+                  tabIndex={-1}
+                  title={locateTip}
+                  aria-label={locateTip}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onLocate(item.locate!)
+                  }}
+                >
+                  <IconLocate size={14} />
+                </button>
+              )}
               {recentShown > 0 && i === 0 && <span className="palette-note">{t('palette.recent')}</span>}
               {item.value && <span className="palette-value">{item.value}</span>}
               {item.shortcut && <kbd>{item.shortcut}</kbd>}

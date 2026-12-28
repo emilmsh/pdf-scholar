@@ -189,7 +189,9 @@ Press and hold for the menus a right-click opens, and to preview a link.
 ## Make it yours {#settings}
 
 ### Find a command or setting {#palette}
-Press {key:app.palette}, or choose {ui:palette.open} at the top of the settings menu. In a browser the shortcut may be taken by printing; use the menu there. Type a few letters of what you want to do and press Enter. The list holds only what can be done right now, with what you used last on top.
+Press {key:app.palette}, or choose {ui:palette.open} at the top of the settings menu. In a browser the shortcut may be taken by printing; use the menu there. Type a few letters of what you want to do and press Enter. The list holds only what can be done right now, with what you used last on top. The right arrow opens a row with several choices, and the left arrow goes back.
+
+The crosshair on the row, {ui:palette.locate}, opens the menu the command or setting is in and marks it, without changing anything. Ctrl+Enter (⌘↩ on a Mac) does the same. It is also a way to find what lies beside it.
 
 ### Change the shortcuts {#shortcuts}
 Choose {ui:keys.open} in the settings menu. Every command is listed there. Click a key to change it.

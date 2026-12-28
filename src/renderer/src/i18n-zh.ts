@@ -1462,6 +1462,7 @@ export const zh: Partial<Dict> = {
   'palette.open': '查找命令…',
   'palette.placeholder': '搜索命令或设置',
   'palette.choose': '选择',
+  'palette.locate': '显示所在位置',
   'palette.recent': '最近使用',
   'palette.settings': '设置',
   'palette.app': '应用',

@@ -470,6 +470,53 @@ const NO_ESCAPE = { escape: false } as const
 /** The folded rows the tool group's lock greys (the inline fieldset's twins) */
 const LOCKED_TOOLS = new Set(['signature', 'note', 'shapes', 'text', 'eraser', 'markup', 'marker', 'pen'])
 
+type ToolMenuKey = DrawPrefKey | 'markup' | 'eraser' | 'text' | 'signature' | 'hand'
+
+/** Where the palette's rows live up here («show where it is», locate.ts): in
+ *  which menu … */
+const PLACE_MENUS: Record<string, 'theme' | 'view' | 'save' | 'settings'> = {
+  ...Object.fromEntries(
+    ['settings.mode', 'settings.theme', 'view.cycleTheme', 'settings.whitePage', 'open.font', 'annot.toggleHidden', 'view.marginNotes', 'margin.side', 'settings.keepImages', 'settings.keepAwake'].map((id) => [id, 'theme'])
+  ),
+  ...Object.fromEntries(
+    ['zoom.actual', 'zoom.fitWidth', 'zoom.fitPage', 'view.rotateLeft', 'view.rotateRight', 'view.spread', 'view.coverPage', 'view.paged'].map((id) => [id, 'view'])
+  ),
+  ...Object.fromEntries(['file.saveAs', 'file.print'].map((id) => [id, 'save'])),
+  ...Object.fromEntries(
+    ['settings.language', 'open.author', 'settings.selectionMenu', 'settings.compactMenu', 'settings.linkPreview', 'settings.linkPreviewDelay', 'settings.ocr', 'settings.restoreSession', 'settings.webTakeover', 'open.aiSettings', 'open.aiTools', 'open.guide', 'open.news', 'open.keys', 'settings.updates', 'open.reset', 'open.feedback'].map((id) => [id, 'settings'])
+  )
+}
+/** … in which tool's menu … */
+const PLACE_TOOL_MENUS: Record<string, ToolMenuKey> = {
+  ...Object.fromEntries(MARKUP_TOOL_TYPES.map((m) => [`tool.${m}`, 'markup'])),
+  ...Object.fromEntries(SHAPE_TOOL_TYPES.map((s) => [`tool.${s}`, 'shape']))
+}
+/** … on a button that folds into «…» under this key … */
+const PLACE_FOLDS: Record<string, string> = {
+  'view.readAloud': 'readaloud',
+  'view.split': 'split',
+  'view.togglePin': 'pin',
+  'zoom.fitToggle': 'fit',
+  'tool.signature': 'signature',
+  'tool.note': 'note',
+  'tool.text': 'text',
+  'tool.eraser': 'eraser',
+  'tool.marker': 'marker',
+  'tool.pen': 'pen',
+  'nav.hand': 'hand',
+  'view.present': 'present',
+  'view.fullscreen': 'fullscreen',
+  'edit.redo': 'redo',
+  'edit.undo': 'undo',
+  'nav.forward': 'forward',
+  'nav.back': 'back',
+  'search.open': 'search',
+  'panel.ai': 'ai'
+}
+const PLACES_FOLDED = Object.fromEntries(Object.entries(PLACE_FOLDS).map(([id, key]) => [key, id]))
+/** … or on one that never does */
+const PLACE_BAR: ReadonlySet<string> = new Set(['panel.toc', 'nav.gotoPage', 'zoom.in', 'zoom.out', 'view.swapPanes', 'file.save'])
+
 export default function Toolbar({
   active,
   authorFieldAsk = 0,
@@ -849,7 +896,6 @@ export default function Toolbar({
   /** Which tool has its option menu open. Named, because the overflow rows
    *  refer to it too now — a folded tool opens the same menu its inline
    *  chevron would. */
-  type ToolMenuKey = DrawPrefKey | 'markup' | 'eraser' | 'text' | 'signature' | 'hand'
   const [toolMenu, setToolMenu] = useState<ToolMenuKey | null>(null)
   // Last markup type the user activated, so the split button's main click
   // re-arms that type rather than always defaulting to highlight
@@ -1042,6 +1088,26 @@ export default function Toolbar({
 
   // What the menus here hold and no key reaches, for the command palette: a
   // dialog opens, a field that lives in a menu is shown with the menu open
+  /** The buttons folded into «…» now */
+  const foldedRef = useRef<ReadonlySet<string>>(new Set())
+  /** Opens what a palette row's control stands in (locate.ts) */
+  const placeRef = useRef<(id: string) => (() => void) | undefined>(() => undefined)
+  placeRef.current = (id) => {
+    const menu = PLACE_MENUS[id]
+    const tool = PLACE_TOOL_MENUS[id]
+    const folds = tool ? (tool === 'shape' ? 'shapes' : tool) : PLACE_FOLDS[id]
+    if (!menu && !folds && !PLACE_BAR.has(id)) return undefined
+    return () => {
+      const folded = folds !== undefined && foldedRef.current.has(folds)
+      onPageFieldShortcut()
+      setThemeMenuOpen(menu === 'theme')
+      setViewMenuOpen(menu === 'view')
+      setSaveMenuOpen(menu === 'save')
+      setSettingsMenuOpen(menu === 'settings')
+      setOverflowMenuOpen(folded)
+      setToolMenu(tool ?? null)
+    }
+  }
   const extrasRef = useRef<() => PaletteItem[]>(() => [])
   extrasRef.current = () => {
     const app = t('palette.app')
@@ -1103,7 +1169,8 @@ export default function Toolbar({
     return registerCommandHost({
       can: (id) => id === 'nav.gotoPage' && pageInputRef.current !== null,
       run: focusPageField,
-      extras: () => extrasRef.current()
+      extras: () => extrasRef.current(),
+      place: (id) => placeRef.current(id)
     })
   }, [active, focusPageField])
 
@@ -1178,6 +1245,7 @@ export default function Toolbar({
       <div className={`center-cluster${splitOpen ? ' is-split' : ''}`}>
         <div className="page-indicator">
           <input
+            data-place="nav.gotoPage"
             ref={pageInputRef}
             value={value}
             onChange={(e) => setValue(e.target.value.replace(/[^0-9]/g, ''))}
@@ -1199,6 +1267,7 @@ export default function Toolbar({
         <div className="toolbar-sep" />
 
         <button
+          data-place="zoom.out"
           className="tb-btn"
           onClick={() => (isB ? onPaneZoomOut() : onZoomOut())}
           title={withShortcut(t('tb.zoomOutTip'), 'zoom.out')}
@@ -1239,6 +1308,7 @@ export default function Toolbar({
           </button>
         )}
         <button
+          data-place="zoom.in"
           className="tb-btn"
           onClick={() => (isB ? onPaneZoomIn() : onZoomIn())}
           title={withShortcut(t('tb.zoomInTip'), 'zoom.in')}
@@ -1251,6 +1321,7 @@ export default function Toolbar({
             {/* ONE fit control instead of two: it shows (and does) whichever
                 fit this column is not already in, like the W shortcut. */}
             <button
+              data-place="zoom.fitToggle"
               className={`tb-btn${mode !== 'custom' ? ' is-active' : ''}`}
               onClick={() => (isB ? (target === 'page' ? onPaneFitPage() : onPaneFitWidth()) : target === 'page' ? onFitPage() : onFitWidth())}
               title={fitTip(target === 'page')}
@@ -1365,6 +1436,7 @@ export default function Toolbar({
   ]
   const maxHidden = overflowActions.length
   const hiddenKeys = new Set(overflowActions.slice(0, Math.min(hiddenCount, maxHidden)).map((a) => a.key))
+  foldedRef.current = hiddenKeys
   const inline = (key: string): boolean => !hiddenKeys.has(key)
   // A locked tool says why on hover; anything else keeps its own hint
   const toolTip = (tip: string): string => (toolsLocked ? t('tb.xfaToolsOffTip') : tip)
@@ -1446,6 +1518,7 @@ export default function Toolbar({
               return (
                 <button
                   key={shape}
+                  data-place={`tool.${shape}`}
                   className={`tb-btn shape-pick${activeTool === shape ? ' is-active' : ''}`}
                   title={t(SHAPE_LABEL_KEYS[shape])}
                   onClick={() => onToolSelect(activeTool === shape ? null : shape)}
@@ -1608,6 +1681,7 @@ export default function Toolbar({
                   return (
                     <button
                       key={m}
+                      data-place={`tool.${m}`}
                       className={`markup-option${activeMarkup === m ? ' selected' : ''}`}
                       onClick={() => {
                         setMarkupType(m)
@@ -1801,6 +1875,7 @@ export default function Toolbar({
             observation). The left edge rail is already an icon for the same
             panel, which made the label doubly redundant. */}
         <button
+          data-place="panel.toc"
           className={`tb-btn${sidebarOpen ? ' is-active' : ''}`}
           onClick={onToggleSidebar}
           title={withShortcut(t('tb.sidebarTip'), 'panel.toc')}
@@ -1809,12 +1884,13 @@ export default function Toolbar({
         </button>
         <div className="toolbar-sep" />
         {inline('back') && (
-          <button className="tb-btn" onClick={onNavBack} disabled={!canNavBack} title={withShortcut(t('tb.navBackTip'), 'nav.back')}>
+          <button data-place="nav.back" className="tb-btn" onClick={onNavBack} disabled={!canNavBack} title={withShortcut(t('tb.navBackTip'), 'nav.back')}>
             <IconArrowLeft />
           </button>
         )}
         {inline('forward') && (
           <button
+            data-place="nav.forward"
             className="tb-btn"
             onClick={onNavForward}
             disabled={!canNavForward}
@@ -1835,6 +1911,7 @@ export default function Toolbar({
         {inline('hand') && (
           <span className="tb-split">
             <button
+              data-place="nav.hand"
               className={`tb-btn${handTool ? ' is-active' : ''}`}
               onClick={onToggleHand}
               title={withShortcut(t('tb.handTip'), 'nav.hand')}
@@ -1863,6 +1940,7 @@ export default function Toolbar({
             .map((tool) => (
             <span className="tb-split" key={tool}>
               <button
+                data-place={`tool.${tool}`}
                 className={`tb-btn${activeTool === tool ? ' is-active' : ''}`}
                 onClick={() => selectTool(tool)}
                 title={toolTip(tool === 'pen' ? t('tb.penTip') : t('tb.markerTip'))}
@@ -1914,6 +1992,7 @@ export default function Toolbar({
           {inline('text') && (
             <span className="tb-split">
               <button
+                data-place="tool.text"
                 className={`tb-btn${activeTool === 'text' ? ' is-active' : ''}`}
                 onClick={() => onToolSelect(activeTool === 'text' ? null : 'text')}
                 title={toolTip(t('tb.textTip'))}
@@ -1934,6 +2013,7 @@ export default function Toolbar({
           )}
           {inline('note') && (
             <button
+              data-place="tool.note"
               className={`tb-btn${noteActive ? ' is-active' : ''}`}
               onClick={onToggleNote}
               title={toolTip(withShortcut(t('tb.noteTip'), 'tool.note'))}
@@ -1947,6 +2027,7 @@ export default function Toolbar({
                   or open the pad if you have none yet. The chevron is for
                   choosing between several, and for drawing another. */}
               <button
+                data-place="tool.signature"
                 className={`tb-btn${signatureActive ? ' is-active' : ''}`}
                 onClick={onSignaturePrimary}
                 title={toolTip(withShortcut(t('tb.signatureTip'), 'tool.signature'))}
@@ -1970,6 +2051,7 @@ export default function Toolbar({
           {inline('eraser') && (
             <span className="tb-split">
               <button
+                data-place="tool.eraser"
                 className={`tb-btn${activeTool === 'eraser' ? ' is-active' : ''}`}
                 onClick={() => selectTool('eraser')}
                 title={toolTip(eraserScope === 'all' ? t('tb.eraserAllTip') : t('tb.eraserTip'))}
@@ -1986,12 +2068,12 @@ export default function Toolbar({
             </span>
           )}
           {inline('undo') && (
-            <button className="tb-btn" onClick={onUndo} disabled={!canUndo} title={toolTip(withShortcut(t('tb.undoTip'), 'edit.undo'))}>
+            <button data-place="edit.undo" className="tb-btn" onClick={onUndo} disabled={!canUndo} title={toolTip(withShortcut(t('tb.undoTip'), 'edit.undo'))}>
               <IconUndo />
             </button>
           )}
           {inline('redo') && (
-            <button className="tb-btn" onClick={onRedo} disabled={!canRedo} title={toolTip(withShortcut(t('tb.redoTip'), 'edit.redo'))}>
+            <button data-place="edit.redo" className="tb-btn" onClick={onRedo} disabled={!canRedo} title={toolTip(withShortcut(t('tb.redoTip'), 'edit.redo'))}>
               <IconRedo />
             </button>
           )}
@@ -2016,6 +2098,7 @@ export default function Toolbar({
             both are about which column is where. */}
         {splitOpen && (
           <button
+            data-place="view.swapPanes"
             className="tb-btn"
             onClick={onSwapPanes}
             title={withShortcut(t('tb.swapPanesTip'), 'view.swapPanes')}
@@ -2066,6 +2149,7 @@ export default function Toolbar({
                 {ZOOM_PRESETS.map((preset) => (
                   <button
                     key={preset}
+                    data-place={preset === 100 ? 'zoom.actual' : undefined}
                     className={`zoom-preset${activeZoom.fitMode === 'custom' && activeZoom.percent === preset ? ' selected' : ''}`}
                     title={preset === 100 ? withShortcut(t('tb.actualSizeTip'), 'zoom.actual') : undefined}
                     onClick={() => activeZoom.zoomTo(preset)}
@@ -2075,6 +2159,7 @@ export default function Toolbar({
                 ))}
               </div>
               <button
+                data-place="zoom.fitWidth"
                 className={`menu-action${activeZoom.fitMode === 'width' ? ' is-active' : ''}`}
                 onClick={activeZoom.fitWidth}
               >
@@ -2082,6 +2167,7 @@ export default function Toolbar({
                 {t('tb.fitWidth')}
               </button>
               <button
+                data-place="zoom.fitPage"
                 className={`menu-action${activeZoom.fitMode === 'page' ? ' is-active' : ''}`}
                 onClick={activeZoom.fitPage}
               >
@@ -2095,10 +2181,10 @@ export default function Toolbar({
               <div className="theme-auto-row">
                 <span className="view-row-label">{t('tb.rotate')}</span>
                 <span className="view-row-controls">
-                  <button className="tb-btn" onClick={() => onRotate(-1)} title={withShortcut(t('tb.rotateCcwTip'), 'view.rotateLeft')}>
+                  <button data-place="view.rotateLeft" className="tb-btn" onClick={() => onRotate(-1)} title={withShortcut(t('tb.rotateCcwTip'), 'view.rotateLeft')}>
                     <IconRotateCcw />
                   </button>
-                  <button className="tb-btn" onClick={() => onRotate(1)} title={withShortcuts(t('tb.rotateCwTip'), 'view.rotateRight')}>
+                  <button data-place="view.rotateRight" className="tb-btn" onClick={() => onRotate(1)} title={withShortcuts(t('tb.rotateCwTip'), 'view.rotateRight')}>
                     <IconRotateCw />
                   </button>
                 </span>
@@ -2107,6 +2193,7 @@ export default function Toolbar({
                   thumbnails. Greyed, not hidden, the reason on hover: the choice
                   itself survives and returns when the column stands alone. */}
               <label
+                data-place="view.spread"
                 className={`theme-menu-toggle view-row-toggle${splitOpen ? ' is-disabled' : ''}`}
                 title={splitOpen ? t('tb.spreadSplitTip') : undefined}
               >
@@ -2122,6 +2209,7 @@ export default function Toolbar({
               {/* Sub-option, meaningless on its own — greyed out rather than
                   hidden so the layout choice stays discoverable */}
               <label
+                data-place="view.coverPage"
                 className={`theme-menu-toggle view-row-toggle view-row-sub${spread ? '' : ' is-disabled'}`}
                 title={spread ? undefined : t('tb.coverPageOffTip')}
               >
@@ -2138,7 +2226,7 @@ export default function Toolbar({
                   scrolled (issue #29). Combines with the spread above; unlike
                   it, one choice for every document: it is how a reader reads,
                   not what a document is. Works in a split column too. */}
-              <label className="theme-menu-toggle view-row-toggle" title={t('tb.pagedTip')}>
+              <label data-place="view.paged" className="theme-menu-toggle view-row-toggle" title={t('tb.pagedTip')}>
                 <input type="checkbox" checked={paged} onChange={onTogglePaged} />
                 <IconPaged size={15} />
                 {t('tb.paged')}
@@ -2188,13 +2276,14 @@ export default function Toolbar({
 
       <div className="toolbar-group">
         {inline('search') && (
-          <button className="tb-btn" onClick={onToggleSearch} title={withShortcut(t('tb.searchTip'), 'search.open')}>
+          <button data-place="search.open" className="tb-btn" onClick={onToggleSearch} title={withShortcut(t('tb.searchTip'), 'search.open')}>
             <IconSearch />
           </button>
         )}
 
         {READ_ALOUD && inline('readaloud') && (
           <button
+            data-place="view.readAloud"
             className={`tb-btn${readAloudOpen ? ' is-active' : ''}`}
             onClick={onToggleReadAloud}
             title={t('tb.readAloudTip')}
@@ -2219,6 +2308,7 @@ export default function Toolbar({
         {(() => {
           const printRow = (
             <button
+              data-place="file.print"
               className="menu-action"
               onClick={() => {
                 setSaveMenuOpen(false)
@@ -2390,6 +2480,7 @@ export default function Toolbar({
                stays live even while the primary button is disabled. */
             <span className="tb-split theme-menu-anchor" ref={saveMenuRef}>
               <button
+                data-place="file.save"
                 className={`tb-btn tb-save${dirty ? ' has-changes' : ''}`}
                 onClick={onSave}
                 disabled={!dirty}
@@ -2408,6 +2499,7 @@ export default function Toolbar({
               {saveMenuOpen && (
                 <div className="theme-menu save-menu">
                   <button
+                    data-place="file.saveAs"
                     className="menu-action"
                     onClick={() => {
                       setSaveMenuOpen(false)
@@ -2436,6 +2528,7 @@ export default function Toolbar({
             // so the menu holds print alone.
             <span className="tb-split theme-menu-anchor" ref={saveMenuRef}>
               <button
+                data-place="file.save"
                 className={`tb-btn tb-save${dirty ? ' has-changes' : ''}`}
                 onClick={onSave}
                 title={withShortcut(t('tb.saveToDiskTip'), 'file.save')}
@@ -2471,7 +2564,7 @@ export default function Toolbar({
               {/* The reading font: a face the machine has, by name, for the
                   reading surfaces — the assistant's answers, comments, the
                   preview card — never the menus. Empty is the system face. */}
-              <div className="theme-font">
+              <div data-place="open.font" className="theme-font">
                 <div className="slider-label">
                   <span title={t('tb.readingFontTip')}>{t('tb.readingFont')}</span>
                 </div>
@@ -2608,6 +2701,7 @@ export default function Toolbar({
                   app's plumbing, so they sit with the themes and leave the gear
                   menu to the technical things. */}
               <label
+                data-place="annot.toggleHidden"
                 className="theme-menu-toggle"
                 title={annotsHidden ? t('tb.showAnnotsTip') : t('tb.hideAnnotsTip')}
               >
@@ -2618,13 +2712,13 @@ export default function Toolbar({
               {/* The margin view, right under the other switch that decides
                   what of the marks is seen. The side choice folds out only
                   while it is on — off, the row is one line like the others. */}
-              <label className="theme-menu-toggle" title={withShortcut(t('tb.marginNotesTip'), 'view.marginNotes')}>
+              <label data-place="view.marginNotes" className="theme-menu-toggle" title={withShortcut(t('tb.marginNotesTip'), 'view.marginNotes')}>
                 <input type="checkbox" checked={marginOn} onChange={onToggleMargin} />
                 <IconMarginNotes size={15} />
                 {t('tb.marginNotes')}
               </label>
               {marginOn && (
-                <div className="theme-auto-row theme-margin-side">
+                <div data-place="margin.side" className="theme-auto-row theme-margin-side">
                   <span className="theme-auto-label">{t('margin.sideLabel')}</span>
                   <div className="theme-auto-choices">
                     {(['left', 'right'] as const).map((s) => (
@@ -2644,7 +2738,7 @@ export default function Toolbar({
                   the page is inverted: in the light half, or on a white page,
                   nothing is, so the toggle would be a no-op checkbox. */}
               {look.inverted && (
-                <label className="theme-menu-toggle" title={t('tb.keepImageColorsTip')}>
+                <label data-place="settings.keepImages" className="theme-menu-toggle" title={t('tb.keepImageColorsTip')}>
                   <input
                     type="checkbox"
                     checked={settings.nightKeepImages}
@@ -2653,7 +2747,7 @@ export default function Toolbar({
                   {t('tb.keepImageColors')}
                 </label>
               )}
-              <label className="theme-menu-toggle">
+              <label data-place="settings.keepAwake" className="theme-menu-toggle">
                 <input
                   type="checkbox"
                   checked={settings.keepAwake}
@@ -2669,6 +2763,7 @@ export default function Toolbar({
             switch lives in the view menu above, with the notes tab's copy. */}
         {inline('split') && (
           <button
+            data-place="view.split"
             className={`tb-btn${splitOpen ? ' is-active' : ''}`}
             onClick={onToggleSplit}
             title={withShortcut(t('tb.splitTip'), 'view.split')}
@@ -2677,12 +2772,13 @@ export default function Toolbar({
           </button>
         )}
         {inline('present') && (
-          <button className="tb-btn" onClick={onPresent} title={withShortcut(t('tb.presentTip'), 'view.present')}>
+          <button data-place="view.present" className="tb-btn" onClick={onPresent} title={withShortcut(t('tb.presentTip'), 'view.present')}>
             <IconPresent />
           </button>
         )}
         {inline('pin') && (
           <button
+            data-place="view.togglePin"
             className={`tb-btn${toolbarPinned ? '' : ' is-active'}`}
             onClick={onTogglePin}
             title={withShortcut(t(toolbarPinned ? 'tb.unpinTip' : 'tb.pinTip'), 'view.togglePin')}
@@ -2691,7 +2787,7 @@ export default function Toolbar({
           </button>
         )}
         {inline('fullscreen') && (
-          <button className="tb-btn" onClick={onToggleFullscreen} title={withShortcuts(t('tb.fullscreenTip'), 'view.fullscreen')}>
+          <button data-place="view.fullscreen" className="tb-btn" onClick={onToggleFullscreen} title={withShortcuts(t('tb.fullscreenTip'), 'view.fullscreen')}>
             <IconFullscreen />
           </button>
         )}
@@ -2722,7 +2818,7 @@ export default function Toolbar({
               </button>
               <div className="theme-menu-sep" />
               <div className="theme-menu-label">{t('tb.language')}</div>
-              <div className="lang-options">
+              <div data-place="settings.language" className="lang-options">
                 {LANGUAGES.map((lang) => (
                   <button
                     key={lang.id}
@@ -2741,7 +2837,7 @@ export default function Toolbar({
                   label + placeholder carry enough on their own (standing
                   hover-hints preference). One row, the name beside its label:
                   the gear menu had grown too long (Emil, 2026-10-19). */}
-              <label className="settings-row" title={t('settings.annotAuthorHint')}>
+              <label data-place="open.author" className="settings-row" title={t('settings.annotAuthorHint')}>
                 <span>{t('settings.annotAuthor')}</span>
                 <input
                   ref={authorInputRef}
@@ -2772,7 +2868,7 @@ export default function Toolbar({
                   the same menu — for a reader who selects text to follow
                   along, not to mark it. */}
               <div className="theme-menu-label">{t('settings.reading')}</div>
-              <label className="theme-menu-toggle" title={t('settings.selectionMenuAutoTip')}>
+              <label data-place="settings.selectionMenu" className="theme-menu-toggle" title={t('settings.selectionMenuAutoTip')}>
                 <input
                   type="checkbox"
                   checked={settings.selectionMenuTrigger === 'auto'}
@@ -2782,7 +2878,7 @@ export default function Toolbar({
                 />
                 {t('settings.selectionMenuAuto')}
               </label>
-              <label className="theme-menu-toggle" title={t('settings.selectionMenuCompactTip')}>
+              <label data-place="settings.compactMenu" className="theme-menu-toggle" title={t('settings.selectionMenuCompactTip')}>
                 <input
                   type="checkbox"
                   checked={settings.selectionMenuCompact}
@@ -2794,7 +2890,7 @@ export default function Toolbar({
               {/* Hover previews of in-document links (issue #31): on/off plus
                   three fixed delays. The delay row stays in place when the
                   previews are off — greyed, so the menu does not jump. */}
-              <label className="theme-menu-toggle" title={t('settings.linkPreviewTip')}>
+              <label data-place="settings.linkPreview" className="theme-menu-toggle" title={t('settings.linkPreviewTip')}>
                 <input
                   type="checkbox"
                   checked={settings.linkPreview}
@@ -2803,6 +2899,7 @@ export default function Toolbar({
                 {t('settings.linkPreview')}
               </label>
               <div
+                data-place="settings.linkPreviewDelay"
                 className="link-preview-delays"
                 title={t(settings.linkPreview ? 'settings.linkPreviewDelayTip' : 'settings.linkPreviewDelayOffTip')}
               >
@@ -2828,7 +2925,7 @@ export default function Toolbar({
               {/* Text on scanned pages (OCR, on this machine): as they are met,
                   or only when asked for per document — the toolbar, search
                   bar and assistant offer «Gjenkjenn tekst» then */}
-              <label className="theme-menu-toggle" title={t('settings.ocrAutoTip')}>
+              <label data-place="settings.ocr" className="theme-menu-toggle" title={t('settings.ocrAutoTip')}>
                 <input
                   type="checkbox"
                   checked={settings.ocrAuto}
@@ -2840,7 +2937,7 @@ export default function Toolbar({
               {/* Startup (issue #29). Desktop only: the extension has no tab
                   strip of its own — the browser brings its tabs back itself. */}
               {isElectron && (
-                <label className="theme-menu-toggle" title={t('settings.restoreSessionTip')}>
+                <label data-place="settings.restoreSession" className="theme-menu-toggle" title={t('settings.restoreSessionTip')}>
                   <input
                     type="checkbox"
                     checked={settings.restoreSession}
@@ -2858,7 +2955,7 @@ export default function Toolbar({
                   mistake, where nobody saw it; it is a switch like the others
                   here (2026-10-19). */}
               {isExtension && (
-                <label className="theme-menu-toggle" title={t('tb.webTakeoverTip')}>
+                <label data-place="settings.webTakeover" className="theme-menu-toggle" title={t('tb.webTakeoverTip')}>
                   <input
                     type="checkbox"
                     checked={webTakeover}
@@ -2972,6 +3069,7 @@ export default function Toolbar({
               <div className="theme-menu-sep" />
 
               <button
+                data-place="open.aiSettings"
                 className="menu-action"
                 onClick={() => {
                   setSettingsMenuOpen(false)
@@ -2987,6 +3085,7 @@ export default function Toolbar({
                   another program could start. */}
               {isElectron && (
                 <button
+                  data-place="open.aiTools"
                   className="menu-action"
                   onClick={() => {
                     setSettingsMenuOpen(false)
@@ -3000,6 +3099,7 @@ export default function Toolbar({
               {/* Help the reader goes looking for, never a tour that opens by
                   itself (Emil, 2026-12-23) */}
               <button
+                data-place="open.guide"
                 className="menu-action"
                 onClick={() => {
                   setSettingsMenuOpen(false)
@@ -3010,6 +3110,7 @@ export default function Toolbar({
                 {t('guide.open')}
               </button>
               <button
+                data-place="open.news"
                 className="menu-action"
                 onClick={() => {
                   setSettingsMenuOpen(false)
@@ -3020,6 +3121,7 @@ export default function Toolbar({
                 {t('news.open')}
               </button>
               <button
+                data-place="open.keys"
                 className="menu-action"
                 title={t('keys.openTip')}
                 onClick={() => {
@@ -3031,7 +3133,7 @@ export default function Toolbar({
                 {t('keys.open')}
               </button>
               {isElectron && updSupport !== undefined && updSupport !== 'store' && (
-                <button className="menu-action" onClick={checkForUpdates} disabled={updChecking}>
+                <button data-place="settings.updates" className="menu-action" onClick={checkForUpdates} disabled={updChecking}>
                   <IconReload size={15} />
                   {updChecking ? t('update.checking') : t('update.check')}
                 </button>
@@ -3067,6 +3169,7 @@ export default function Toolbar({
                   «Open with» association is as far as we go. */}
 
               <button
+                data-place="open.reset"
                 className="menu-action"
                 onClick={() => {
                   setSettingsMenuOpen(false)
@@ -3089,6 +3192,7 @@ export default function Toolbar({
                   than two menu rows (2026-10-19). */}
               <div className="menu-footer-links">
                 <button
+                  data-place="open.feedback"
                   className="menu-link"
                   onClick={() =>
                     bridge.openExternal(
@@ -3157,6 +3261,7 @@ export default function Toolbar({
                      for the same reason the inline popover keeps the toolbar. */
                   <span className={`menu-action-split${a.opts ? '' : ' is-plain'}`} key={a.key}>
                     <button
+                      data-place={PLACES_FOLDED[a.key]}
                       className={`menu-action${a.active ? ' is-active' : ''}`}
                       disabled={a.disabled}
                       title={a.disabled && toolsLocked && LOCKED_TOOLS.has(a.key) ? t('tb.xfaToolsOffTip') : undefined}
@@ -3189,6 +3294,7 @@ export default function Toolbar({
 
         {inline('ai') && (
           <button
+            data-place="panel.ai"
             className={`tb-btn tb-labeled${aiOpen ? ' is-active' : ''}`}
             onClick={onToggleAi}
             title={withShortcut(t('tb.aiTip'), 'panel.ai')}
