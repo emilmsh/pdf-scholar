@@ -1466,6 +1466,20 @@ const nb = {
   'news.updated': 'PDF Scholar er oppdatert til {version}',
   'news.see': 'Se hva som er nytt',
   'news.older': 'Eldre versjoner på GitHub',
+  'keys.palette': 'Kommandopaletten',
+  'palette.open': 'Finn en kommando …',
+  'palette.placeholder': 'Søk etter en kommando eller innstilling',
+  'palette.choose': 'Velg',
+  'palette.recent': 'sist brukt',
+  'palette.settings': 'Innstilling',
+  'palette.app': 'Appen',
+  'palette.on': 'På',
+  'palette.off': 'Av',
+  'palette.mode': 'Lys eller mørk',
+  'palette.modeAuto': 'Auto (følger systemet)',
+  'palette.theme': 'Tema',
+  'palette.marginSide': 'Kommentarer i margen: side',
+  'palette.linkPreviewDelay': 'Forhåndsvisning av lenker åpner etter',
   'keys.open': 'Hurtigtaster',
   'keys.openTip': 'Se og endre alle hurtigtaster',
   'keys.filter': 'Søk i funksjoner …',
@@ -2974,6 +2988,20 @@ const en: Dict = {
   'news.updated': 'PDF Scholar has been updated to {version}',
   'news.see': 'See what’s new',
   'news.older': 'Older versions on GitHub',
+  'keys.palette': 'Command palette',
+  'palette.open': 'Find a command …',
+  'palette.placeholder': 'Search for a command or setting',
+  'palette.choose': 'Choose',
+  'palette.recent': 'recently used',
+  'palette.settings': 'Setting',
+  'palette.app': 'App',
+  'palette.on': 'On',
+  'palette.off': 'Off',
+  'palette.mode': 'Light or dark',
+  'palette.modeAuto': 'Auto (follows the system)',
+  'palette.theme': 'Theme',
+  'palette.marginSide': 'Comments in the margin: side',
+  'palette.linkPreviewDelay': 'Link previews open after',
   'keys.open': 'Keyboard shortcuts',
   'keys.openTip': 'See and change every keyboard shortcut',
   'keys.filter': 'Search commands …',
@@ -3122,6 +3150,16 @@ const en: Dict = {
   'update.extDownload': 'Download'
 }
 
+export const LANGUAGES: { id: LanguagePreference; label: string }[] = [
+  // Language names stay in their own language — standard for language pickers
+  { id: 'nb', label: 'Norsk' },
+  { id: 'en', label: 'English' },
+  // «简体中文», not «中文（简体）»: the same name, short enough to share one
+  // row of the gear menu with the others
+  { id: 'zh', label: '简体中文' },
+  { id: 'auto', label: 'Auto' }
+]
+
 const DICTIONARIES: Record<Lang, Partial<Dict>> = { nb, en, zh }
 
 /** The dictionaries as written, for test:i18n and check:i18n: which keys an
@@ -3209,6 +3247,12 @@ export function t(key: MsgKey, vars?: Record<string, string | number>): string {
     }
   }
   return out
+}
+
+/** A string in English whatever the interface is in — the command palette finds
+ *  a command by its English name too, as VS Code's and Obsidian's do */
+export function englishText(key: MsgKey): string {
+  return en[key]
 }
 
 /** Locale for date formatting etc. */

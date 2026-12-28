@@ -3,7 +3,6 @@ import type {
   CitedItem,
   DoiInfo,
   FileError,
-  LanguagePreference,
   Settings,
   UpdateCheckOutcome,
   UpdateUnsupportedReason,
@@ -84,7 +83,7 @@ import {
   toolPrefIsDefault
 } from '../tool-prefs'
 import type { DrawPrefKey, EraserScope, MarkupPref, TextPref, ToolPref } from '../tool-prefs'
-import { errorText, t, useLang } from '../i18n'
+import { LANGUAGES, errorText, t, useLang } from '../i18n'
 import type { MsgKey } from '../i18n'
 import type { SavedSignature } from '../signatures'
 import { READ_ALOUD } from '../flags'
@@ -93,6 +92,10 @@ import { updateOutcomeText } from './Welcome'
 import ShortcutsDialog from './ShortcutsDialog'
 import GuideDialog from './GuideDialog'
 import { openNews } from './News'
+import { openPalette } from './CommandPalette'
+import { registerCommandHost } from '../command-host'
+import type { PaletteItem } from '../command-host'
+import { aliasesFor } from '../palette-items'
 import { openAiTools } from './AiToolsDialog'
 import {
   bubblesWhileTyping,
@@ -220,6 +223,8 @@ const ZOOM_PRESETS = [50, 75, 100, 125, 150, 200, 400] as const
 const HAS_TOUCH = navigator.maxTouchPoints > 0
 
 interface Props {
+  /** The document in front: the one toolbar that answers for its commands */
+  active: boolean
   page: number
   pageCount: number
   zoomPercent: number
@@ -445,16 +450,6 @@ const FILE_ICON_TIPS: Record<FileIconColouring | 'app' | 'custom', MsgKey> = {
   custom: 'settings.fileIconCustomTip'
 }
 
-const LANGUAGES: { id: LanguagePreference; label: string }[] = [
-  // Language names stay in their own language — standard for language pickers
-  { id: 'nb', label: 'Norsk' },
-  { id: 'en', label: 'English' },
-  // «简体中文», not «中文（简体）»: the same name, short enough to share one
-  // row of the gear menu with the others
-  { id: 'zh', label: '简体中文' },
-  { id: 'auto', label: 'Auto' }
-]
-
 /** Percent readout for the opacity sliders (0.45 → «45 %») */
 const pct = (v: number): string => `${Math.round(v * 100)} %`
 
@@ -476,6 +471,7 @@ const NO_ESCAPE = { escape: false } as const
 const LOCKED_TOOLS = new Set(['signature', 'note', 'shapes', 'text', 'eraser', 'markup', 'marker', 'pen'])
 
 export default function Toolbar({
+  active,
   authorFieldAsk = 0,
   page,
   pageCount,
@@ -991,6 +987,20 @@ export default function Toolbar({
     return () => window.removeEventListener('keydown', onKey, true)
   }, [themeMenuOpen, viewMenuOpen, saveMenuOpen, settingsMenuOpen, overflowMenuOpen, toolMenu, resetAsk, fontPicker])
 
+  const focusPageField = useCallback((): void => {
+    const el = pageInputRef.current
+    if (!el) return
+    // A tucked toolbar is translated away at opacity 0, which focus() does
+    // not mind — so the viewer is told first, and peeks it, before the caret
+    // lands (issue #61)
+    onPageFieldShortcutRef.current()
+    el.focus()
+    // …and select explicitly. The field's own onFocus does this for a CLICK,
+    // but a programmatic focus lets the caret land at the end instead, and
+    // then typing 5 on page 1 asks for page 15.
+    el.select()
+  }, [])
+
   // «Gå til side» is the toolbar's own shortcut: the command focuses the page
   // field, which lives here, so the listener does too rather than routing a
   // callback down from the viewer for one keypress. Capture phase + a swallowed
@@ -1001,23 +1011,14 @@ export default function Toolbar({
       const tag = (e.target as HTMLElement | null)?.tagName
       const typing = tag === 'INPUT' || tag === 'TEXTAREA'
       if (commandForEvent(e, typing) !== 'nav.gotoPage') return
-      const el = pageInputRef.current
-      if (!el) return // the cluster is folded away — nothing to focus
+      if (!pageInputRef.current) return // the cluster is folded away — nothing to focus
       e.preventDefault()
       e.stopPropagation()
-      // A tucked toolbar is translated away at opacity 0, which focus() does
-      // not mind — so the viewer is told first, and peeks it, before the caret
-      // lands (issue #61)
-      onPageFieldShortcutRef.current()
-      el.focus()
-      // …and select explicitly. The field's own onFocus does this for a CLICK,
-      // but a programmatic focus lets the caret land at the end instead, and
-      // then typing 5 on page 1 asks for page 15.
-      el.select()
+      focusPageField()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [])
+  }, [focusPageField])
 
   // Version + update capability are static — fetch once, the first time the
   // gear menu opens.
@@ -1038,6 +1039,73 @@ export default function Toolbar({
       .catch(() => setUpdOutcome({ status: 'error', current: '' }))
       .finally(() => setUpdChecking(false))
   }
+
+  // What the menus here hold and no key reaches, for the command palette: a
+  // dialog opens, a field that lives in a menu is shown with the menu open
+  const extrasRef = useRef<() => PaletteItem[]>(() => [])
+  extrasRef.current = () => {
+    const app = t('palette.app')
+    const setting = t('palette.settings')
+    const item = (id: string, key: MsgKey, run: () => void, group = app): PaletteItem => ({
+      id,
+      group,
+      label: t(key),
+      aliases: aliasesFor(id, key),
+      run
+    })
+    const inMenu = (open: () => void) => (): void => {
+      onPageFieldShortcut()
+      open()
+    }
+    return [
+      item('open.font', 'tb.readingFont', inMenu(() => setThemeMenuOpen(true)), setting),
+      item(
+        'open.author',
+        'settings.annotAuthor',
+        inMenu(() => {
+          authorFocusPending.current = true
+          setSettingsMenuOpen(true)
+        }),
+        setting
+      ),
+      ...(isExtension
+        ? [
+            {
+              ...item('settings.webTakeover', 'tb.webTakeover', () => {
+                setWebTakeoverState(!webTakeover)
+                setWebTakeover(!webTakeover)
+              }, setting),
+              value: t(webTakeover ? 'palette.on' : 'palette.off'),
+              announce: `${t('tb.webTakeover')}: ${t(webTakeover ? 'palette.off' : 'palette.on')}`
+            }
+          ]
+        : []),
+      item('open.keys', 'keys.open', () => setShortcutsOpen(true)),
+      item('open.guide', 'guide.open', () => setGuideOpen(true)),
+      item('open.aiSettings', 'ai.keysTitle', onOpenAiSettings),
+      ...(isElectron
+        ? [
+            item(
+              'settings.updates',
+              'update.check',
+              inMenu(() => {
+                setSettingsMenuOpen(true)
+                checkForUpdates()
+              })
+            )
+          ]
+        : []),
+      item('open.reset', 'reset.action', () => setResetAsk(true))
+    ]
+  }
+  useEffect(() => {
+    if (!active) return
+    return registerCommandHost({
+      can: (id) => id === 'nav.gotoPage' && pageInputRef.current !== null,
+      run: focusPageField,
+      extras: () => extrasRef.current()
+    })
+  }, [active, focusPageField])
 
   const commitPage = (): void => {
     const n = parseInt(pageInput, 10)
@@ -2640,6 +2708,19 @@ export default function Toolbar({
           </button>
           {settingsMenuOpen && (
             <div className="theme-menu settings-menu">
+              {/* The palette's way in for a reader who does not know its key */}
+              <button
+                className="menu-action palette-entry"
+                onClick={() => {
+                  setSettingsMenuOpen(false)
+                  openPalette()
+                }}
+              >
+                <IconSearch size={15} />
+                <span>{t('palette.open')}</span>
+                {shortcutLabel('app.palette') && <kbd>{shortcutLabel('app.palette')}</kbd>}
+              </button>
+              <div className="theme-menu-sep" />
               <div className="theme-menu-label">{t('tb.language')}</div>
               <div className="lang-options">
                 {LANGUAGES.map((lang) => (

@@ -1,5 +1,8 @@
 # Nytt i PDF Scholar
 
+## 0.98.0
+- Finn kommandoer og innstillinger ved å skrive: trykk {key:app.palette}, eller velg {ui:palette.open} i innstillingsmenyen.
+
 ## 0.97.2 2026-12-27
 - Når et KI-verktøy viser til et sted på en skannet side gjennom {ui:mcp.live}, får det beskjed om at ordene ikke kunne kontrolleres, ikke at de mangler, også når andre sider i PDF-en har tekst. {desktop}
 

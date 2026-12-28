@@ -276,6 +276,10 @@ Press and hold for the menus a right-click opens, and to preview a link.
 
 ## Make it yours
 
+### Find a command or setting
+
+Press <kbd>Ctrl+Shift+P</kbd>, or choose **Find a command …** at the top of the settings menu. Type a few letters of what you want to do and press Enter. The list holds only what can be done right now, with what you used last on top.
+
 ### Change the shortcuts
 
 Choose **Keyboard shortcuts** in the settings menu. Every command is listed there. Click a key to change it.

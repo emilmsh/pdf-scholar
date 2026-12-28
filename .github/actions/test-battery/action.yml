@@ -200,6 +200,10 @@ runs:
     # real lookup answers on every OS without hanging
     - run: npm run test:annot-author
       shell: bash
+    # The command palette's search: the name before a synonym, a beginning
+    # before a middle, initials, what was run last first among equals
+    - run: npm run test:palette
+      shell: bash
     # What a tab shows when its name does not tell it apart: names that begin
     # alike split where they part, identical names carry their folder, and
     # the «Alle faner» search

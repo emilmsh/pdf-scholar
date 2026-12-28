@@ -92,6 +92,8 @@
     "test:comment-math-desktop": "node scripts/test-comment-math-desktop.mjs",
     "test:answer-comment": "node scripts/test-answer-comment.mjs",
     "test:annot-author": "node scripts/test-annot-author.mjs",
+    "test:palette": "node scripts/test-palette.mjs",
+    "test:palette-desktop": "node scripts/test-palette-desktop.mjs",
     "test:tab-labels": "node scripts/test-tab-labels.mjs",
     "guide": "node scripts/build-guide.mjs",
     "test:guide": "node scripts/build-guide.mjs --check",

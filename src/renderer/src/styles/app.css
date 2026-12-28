@@ -12032,3 +12032,159 @@ html.touch-ui .keys-reset-one {
   overflow: hidden;
   overflow-wrap: break-word;
 }
+
+/* ---------- The command palette ---------- */
+
+/* Under the toolbar's edge, where VS Code has it; above every menu */
+.palette {
+  position: fixed;
+  top: 88px;
+  left: 50%;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, calc(100vw - 24px));
+  max-height: min(460px, calc(100vh - 104px));
+  padding: 8px;
+  transform: translateX(-50%);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  -webkit-app-region: no-drag;
+}
+
+.palette-field {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--accent);
+  border-radius: 9px;
+}
+
+.palette-inside {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.palette-field input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.palette-list {
+  min-height: 0;
+  margin-top: 6px;
+  overflow-y: auto;
+}
+
+.palette-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  cursor: default;
+}
+
+.palette-row:hover {
+  background: color-mix(in srgb, var(--hover) 55%, transparent);
+}
+
+.palette-row.is-at {
+  background: var(--hover);
+}
+
+/* Between what was run last and the rest */
+.palette-rule {
+  margin: 5px 10px;
+  border-top: 1px solid var(--border);
+}
+
+.palette-group {
+  flex: 0 0 82px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.palette-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-label mark {
+  background: none;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.palette-note,
+.palette-value {
+  flex: none;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.palette-row svg {
+  flex: none;
+  color: var(--text-secondary);
+}
+
+.palette-row kbd,
+.palette-entry kbd {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.palette-entry > span {
+  flex: 1;
+}
+
+.palette-empty {
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* The new value of a setting nothing on screen shows */
+.palette-said {
+  position: fixed;
+  top: 88px;
+  left: 50%;
+  z-index: 150;
+  padding: 7px 14px;
+  transform: translateX(-50%);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font-size: 12.5px;
+  pointer-events: none;
+}
+
+/* A finger needs taller rows */
+html.touch-ui .palette-row {
+  min-height: 44px;
+}
