@@ -21,6 +21,7 @@ import PdfViewer from './components/PdfViewer'
 import Welcome from './components/Welcome'
 import FileAccessNotice from './components/FileAccessNotice'
 import News from './components/News'
+import CommandPalette from './components/CommandPalette'
 import { DEFAULT_SETTINGS as FALLBACK_SETTINGS } from '../../shared/defaults'
 
 // Single-document shell for the browser-extension target. Each PDF lives in its
@@ -456,6 +457,7 @@ export default function ExtensionApp(): React.JSX.Element {
         />
       )}
       <News quiet={!!extUpdate} />
+      <CommandPalette settings={settings} look={look} onSettingsChange={updateSettings} />
       {extUpdate && (
         <div className="update-toast" role="status">
           <div className="update-toast-text">

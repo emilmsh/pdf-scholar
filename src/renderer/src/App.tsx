@@ -33,6 +33,8 @@ import { answerToolRequest, pathKey, registerToolShell } from './tool-bridge'
 import { movedFromLabel, positionFor, reportIdentity } from './doc-identity'
 import { errorText, setLanguage, t, useLang } from './i18n'
 import { commandForEvent, isKeyboardCaptured, setKeymapOverrides } from './keymap'
+import type { CommandId } from './keymap'
+import { registerCommandHost } from './command-host'
 import { isDarkMode, themeFor } from '../../shared/themes'
 import { MODE_LABELS, themeLabel } from './components/ThemePicker'
 import { applyTheme, themeLook } from './theme-tune'
@@ -43,6 +45,7 @@ import { emitLocalDocEvent } from './local-doc-events'
 import { browserCurrentBytes } from './annotation-engine-browser'
 import PdfViewer from './components/PdfViewer'
 import News from './components/News'
+import CommandPalette from './components/CommandPalette'
 import AiToolsDialog, { onOpenAiTools } from './components/AiToolsDialog'
 import { runNotesBackfill } from './notes-backfill'
 import TabBar from './components/TabBar'
@@ -1332,10 +1335,116 @@ export default function App(): React.JSX.Element {
     if (atLibrary || tabs.length === 0) refreshRecents()
   }, [atLibrary, tabs.length, refreshRecents])
 
-  // Shell-level shortcuts (tabs, windows, opening a file). Which keys reach
+  // Shell-level commands (tabs, windows, opening a file). Which keys reach
   // them is keymap.ts's business — this only says what each command does. The
   // shipped bindings are the ones they always had: Ctrl+Tab cycles (Ctrl on mac
   // too, Cmd+Tab being the OS app switcher), Cmd/Ctrl+W closes, Cmd/Ctrl+O opens.
+  // False = nothing was done, and the key is left to whoever else wants it.
+  const runShellCommand = useCallback((command: CommandId): boolean => {
+    const moveActiveTab = (delta: -1 | 1): boolean => {
+      const id = activeIdRef.current
+      if (!id || !tabsRef.current.some((t) => t.id === id)) return false
+      // One step, into and out of groups as the browsers do (stepTab)
+      setTabs((prev) => stepTab(prev, tabGroupsRef.current, id, delta))
+      return true
+    }
+    switch (command) {
+      case 'tab.next':
+        cycleTab(1)
+        return true
+      case 'tab.prev':
+        cycleTab(-1)
+        return true
+      case 'tab.close':
+        // Read the active id from a ref, not a setActiveId updater: closing runs
+        // its own setActiveId to pick the neighbour, and returning `current` from
+        // an outer updater would clobber that and leave no active tab.
+        // Nothing to close from the library: activeId still names the document
+        // you will return to, and closing it from there would shut a document
+        // you are not even looking at.
+        if (activeIdRef.current && !atLibraryRef.current) closeTab(activeIdRef.current)
+        return true
+      case 'tab.reopen':
+        void reopenClosedTab()
+        return true
+      case 'window.new':
+        bridge.newWindow()
+        return true
+      case 'file.open':
+        void openDialog()
+        return true
+      // Light ↔ dark, each in its own theme. App-level, not the viewer's
+      // switch: the theme is an app setting and the key must work with no
+      // document open. 'auto' is not a third stop — it always shows one of
+      // the two, so a stop for it would be a press that changes nothing on
+      // screen. The key LEAVES auto for the half auto is not showing, and the
+      // press that would land on the half it does show goes home to it.
+      case 'view.cycleTheme': {
+        const s = settingsRef.current
+        const systemDark = systemDarkRef.current
+        const dark = !isDarkMode(s.themeMode, systemDark)
+        const flipped: ThemeMode = dark ? 'dark' : 'light'
+        const home = leftAutoRef.current === s.themeMode && dark === systemDark
+        const next = home ? 'auto' : flipped
+        leftAutoRef.current = s.themeMode === 'auto' ? flipped : null
+        updateSettings({ themeMode: next })
+        flashThemeName(`${t(MODE_LABELS[next])} · ${themeLabel(themeFor(s, dark))}`)
+        return true
+      }
+      // Moving the active tab — the browser shortcut for the same thing
+      case 'tab.moveLeft':
+        return moveActiveTab(-1)
+      case 'tab.moveRight':
+        return moveActiveTab(1)
+      case 'tab.pin': {
+        const id = activeIdRef.current
+        const tab = tabsRef.current.find((x) => x.id === id)
+        if (!tab || atLibraryRef.current) return false
+        pinTab(tab.id, !tab.pinned)
+        return true
+      }
+      case 'tab.duplicate': {
+        const id = activeIdRef.current
+        if (!id || atLibraryRef.current) return false
+        void duplicateTab(id)
+        return true
+      }
+      case 'tab.search':
+        if (tabsRef.current.length === 0) return false
+        setTabListSignal((n) => n + 1)
+        return true
+      case 'tab.goto1':
+      case 'tab.goto2':
+      case 'tab.goto3':
+      case 'tab.goto4':
+      case 'tab.goto5':
+      case 'tab.goto6':
+      case 'tab.goto7':
+      case 'tab.goto8':
+      case 'tab.last': {
+        // A number past the last tab does nothing, as in the browsers. The
+        // numbers count the tabs the strip shows.
+        const list = visibleTabs(tabsRef.current, tabGroupsRef.current)
+        const target = command === 'tab.last' ? list[list.length - 1] : list[Number(command.slice('tab.goto'.length)) - 1]
+        if (!target) return false
+        goToTab(target.id)
+        return true
+      }
+      case 'doc.copyPath': {
+        const tab = tabsRef.current.find((x) => x.id === activeIdRef.current)
+        if (!tab || atLibraryRef.current) return false
+        void navigator.clipboard
+          ?.writeText(tab.payload.path)
+          .then(() => flashNotice(t('doc.pathCopied'), 1400))
+          .catch(() => {})
+        return true
+      }
+      default:
+        // Every other command belongs to the viewer, which has its own listener
+        return false
+    }
+  }, [cycleTab, closeTab, reopenClosedTab, duplicateTab, openDialog, pinTab, updateSettings, flashThemeName, flashNotice, goToTab])
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       // The shortcuts dialog is recording a chord — every key belongs to it
@@ -1343,127 +1452,45 @@ export default function App(): React.JSX.Element {
       const tag = (e.target as HTMLElement | null)?.tagName
       const typing = tag === 'INPUT' || tag === 'TEXTAREA'
       const command = commandForEvent(e, typing)
-      if (!command) return
-      const moveActiveTab = (delta: -1 | 1): void => {
-        const id = activeIdRef.current
-        if (!id || !tabsRef.current.some((t) => t.id === id)) return
-        e.preventDefault()
-        // One step, into and out of groups as the browsers do (stepTab)
-        setTabs((prev) => stepTab(prev, tabGroupsRef.current, id, delta))
-      }
-      switch (command) {
-        case 'tab.next':
-          e.preventDefault()
-          cycleTab(1)
-          break
-        case 'tab.prev':
-          e.preventDefault()
-          cycleTab(-1)
-          break
-        case 'tab.close':
-          e.preventDefault()
-          // Read the active id from a ref, not a setActiveId updater: closing runs
-          // its own setActiveId to pick the neighbour, and returning `current` from
-          // an outer updater would clobber that and leave no active tab.
-          // Nothing to close from the library: activeId still names the document
-          // you will return to, and closing it from there would shut a document
-          // you are not even looking at.
-          if (activeIdRef.current && !atLibraryRef.current) closeTab(activeIdRef.current)
-          break
-        case 'tab.reopen':
-          e.preventDefault()
-          void reopenClosedTab()
-          break
-        case 'window.new':
-          e.preventDefault()
-          bridge.newWindow()
-          break
-        case 'file.open':
-          e.preventDefault()
-          void openDialog()
-          break
-        // Light ↔ dark, each in its own theme. App-level, not the viewer's
-        // switch: the theme is an app setting and the key must work with no
-        // document open. 'auto' is not a third stop — it always shows one of
-        // the two, so a stop for it would be a press that changes nothing on
-        // screen. The key LEAVES auto for the half auto is not showing, and the
-        // press that would land on the half it does show goes home to it.
-        case 'view.cycleTheme': {
-          e.preventDefault()
-          const s = settingsRef.current
-          const systemDark = systemDarkRef.current
-          const dark = !isDarkMode(s.themeMode, systemDark)
-          const flipped: ThemeMode = dark ? 'dark' : 'light'
-          const home = leftAutoRef.current === s.themeMode && dark === systemDark
-          const next = home ? 'auto' : flipped
-          leftAutoRef.current = s.themeMode === 'auto' ? flipped : null
-          updateSettings({ themeMode: next })
-          flashThemeName(`${t(MODE_LABELS[next])} · ${themeLabel(themeFor(s, dark))}`)
-          break
-        }
-        // Moving the active tab — the browser shortcut for the same thing
-        case 'tab.moveLeft':
-          moveActiveTab(-1)
-          break
-        case 'tab.moveRight':
-          moveActiveTab(1)
-          break
-        case 'tab.pin': {
-          const id = activeIdRef.current
-          const tab = tabsRef.current.find((x) => x.id === id)
-          if (!tab || atLibraryRef.current) break
-          e.preventDefault()
-          pinTab(tab.id, !tab.pinned)
-          break
-        }
-        case 'tab.duplicate': {
-          const id = activeIdRef.current
-          if (!id || atLibraryRef.current) break
-          e.preventDefault()
-          void duplicateTab(id)
-          break
-        }
-        case 'tab.search':
-          if (tabsRef.current.length === 0) break
-          e.preventDefault()
-          setTabListSignal((n) => n + 1)
-          break
-        case 'tab.goto1':
-        case 'tab.goto2':
-        case 'tab.goto3':
-        case 'tab.goto4':
-        case 'tab.goto5':
-        case 'tab.goto6':
-        case 'tab.goto7':
-        case 'tab.goto8':
-        case 'tab.last': {
-          // A number past the last tab does nothing, as in the browsers. The
-          // numbers count the tabs the strip shows.
-          const list = visibleTabs(tabsRef.current, tabGroupsRef.current)
-          const target = command === 'tab.last' ? list[list.length - 1] : list[Number(command.slice('tab.goto'.length)) - 1]
-          if (!target) break
-          e.preventDefault()
-          goToTab(target.id)
-          break
-        }
-        case 'doc.copyPath': {
-          const tab = tabsRef.current.find((x) => x.id === activeIdRef.current)
-          if (!tab || atLibraryRef.current) break
-          e.preventDefault()
-          void navigator.clipboard
-            ?.writeText(tab.payload.path)
-            .then(() => flashNotice(t('doc.pathCopied'), 1400))
-            .catch(() => {})
-          break
-        }
-        default:
-          // Every other command belongs to the viewer, which has its own listener
-          break
-      }
+      if (command && runShellCommand(command)) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [cycleTab, closeTab, reopenClosedTab, duplicateTab, openDialog, pinTab, updateSettings, flashThemeName, flashNotice, goToTab])
+  }, [runShellCommand])
+
+  // The same commands, for the palette
+  useEffect(
+    () =>
+      registerCommandHost({
+        can: (id) => {
+          const inDocument = !atLibraryRef.current && tabsRef.current.some((x) => x.id === activeIdRef.current)
+          switch (id) {
+            case 'file.open':
+            case 'window.new':
+            case 'tab.reopen':
+            case 'view.cycleTheme':
+              return true
+            case 'tab.search':
+            case 'tab.last':
+              return tabsRef.current.length > 0
+            case 'tab.next':
+            case 'tab.prev':
+              return tabsRef.current.length > 1
+            case 'tab.close':
+            case 'tab.pin':
+            case 'tab.duplicate':
+            case 'tab.moveLeft':
+            case 'tab.moveRight':
+            case 'doc.copyPath':
+              return inDocument
+            default:
+              return false
+          }
+        },
+        run: (id) => void runShellCommand(id)
+      }),
+    [runShellCommand]
+  )
 
   const onDrop = useCallback(
     async (e: React.DragEvent) => {
@@ -1676,6 +1703,7 @@ export default function App(): React.JSX.Element {
         )}
       </div>
       <News quiet={!!update} />
+      <CommandPalette settings={settings} look={look} onSettingsChange={updateSettings} />
       {isElectron && update && (
         <div className="update-toast" role="status">
           <div className="update-toast-text">

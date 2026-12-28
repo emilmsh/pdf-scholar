@@ -80,6 +80,8 @@ export type CommandId =
   | 'zoom.fitToggle'
   | 'zoom.fitWidth'
   | 'zoom.fitPage'
+  // The command palette
+  | 'app.palette'
   // Panels
   | 'panel.toc'
   | 'panel.ai'
@@ -287,6 +289,9 @@ const REGISTRY: readonly Command[] = [
   { id: 'panel.ai', category: 'panels', labelKey: 'keys.panelAi', defaults: ['a'] },
 
   // ---------- Search ----------
+  // VS Code's two chords for it (Emil, 2026-12-28). Not Obsidian's Ctrl+P:
+  // that prints, here as in every other PDF reader.
+  { id: 'app.palette', category: 'search', labelKey: 'keys.palette', defaults: ['mod+shift+p', 'f1'], whileTyping: true },
   { id: 'search.open', category: 'search', labelKey: 'keys.searchOpen', defaults: ['mod+f'], whileTyping: true },
   { id: 'search.next', category: 'search', labelKey: 'keys.searchNext', defaults: ['f3'], whileTyping: true },
   { id: 'search.prev', category: 'search', labelKey: 'keys.searchPrev', defaults: ['shift+f3'], whileTyping: true },

@@ -852,6 +852,14 @@ regressions are treated as bugs, not as acceptable platform lag.
     the owner's write bit; «Save to original» clears it, and nothing else about
     who may read the file changes. The extension writes through the browser,
     which refuses such a file itself.
+40. **The command palette offers what its platform can do**
+    (`src/renderer/src/components/CommandPalette.tsx`). The same window, the
+    same search and the same keys everywhere (Ctrl/Cmd+Shift+P, F1). The
+    extension has no tab strip and no shell commands of its own, so those are
+    not in its list. In Edge and Chrome Ctrl+Shift+P is also the system's
+    print dialog: the extension's page asks for the chord first and stops it
+    there, but whether the browser lets go of it is NOT yet tried in either.
+    The gear menu's row opens the palette without a key.
 
 ## Maintenance rules
 

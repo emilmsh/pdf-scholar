@@ -51,6 +51,8 @@ import { useDocumentDrag } from './useDocumentDrag'
 import { modelSupportsImages, prettyModelName } from './ai-models'
 import { commandForEvent, isKeyboardCaptured, shortcutLabel } from '../keymap'
 import type { CommandId } from '../keymap'
+import { registerCommandHost } from '../command-host'
+import type { CommandHost } from '../command-host'
 import { READ_ALOUD } from '../flags'
 import {
   FREETEXT_SIZE,
@@ -623,6 +625,35 @@ const TOOLBAR_SLIDE_MS = 220
  *  toolbar's own listener swallows it before this handler — it reports
  *  through onPageFieldShortcut instead. */
 const ARMS_A_MODE: ReadonlySet<CommandId> = new Set<CommandId>(['nav.hand'])
+
+/** The commands this component runs whatever state the document is in; the rest
+ *  of its commands say for themselves when they can (viewerCan) */
+const VIEWER_COMMANDS: ReadonlySet<CommandId> = new Set<CommandId>([
+  'file.saveAs',
+  'file.print',
+  'nav.prevPage',
+  'nav.nextPage',
+  'nav.hand',
+  'doc.bookmark',
+  'search.open',
+  'zoom.in',
+  'zoom.out',
+  'zoom.actual',
+  'zoom.fitToggle',
+  'zoom.fitWidth',
+  'zoom.fitPage',
+  'view.fullscreen',
+  'view.present',
+  'view.rotateRight',
+  'view.rotateLeft',
+  'view.paged',
+  'view.split',
+  'view.marginNotes',
+  'view.togglePin',
+  'panel.toc',
+  'panel.ai',
+  'annot.toggleHidden'
+])
 
 export default function PdfViewer({
   payload,
@@ -3409,7 +3440,10 @@ export default function PdfViewer({
         const focus = document.activeElement
         const inUse =
           !!wrap &&
-          ((focus instanceof HTMLInputElement && wrap.contains(focus)) || wrap.matches(':hover'))
+          ((focus instanceof HTMLInputElement && wrap.contains(focus)) ||
+            wrap.matches(':hover') ||
+            // A menu the command palette opened, the pointer elsewhere
+            wrap.querySelector('.theme-menu') !== null)
         if (inUse) arm()
         else setToolbarPeek(false)
       }, KEY_PEEK_MS)
@@ -7930,6 +7964,8 @@ export default function PdfViewer({
   // once per tab activation.
   const onKeyDownRef = useRef<(e: KeyboardEvent) => void>(() => {})
   const onMouseNavRef = useRef<(e: MouseEvent) => void>(() => {})
+  /** What the command palette may ask of this viewer, read when it asks */
+  const commandHostRef = useRef<CommandHost | null>(null)
 
   onKeyDownRef.current = (e: KeyboardEvent): void => {
     // The shortcuts dialog is recording a chord — every key belongs to it, or
@@ -7985,54 +8021,54 @@ export default function PdfViewer({
 
     const command = commandForEvent(e, isTyping)
     if (!command) return
+    // Menus, dialogs and native selects own their arrow keys — a page
+    // turning under an open menu is never what the keypress meant.
+    if (command === 'nav.prevPage' || command === 'nav.nextPage') {
+      const target = e.target instanceof HTMLElement ? e.target : null
+      if (
+        target &&
+        (target.tagName === 'SELECT' ||
+          target.closest('[role="menu"],[role="dialog"],[role="listbox"]'))
+      )
+        return
+    }
+    // A key that ran a command is ours alone: the browser also acting on it
+    // (Ctrl+S offering to save the viewer page, Ctrl+F opening its own find
+    // bar) is never wanted
+    if (runViewerCommand(command)) e.preventDefault()
+  }
+
+  /** What each of the viewer's commands does, for the keyboard and the command
+   *  palette alike. False = it was not ours, or there was nothing to do it to. */
+  const runViewerCommand = (command: CommandId): boolean => {
     // A shortcut that arms a mode shows the (tucked) toolbar where the mode
     // is lit — before the switch, so a tool key that ends up arming nothing
     // (AI off for the snip) still shows the reader where the press went
     if (ARMS_A_MODE.has(command) || command.startsWith('tool.')) revealToolbarKey()
-    // Every case below preventDefaults: reaching here means the keypress WAS a
-    // bound command, and letting the browser also act on it (Ctrl+S offering to
-    // save the viewer page, Ctrl+F opening its own find bar) is never wanted.
-    // The two exceptions return early instead, before consuming the key.
     switch (command) {
       case 'view.fullscreen':
-        e.preventDefault()
         toggleFullscreen()
-        break
+        return true
       case 'edit.undo':
-        e.preventDefault()
         void performUndoRedo('undo')
-        break
+        return true
       case 'edit.redo':
-        e.preventDefault()
         void performUndoRedo('redo')
-        break
+        return true
       case 'nav.back':
-        e.preventDefault()
         goBack()
-        break
+        return true
       case 'nav.forward':
-        e.preventDefault()
         goForward()
-        break
+        return true
       case 'nav.prevPage':
       case 'nav.nextPage': {
-        // Menus, dialogs and native selects own their arrow keys — a page
-        // turning under an open menu is never what the keypress meant.
-        const target = e.target instanceof HTMLElement ? e.target : null
-        if (
-          target &&
-          (target.tagName === 'SELECT' ||
-            target.closest('[role="menu"],[role="dialog"],[role="listbox"]'))
-        )
-          return
-        e.preventDefault()
         handleForRef.current(activePaneRef.current)?.flipPage(
           command === 'nav.nextPage' ? 1 : -1
         )
-        break
+        return true
       }
       case 'file.save':
-        e.preventDefault()
         // Save over the current file when there is something to save. Desktop
         // and the extension both write in place (the extension via a retained
         // File System Access handle — its first save may prompt once for write
@@ -8047,144 +8083,116 @@ export default function PdfViewer({
         // download where pickers are missing. Edge's built-in viewer sets that bar.
         if (dirty || (!isElectron && !isExtension)) void saveDocument()
         else if (isExtension && isRemoteSource(payload.path)) void saveDocumentAs()
-        break
+        return true
       case 'file.saveAs':
-        e.preventDefault()
         void saveDocumentAs()
-        break
+        return true
       case 'file.print':
-        e.preventDefault()
         printDocument()
-        break
+        return true
       case 'annot.delete': {
         // With nothing selected the key is not ours — Backspace must stay
         // whatever the browser makes of it.
         const target = selected ?? annotPopover
-        if (!target) return
-        e.preventDefault()
+        if (!target) return false
         const record = (docCtxFor(target.doc)?.annotsOf(target.pageNumber) ?? []).find(
           (r) => r.id === target.localId
         )
         if (record) removeAnnotation(target.pageNumber, record, target.doc)
-        break
+        return true
       }
       case 'search.open':
-        e.preventDefault()
         openSearch()
-        break
+        return true
       case 'search.next':
-        e.preventDefault()
         searchStep(1)
-        break
+        return true
       case 'search.prev':
-        e.preventDefault()
         searchStep(-1)
-        break
+        return true
       // The zoom family follows the ACTIVE column, like rotate/spread/page-turn
       // above — 'w' with the right column active used to re-fit the left one
       // (feedback, 2026-09-02). Same routing the toolbar's centre cluster uses.
       case 'zoom.in':
-        e.preventDefault()
         if (activePaneRef.current === 'b')
           paneBZoom(clamp(paneBScaleRef.current * 1.15, ZOOM_MIN, ZOOM_MAX), 'custom')
         else manualZoom(scaleRef.current * 1.15)
-        break
+        return true
       case 'zoom.out':
-        e.preventDefault()
         if (activePaneRef.current === 'b')
           paneBZoom(clamp(paneBScaleRef.current / 1.15, ZOOM_MIN, ZOOM_MAX), 'custom')
         else manualZoom(scaleRef.current / 1.15)
-        break
+        return true
       case 'zoom.actual':
         // Actual size (100%), matching standard PDF-reader convention
-        e.preventDefault()
         if (activePaneRef.current === 'b') paneBZoom(1, 'custom')
         else manualZoom(1)
-        break
+        return true
       case 'zoom.fitToggle':
-        e.preventDefault()
         if (activePaneRef.current === 'b') setPaneBFit(paneBFitRef.current === 'width' ? 'page' : 'width')
         else if (fitTarget === 'page') fitPage()
         else fitWidth()
-        break
+        return true
       case 'zoom.fitWidth':
-        e.preventDefault()
         if (activePaneRef.current === 'b') setPaneBFit('width')
         else fitWidth()
-        break
+        return true
       case 'zoom.fitPage':
-        e.preventDefault()
         if (activePaneRef.current === 'b') setPaneBFit('page')
         else fitPage()
-        break
+        return true
       case 'view.rotateRight':
-        e.preventDefault()
         rotateView(1)
-        break
+        return true
       case 'view.rotateLeft':
-        e.preventDefault()
         rotateView(-1)
-        break
+        return true
       case 'view.spread':
-        e.preventDefault()
         toggleSpread()
-        break
+        return true
       case 'view.coverPage':
-        e.preventDefault()
         toggleCoverPage()
-        break
+        return true
       case 'view.paged':
-        e.preventDefault()
         togglePaged()
-        break
+        return true
       case 'view.present':
-        e.preventDefault()
         enterPresentation()
-        break
+        return true
       case 'view.split':
-        e.preventDefault()
         toggleSplit()
-        break
+        return true
       case 'view.swapPanes':
-        e.preventDefault()
         swapPanes()
-        break
+        return true
       case 'view.marginNotes':
-        e.preventDefault()
         toggleMarginNotes()
-        break
+        return true
       case 'view.togglePin':
-        e.preventDefault()
         togglePin()
-        break
+        return true
       case 'view.readAloud':
-        if (!READ_ALOUD) return
-        e.preventDefault()
+        if (!READ_ALOUD) return false
         if (readAloud === 'closed') void startReadAloud()
         else stopReadAloud()
-        break
+        return true
       case 'panel.toc':
-        e.preventDefault()
         setTocPinned((o) => !o)
-        break
+        return true
       case 'panel.ai':
-        e.preventDefault()
         setAiPinned((o) => !o)
-        break
+        return true
       case 'annot.toggleHidden':
-        e.preventDefault()
         setAnnotsHidden((h) => !h)
-        break
+        return true
       case 'doc.bookmark':
         // Bokmerke / bookmark the page you are reading. Also reachable from the
         // sidebar tab, which is where the shortcut is advertised.
-        e.preventDefault()
         toggleBookmark(currentPageRef.current)
-        break
+        return true
       case 'nav.hand':
-        e.preventDefault()
         toggleHandTool()
-        break
+        return true
       // Tools toggle: the bound key arms the tool, and pressing it again puts it
       // down — the same thing clicking its toolbar button twice does.
       case 'tool.pen':
@@ -8195,42 +8203,116 @@ export default function PdfViewer({
       case 'tool.circle':
       case 'tool.line':
       case 'tool.arrow': {
-        e.preventDefault()
         const tool = command.slice('tool.'.length) as DrawToolType
         selectTool(activeTool === tool ? null : tool)
-        break
+        return true
       }
       case 'tool.highlight':
       case 'tool.underline':
       case 'tool.strikeout':
       case 'tool.squiggly': {
-        e.preventDefault()
         const tool = command.slice('tool.'.length) as MarkupToolType
         selectMarkupTool(markupTool === tool ? null : tool)
-        break
+        return true
       }
       case 'tool.note':
-        e.preventDefault()
         toggleNotePlacing()
-        break
+        return true
       case 'tool.signature':
-        e.preventDefault()
         // The same one-click behaviour the toolbar button has: arm the
         // signature you have, open the pad if you have none, disarm if it is
         // already armed. A keyboard route that only ever opened the pad would
         // be a different feature wearing the same name.
         onSignaturePrimary()
-        break
+        return true
       case 'tool.snip':
-        e.preventDefault()
         // Dead-man switch on: don't arm a tool whose whole purpose is a request
-        if (aiAccessRef.current === 'off') break
+        if (aiAccessRef.current === 'off') return true
         if (snip) setSnip(null)
         else armSnip('quick')
-        break
+        return true
       default:
         // A shell command (tabs, windows, opening a file) — App owns those
-        break
+        return false
+    }
+  }
+  commandHostRef.current = {
+    // The presentation has the window to itself
+    can: (id) => !presentation && viewerCan(id),
+    run: (id) => void runViewerCommand(id),
+    isOn: (id) => {
+      switch (id) {
+        case 'view.fullscreen':
+          return fullscreen
+        case 'view.spread':
+          return activePane === 'b' ? paneBSpread : spread
+        case 'view.coverPage':
+          return activePane === 'b' ? paneBCover : coverPage
+        case 'view.paged':
+          return paged
+        case 'view.split':
+          return splitOpen
+        case 'view.marginNotes':
+          return marginNotes
+        case 'panel.toc':
+          return tocPinned
+        case 'panel.ai':
+          return aiPinned
+        case 'nav.hand':
+          return handTool
+        default:
+          return undefined
+      }
+    },
+    extras: () =>
+      marginNotes
+        ? [
+            {
+              id: 'margin.side',
+              group: t('keys.catView'),
+              label: t('palette.marginSide'),
+              value: t(marginView.side === 'left' ? 'margin.sideLeft' : 'margin.sideRight'),
+              options: (['left', 'right'] as const).map((side) => ({
+                id: `margin.side.${side}`,
+                group: t('keys.catView'),
+                label: t(side === 'left' ? 'margin.sideLeft' : 'margin.sideRight'),
+                current: marginView.side === side,
+                run: () => setMarginSide(side)
+              }))
+            }
+          ]
+        : []
+  }
+  function viewerCan(id: CommandId): boolean {
+    switch (id) {
+      case 'edit.undo':
+        return undoDepths.undo > 0
+      case 'edit.redo':
+        return undoDepths.redo > 0
+      case 'nav.back':
+        return activeNav.back.length > 0
+      case 'nav.forward':
+        return activeNav.forward.length > 0
+      case 'file.save':
+        return dirty || (!isElectron && !isExtension) || (isExtension && isRemoteSource(payload.path))
+      case 'annot.delete':
+        return !!(selected ?? annotPopover)
+      case 'search.next':
+      case 'search.prev':
+        return (searchMode === 'ai' ? semantic.hits : searchMatches).length > 0
+      case 'view.spread':
+        return !splitOpen
+      case 'view.coverPage':
+        return activePane === 'b' ? paneBSpread : spread
+      case 'view.swapPanes':
+        return splitOpen
+      case 'view.readAloud':
+        return READ_ALOUD
+      case 'tool.snip':
+        return !xfaDoc && aiAccess !== 'off'
+      default:
+        if (id.startsWith('tool.')) return !xfaDoc
+        return VIEWER_COMMANDS.has(id)
     }
   }
 
@@ -8253,7 +8335,14 @@ export default function PdfViewer({
     const onMouseNav = (e: MouseEvent): void => onMouseNavRef.current(e)
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('mouseup', onMouseNav)
+    const unregister = registerCommandHost({
+      can: (id) => commandHostRef.current?.can(id) ?? false,
+      run: (id) => commandHostRef.current?.run(id),
+      isOn: (id) => commandHostRef.current?.isOn?.(id),
+      extras: () => commandHostRef.current?.extras?.() ?? []
+    })
     return () => {
+      unregister()
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('mouseup', onMouseNav)
     }
@@ -8508,6 +8597,7 @@ export default function PdfViewer({
         className={`toolbar-wrap${toolbarVisible ? '' : ' tucked'}`}
       >
         <Toolbar
+          active={active}
           authorFieldAsk={authorFieldAsk}
           page={currentPage}
           pageCount={sizes.length}

@@ -2,6 +2,11 @@
 
 # What’s new in PDF Scholar
 
+## 0.98.0 – 2026-12-28
+
+- Find commands and settings by typing: press <kbd>Ctrl+Shift+P</kbd>, or choose **Find a command …** in the settings menu.
+- Find commands and settings by typing: choose **Find a command …** in the settings menu. *(Browser extension)*
+
 ## 0.97.2 – 2026-12-27
 
 - When an AI tool cites a passage on a scanned page through **Read together**, it is now told that the words could not be checked, not that they are missing, also when other pages of the PDF have text.
