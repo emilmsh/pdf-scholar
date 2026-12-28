@@ -8822,6 +8822,7 @@ export default function PdfViewer({
         }
       >
         <Sidebar
+          darkText={look.inverted}
           open={tocVisible}
           pdf={pdf}
           sizes={sizes}
@@ -8932,6 +8933,7 @@ export default function PdfViewer({
                     annotations={annots.get(pageNumber) ?? EMPTY_ANNOTS}
                     hideAnnots={annotsHidden}
                     keepImageColors={keepImageColors}
+                    darkText={look.inverted}
                     selectedId={
                       selected?.pageNumber === pageNumber && selected.doc !== 'split'
                         ? selected.localId
@@ -9059,6 +9061,7 @@ export default function PdfViewer({
                 annots={sessionB ? sessionB.annots : annots}
                 annotsHidden={annotsHidden}
                 keepImageColors={keepImageColors}
+                darkText={look.inverted}
                 onTabDrop={
                   onRequestOpenInSplit ? (path) => dropDocIntoSplit(path, 'b', null) : undefined
                 }
@@ -9391,6 +9394,7 @@ export default function PdfViewer({
       {/* Hover previews of in-document links (issue #31) — listens on the
           viewer root, so both columns get them with no per-page wiring */}
       <LinkPreview
+        darkText={look.inverted}
         hostRef={viewerRootRef}
         enabled={settings.linkPreview && active}
         delayMs={linkPreviewDelayMs(settings.linkPreviewDelay)}
@@ -9530,6 +9534,7 @@ export default function PdfViewer({
       {toast && <div className="toast">{toast}</div>}
       {presentation && pdf && sizes.length > 0 && (
         <PresentationMode
+          darkText={look.inverted}
           pdf={pdf}
           sizes={sizes}
           initialPage={currentPage}

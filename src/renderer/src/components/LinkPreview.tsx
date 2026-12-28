@@ -36,6 +36,7 @@ import type { OpsTable } from '../image-regions'
 import { useDismissable } from '../useDismissable'
 import { useResizable } from '../useResizable'
 import type { BoxSize } from '../useResizable'
+import { prepareDarkText } from '../dark-text'
 import { t } from '../i18n'
 import { bridge } from '../bridge'
 import type { CitationAbstract, FileError } from '../../../shared/types'
@@ -88,6 +89,8 @@ import { findArxivId } from '../../../shared/abstract'
 import type { CardEntry, DestPoint, FamilyDest, Graphic, LineLink, LinkKind, LinkRecord, PdfBox, PreviewTarget } from '../link-preview'
 
 interface Props {
+  /** The theme turns the page over (dark-text.ts) */
+  darkText: boolean
   /** The viewer's root: only links inside it are this component's */
   hostRef: React.RefObject<HTMLElement | null>
   enabled: boolean
@@ -195,11 +198,12 @@ async function renderPage(
   pdf: PDFDocumentProxy,
   pageIndex: number,
   scale: number,
-  rotation: number
+  rotation: number,
+  darkText: boolean
 ): Promise<{ canvas: HTMLCanvasElement; w: number; h: number; viewport: import('pdfjs-dist').PageViewport }> {
   const page = await pdf.getPage(pageIndex + 1)
   const viewport = page.getViewport({ scale, rotation: (page.rotate + rotation) % 360 })
-  const key = `${pageIndex}@${scale.toFixed(3)}r${rotation}`
+  const key = `${pageIndex}@${scale.toFixed(3)}r${rotation}${darkText ? 'd' : ''}`
   let cache = pageCache.get(pdf)
   if (!cache) pageCache.set(pdf, (cache = new Map()))
   const hit = cache.get(key)
@@ -216,6 +220,7 @@ async function renderPage(
   canvas.width = Math.floor(viewport.width * dpr)
   canvas.height = Math.floor(viewport.height * dpr)
   canvas.className = 'link-preview-canvas'
+  if (darkText) prepareDarkText(canvas)
   await page.render({
     canvas,
     viewport,
@@ -226,10 +231,12 @@ async function renderPage(
   return { canvas, w: viewport.width, h: viewport.height, viewport }
 }
 
-export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React.JSX.Element | null {
+export default function LinkPreview({ hostRef, enabled, delayMs, darkText }: Props): React.JSX.Element | null {
   const [open, setOpen] = useState<Open | null>(null)
   const openRef = useRef<Open | null>(null)
   openRef.current = open
+  const darkTextRef = useRef(darkText)
+  darkTextRef.current = darkText
   const boxRef = useRef<HTMLDivElement>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
   const armTimer = useRef<number | null>(null)
@@ -532,7 +539,7 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
     }
     if (mine !== seq.current || (dangling && target.kind !== 'footnote')) return
     const [img, captionAbove] = await Promise.all([
-      renderPage(rec.pdf, target.pageIndex, scale, rec.rotation),
+      renderPage(rec.pdf, target.pageIndex, scale, rec.rotation, darkTextRef.current),
       target.kind === 'figure' && target.y !== null
         ? destOnFigureCaption(rec.pdf, target.pageIndex, target.y)
         : Promise.resolve(false)
@@ -685,7 +692,7 @@ export default function LinkPreview({ hostRef, enabled, delayMs }: Props): React
   }
   const rescaleTo = async (o: Open, scale: number): Promise<void> => {
     if (!o.canvas || scale === o.scale) return
-    const img = await renderPage(o.rec.pdf, o.pageIndex, scale, o.rec.rotation)
+    const img = await renderPage(o.rec.pdf, o.pageIndex, scale, o.rec.rotation, darkTextRef.current)
     if (openRef.current !== o) return
     const k = scale / o.scale
     const sc = scrollerRef.current

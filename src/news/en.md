@@ -1,5 +1,8 @@
 # What’s new in PDF Scholar
 
+## 0.98.1 2026-12-28
+- Text in dark mode and the dark themes is easier to read: the letters are as heavy as on the light page, without the coloured edges they could have on Windows.
+
 ## 0.98.0 2026-12-28
 - Find commands and settings by typing: press {key:app.palette}, or choose {ui:palette.open} in the settings menu. {desktop}
 - Find commands and settings by typing: choose {ui:palette.open} in the settings menu. {extension}

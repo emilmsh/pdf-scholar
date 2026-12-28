@@ -9,6 +9,7 @@ import { pageImageRects } from '../image-regions'
 import type { OpsTable } from '../image-regions'
 import { beginRender, chooseRenderDpr, endRender } from '../render-quality'
 import { PDFIUM_RENDER, renderPdfiumPage } from '../pdfium-renderer'
+import { prepareDarkText } from '../dark-text'
 import { t } from '../i18n'
 import { penNear } from '../pen-input'
 import { cleanAttachmentName } from '../../../shared/attachments'
@@ -98,6 +99,9 @@ interface Props {
   /** Night themes: draw the page's raster-image regions again, unfiltered, so
    *  photos and figures keep their original colours while the page inverts */
   keepImageColors: boolean
+  /** The theme turns the page over: draw its text for light ink on dark paper
+   *  (dark-text.ts) */
+  darkText: boolean
   /** Local id of the selected annotation on THIS page, or null — passed per
    *  page (not the whole `selected` object) so unrelated pages don't re-render */
   selectedId: string | null
@@ -199,6 +203,7 @@ function PdfPage({
   annotations,
   hideAnnots,
   keepImageColors,
+  darkText,
   selectedId,
   searchRects,
   searchAllRects,
@@ -257,6 +262,7 @@ function PdfPage({
     dpr: number
     rotation: ViewRotation
     hideAnnots: boolean
+    darkText: boolean
   } | null>(null)
   // Guards rasterInfo against a swapped document object (same component
   // instance, new pdf) — density bookkeeping must never outlive its document.
@@ -371,6 +377,7 @@ function PdfPage({
       canvas.height = Math.max(1, Math.round(cssHeight * dpr))
       const sx = canvas.width / viewport.width
       const sy = canvas.height / viewport.height
+      if (darkText && !PDFIUM_RENDER) prepareDarkText(canvas)
       // Time the raster so the controller learns this machine's throughput.
       // Only feed back clean, completed samples (pixels = 0 skips the sample).
       beginRender()
@@ -449,7 +456,7 @@ function PdfPage({
       } else {
         host.replaceChildren(canvas)
       }
-      rasterInfoRef.current = { scale, dpr, rotation, hideAnnots }
+      rasterInfoRef.current = { scale, dpr, rotation, hideAnnots, darkText }
       drawImageOverlay(canvas, page, viewport)
     }
 
@@ -561,7 +568,8 @@ function PdfPage({
         prev !== null &&
         host.firstElementChild instanceof HTMLCanvasElement &&
         prev.rotation === rotation &&
-        prev.hideAnnots === hideAnnots
+        prev.hideAnnots === hideAnnots &&
+        prev.darkText === darkText
       if (isZoomStep) {
         const have = prev.scale * prev.dpr
         const need = scale * baseDpr
@@ -588,7 +596,7 @@ function PdfPage({
     }
     // cssWidth/cssHeight: the box the bitmap is sized from — it moves without
     // `scale` when the window lands on a monitor of another pixel ratio
-  }, [pdf, docKey, pageNumber, scale, rotation, active, hideAnnots, keepImageColors, cssWidth, cssHeight])
+  }, [pdf, docKey, pageNumber, scale, rotation, active, hideAnnots, keepImageColors, darkText, cssWidth, cssHeight])
 
   // ---- Text layer + clickable links ----
   // Built ONCE per page/rotation, NOT per zoom. pdf.js v6 lays spans out in

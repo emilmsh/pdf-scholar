@@ -1,5 +1,8 @@
 # Nytt i PDF Scholar
 
+## 0.98.1 2026-12-28
+- Tekst i mørk modus og de mørke temaene er lettere å lese: Bokstavene er like kraftige som på den lyse siden, og uten fargekantene de kunne få på Windows.
+
 ## 0.98.0 2026-12-28
 - Finn kommandoer og innstillinger ved å skrive: trykk {key:app.palette}, eller velg {ui:palette.open} i innstillingsmenyen. {desktop}
 - Finn kommandoer og innstillinger ved å skrive: velg {ui:palette.open} i innstillingsmenyen. {extension}
