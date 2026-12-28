@@ -516,10 +516,7 @@ interface Props {
    *  splitDoc — the viewer closes the column when the prop goes null).
    *  Resolves to whether it actually closed, when the host can tell. */
   onRequestCloseSplitDoc?(): Promise<boolean> | void
-  /** Pane A was closed while pane B shows another file — that file takes over
-   *  the tab (App swaps the payload and remounts) */
-  onRequestPromoteSplitDoc?(): void
-  /** Ctrl+W in pane A while pane B shows another file: the column goes, both
+  /** Pane A was closed while pane B shows another file: the column goes, both
    *  documents stay — the other one comes forward in a tab of its own */
   onRequestSplitDocToTab?(): void
   /** Filled by the viewer in front: closes the column the reader is in and
@@ -693,7 +690,6 @@ export default function PdfViewer({
   splitDoc,
   onSplitDirtyChange,
   onRequestCloseSplitDoc,
-  onRequestPromoteSplitDoc,
   onRequestSplitDocToTab,
   closeColumnRef,
   goTo,
@@ -1114,8 +1110,6 @@ export default function PdfViewer({
   )
   const onRequestCloseSplitDocRef = useRef(onRequestCloseSplitDoc)
   onRequestCloseSplitDocRef.current = onRequestCloseSplitDoc
-  const onRequestPromoteSplitDocRef = useRef(onRequestPromoteSplitDoc)
-  onRequestPromoteSplitDocRef.current = onRequestPromoteSplitDoc
   const onRequestSplitDocToTabRef = useRef(onRequestSplitDocToTab)
   onRequestSplitDocToTabRef.current = onRequestSplitDocToTab
   const onRequestOpenInSplitRef = useRef(onRequestOpenInSplit)
@@ -1343,14 +1337,17 @@ export default function PdfViewer({
    * and then close the right one. What the reader sees is the half they wanted
    * to keep, now filling the window.
    */
+  const savePaneBPositionRef = useRef<() => void>(() => {})
   const closePane = useCallback((pane: PaneId) => {
-    // Foreign document in the column: closing the RIGHT half closes that
-    // document (guarded by App); closing the LEFT half keeps the other file —
-    // it takes over the tab (promote). Both route through App because both may
-    // need an unsaved-changes prompt for a whole document.
+    // Another file in the second column: closing that column closes the file's
+    // view (guarded by App); closing the first moves the file to its own tab,
+    // where the column stood, and this document keeps its tab.
     if (foreignRef.current) {
       if (pane === 'b') onRequestCloseSplitDocRef.current?.()
-      else onRequestPromoteSplitDocRef.current?.()
+      else {
+        savePaneBPositionRef.current()
+        onRequestSplitDocToTabRef.current?.()
+      }
       return
     }
     if (pane === 'b') {
@@ -1385,19 +1382,12 @@ export default function PdfViewer({
     })
   }, [paneBPage, rememberPaneB])
   // Ctrl+W takes the column the reader is in before it takes the tab
-  // (2026-12-28), and never a document that has a column left to stand in: with
-  // another file beside this one, closing THIS side moves that file to its tab.
-  // Unlike the column's own close button, which gives the tab to the other file.
-  const savePaneBPositionRef = useRef<() => void>(() => {})
+  // (2026-12-28), the way the column's own close button does.
   useEffect(() => {
     if (!active || !closeColumnRef) return
     closeColumnRef.current = () => {
       if (!splitOpenRef.current || presentationRef.current) return false
-      const pane = activePaneRef.current
-      if (foreignRef.current && pane === 'a' && onRequestSplitDocToTabRef.current) {
-        savePaneBPositionRef.current()
-        onRequestSplitDocToTabRef.current()
-      } else closePane(pane)
+      closePane(activePaneRef.current)
       return true
     }
     return () => {

@@ -753,6 +753,19 @@ try {
   )
   check('…on the page the column stood on', Number(stood) > 1 && now.page === stood, `${stood} -> ${now.page}`)
   await goTab(/vert/)
+  await dropRight(FILE_B)
+  await clickPane('a')
+  await evalIn(W, `
+    const b = [...ui.activeView().querySelectorAll('button')].find((x) => /^Lukk venstre kolonne/.test(x.title || ''));
+    if (!b) throw new Error('no close button on the first column');
+    click(b); await ui.settle(1500); return null`)
+  now = await look()
+  check(
+    'the first column’s own close button does the same',
+    now.panes.length === 1 && now.panes[0].dockey === FILE_B && now.tabs.length === 3 && /annen/.test(now.active),
+    JSON.stringify(now)
+  )
+  await goTab(/vert/)
   now = await look()
   check('…and the first document stands alone in its tab', now.panes.length === 1 && now.panes[0].dockey === FILE_A, JSON.stringify(now))
 

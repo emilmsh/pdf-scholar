@@ -713,53 +713,8 @@ export default function App(): React.JSX.Element {
     [openInSplit]
   )
 
-  /** Closing pane A while pane B shows a different file: the reader is keeping
-   *  the OTHER document, so it takes over the tab. If it already has a tab of
-   *  its own, the host tab simply closes and that tab comes forward. */
-  const promoteSplitDoc = useCallback(
-    async (tabId: string) => {
-      const tab = tabsRef.current.find((t) => t.id === tabId)
-      const split = tab?.splitDoc
-      if (!tab || !split) return
-      const yTab = tabsRef.current.find(
-        (t) => t.id !== tabId && t.payload.path === split.payload.path
-      )
-      if (yTab) {
-        // closeTabAwait handles both documents' guards (split prompt is
-        // skipped — Y's own tab keeps its draft alive)
-        const closed = await closeTabAwaitRef.current(tabId)
-        if (closed) goToTab(yTab.id)
-        return
-      }
-      // The host document leaves this window — guard its draft if this viewer
-      // is the last one showing it
-      if (dirtyTabsRef.current.has(tabId) && docRegistry.count(tab.payload.path) <= 1) {
-        const outcome = await confirmCloseVerdict(tab.payload.path, tab.payload.name)
-        if (outcome.verdict === 'cancel') {
-          reportCloseFailure(outcome)
-          return
-        }
-      }
-      const result = await bridge.readFile(split.payload.path)
-      if ('error' in result) return
-      const initialPosition = await positionFor(result)
-      docRegistry.release(tab.payload.path)
-      // The pane's acquire on Y carries over to the tab — no registry change
-      setTabs((prev) =>
-        prev.map((t) =>
-          t.id === tabId
-            ? { ...t, payload: result, initialPosition, epoch: t.epoch + 1, splitDoc: null }
-            : t
-        )
-      )
-      setTabDirty(tabId, false)
-      setSplitTabDirty(tabId, false)
-    },
-    [confirmCloseVerdict, reportCloseFailure, setTabDirty, setSplitTabDirty, goToTab]
-  )
-
-  /** Ctrl+W in pane A while pane B shows a different file: only the column
-   *  closes. That file comes forward in its own tab, at the place the column
+  /** Pane A closed (its button or Ctrl+W) while pane B shows a different file:
+   *  only the column closes. That file comes forward in its own tab, at the place the column
    *  stood, and the host's document keeps its tab. Nothing leaves the window,
    *  so there is nothing to ask about. */
   const splitDocToTab = useCallback(
@@ -851,10 +806,6 @@ export default function App(): React.JSX.Element {
     },
     [reallyCloseTab, confirmCloseVerdict, reportCloseFailure, closeSplitDoc]
   )
-  /** promoteSplitDoc needs closeTabAwait, which is declared after it — the ref
-   *  breaks the cycle the same way the viewer's late-bound refs do. */
-  const closeTabAwaitRef = useRef<(id: string) => Promise<boolean>>(() => Promise.resolve(false))
-  closeTabAwaitRef.current = closeTabAwait
 
   const closeTab = useCallback(
     (id: string) => {
@@ -1742,7 +1693,6 @@ export default function App(): React.JSX.Element {
                 splitDoc={tab.splitDoc}
                 onSplitDirtyChange={(dirty) => setSplitTabDirty(tab.id, dirty)}
                 onRequestCloseSplitDoc={() => closeSplitDoc(tab.id)}
-                onRequestPromoteSplitDoc={() => void promoteSplitDoc(tab.id)}
                 onRequestSplitDocToTab={() => void splitDocToTab(tab.id)}
                 closeColumnRef={closeColumnRef}
                 goTo={tab.goTo ?? null}
