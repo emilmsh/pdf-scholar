@@ -110,6 +110,12 @@ Press <kbd>S</kbd>. Each column has its own page, zoom and rotation. <kbd>Shift+
 
 <kbd>Ctrl</kbd>+click on a link in the document opens it in the other column.
 
+### Close a column
+
+*Desktop app*
+
+<kbd>Ctrl+W</kbd> closes the column you are in, and the tab stays. Press it again to close the tab.
+
 ### Read two documents side by side
 
 *Desktop app*

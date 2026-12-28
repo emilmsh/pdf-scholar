@@ -1534,7 +1534,7 @@ const nb = {
 
   'keys.tabNext': 'Neste fane',
   'keys.tabPrev': 'Forrige fane',
-  'keys.tabClose': 'Lukk fanen',
+  'keys.tabClose': 'Lukk fanen, eller kolonnen i delt visning',
   'keys.tabReopen': 'Gjenåpne sist lukkede fane',
   'keys.tabDuplicate': 'Dupliser fanen',
   'keys.tabMoveLeft': 'Flytt fanen mot venstre',
@@ -3053,7 +3053,7 @@ const en: Dict = {
 
   'keys.tabNext': 'Next tab',
   'keys.tabPrev': 'Previous tab',
-  'keys.tabClose': 'Close tab',
+  'keys.tabClose': 'Close the tab, or the column in split view',
   'keys.tabReopen': 'Reopen last closed tab',
   'keys.tabDuplicate': 'Duplicate tab',
   'keys.tabMoveLeft': 'Move tab left',

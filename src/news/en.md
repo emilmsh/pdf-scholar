@@ -1,5 +1,9 @@
 # What’s new in PDF Scholar
 
+## 0.98.5 2026-12-28
+- In split view, {key:tab.close} closes the column you are in, not the whole tab. {desktop}
+- Closing a column in split view leaves the document open in its tab. {desktop}
+
 ## 0.98.4 2026-12-28
 - In the command palette, the crosshair on a row, or Ctrl+Enter, opens the menu the setting is in and marks it. The right arrow opens a row with several choices, and the left arrow goes back.
 

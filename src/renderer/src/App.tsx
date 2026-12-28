@@ -86,6 +86,9 @@ interface OpenTab {
    *  file is read — so a long session costs a row of names at launch, not a
    *  row of parsed documents. See takeLazy for how it stops being lazy. */
   lazy: boolean
+  /** Where the viewer is asked to go: a split column on this document closed
+   *  and left its place to the tab. Null until then. */
+  goTo?: { page: number; offset: number } | null
   /** The tab group it belongs to (src/shared/tab-groups.ts), if any */
   groupId?: string | null
 }
@@ -710,50 +713,69 @@ export default function App(): React.JSX.Element {
     [openInSplit]
   )
 
-  /** Closing pane A while pane B shows a different file: the reader is keeping
-   *  the OTHER document, so it takes over the tab. If it already has a tab of
-   *  its own, the host tab simply closes and that tab comes forward. */
-  const promoteSplitDoc = useCallback(
-    async (tabId: string) => {
-      const tab = tabsRef.current.find((t) => t.id === tabId)
-      const split = tab?.splitDoc
-      if (!tab || !split) return
-      const yTab = tabsRef.current.find(
-        (t) => t.id !== tabId && t.payload.path === split.payload.path
-      )
-      if (yTab) {
-        // closeTabAwait handles both documents' guards (split prompt is
-        // skipped — Y's own tab keeps its draft alive)
-        const closed = await closeTabAwaitRef.current(tabId)
-        if (closed) goToTab(yTab.id)
-        return
-      }
-      // The host document leaves this window — guard its draft if this viewer
-      // is the last one showing it
-      if (dirtyTabsRef.current.has(tabId) && docRegistry.count(tab.payload.path) <= 1) {
-        const outcome = await confirmCloseVerdict(tab.payload.path, tab.payload.name)
-        if (outcome.verdict === 'cancel') {
-          reportCloseFailure(outcome)
+  /** Pane A closed (its button or Ctrl+W) while pane B shows a different file:
+   *  only the column closes. That file comes forward in its own tab, at the place the column
+   *  stood, and the host's document keeps its tab. Nothing leaves the window,
+   *  so there is nothing to ask about. */
+  const splitDocToTab = useCallback(
+    async (hostId: string) => {
+      const split = tabsRef.current.find((t) => t.id === hostId)?.splitDoc
+      if (!split) return
+      const path = split.payload.path
+      const own = tabsRef.current.find((t) => t.id !== hostId && t.payload.path === path)
+      let payload = split.payload
+      if (!own || lazyIdsRef.current.has(own.id)) {
+        const result = await bridge.readFile(path)
+        if ('error' in result) {
+          setError(t('app.openFailed', { error: errorText(result) }))
           return
         }
+        payload = result
       }
-      const result = await bridge.readFile(split.payload.path)
-      if ('error' in result) return
-      const initialPosition = await positionFor(result)
-      docRegistry.release(tab.payload.path)
-      // The pane's acquire on Y carries over to the tab — no registry change
-      setTabs((prev) =>
-        prev.map((t) =>
-          t.id === tabId
-            ? { ...t, payload: result, initialPosition, epoch: t.epoch + 1, splitDoc: null }
-            : t
-        )
-      )
-      setTabDirty(tabId, false)
-      setSplitTabDirty(tabId, false)
+      const place = await positionFor(payload)
+      // The split may have been closed under us in the meantime
+      if (tabsRef.current.find((t) => t.id === hostId)?.splitDoc !== split) return
+      const closeColumn = (list: OpenTab[]): OpenTab[] =>
+        list.map((t) => (t.id === hostId ? { ...t, splitDoc: null } : t))
+      const dirty = splitDirtyTabsRef.current.has(hostId)
+      setSplitTabDirty(hostId, false)
+      if (own && !takeLazy(own.id)) {
+        // Its tab is a viewer of its own; the column's registration goes
+        docRegistry.release(path)
+        const goTo = place ? { page: place.page, offset: place.offset } : null
+        setTabs((prev) => closeColumn(prev).map((t) => (t.id === own.id ? { ...t, goTo } : t)))
+        goToTab(own.id)
+        return
+      }
+      // No live tab yet: the column's registration carries over to the one it
+      // gets — a restored tab never shown, or a new one beside the host
+      const shown = { payload, initialPosition: place, lazy: false, draftOnScreen: true }
+      const id = own?.id ?? `tab-${++tabCounter}`
+      setTabs((prev) => {
+        const list = closeColumn(prev)
+        if (own) return list.map((t) => (t.id === id ? { ...t, ...shown } : t))
+        const i = list.findIndex((t) => t.id === hostId)
+        if (i === -1) return prev
+        const host = list[i]
+        const tab: OpenTab = {
+          id,
+          ...shown,
+          epoch: 0,
+          splitDoc: null,
+          sameSplitNonce: 0,
+          pinned: false,
+          groupId: host.pinned ? null : (host.groupId ?? null)
+        }
+        const at = host.pinned ? list.filter((t) => t.pinned).length : i + 1
+        return [...list.slice(0, at), tab, ...list.slice(at)]
+      })
+      if (dirty) setTabDirty(id, true)
+      goToTab(id)
     },
-    [confirmCloseVerdict, reportCloseFailure, setTabDirty, setSplitTabDirty, goToTab]
+    [setTabDirty, setSplitTabDirty, goToTab]
   )
+  /** Ctrl+W's first ask: the viewer in front closes its column, if split */
+  const closeColumnRef = useRef<(() => boolean) | null>(null)
 
   /** Close with the unsaved-changes prompt when the tab is dirty. Resolves to
    *  whether the tab actually went away, so a bulk close can ask about one tab at
@@ -784,10 +806,6 @@ export default function App(): React.JSX.Element {
     },
     [reallyCloseTab, confirmCloseVerdict, reportCloseFailure, closeSplitDoc]
   )
-  /** promoteSplitDoc needs closeTabAwait, which is declared after it — the ref
-   *  breaks the cycle the same way the viewer's late-bound refs do. */
-  const closeTabAwaitRef = useRef<(id: string) => Promise<boolean>>(() => Promise.resolve(false))
-  closeTabAwaitRef.current = closeTabAwait
 
   const closeTab = useCallback(
     (id: string) => {
@@ -1362,7 +1380,10 @@ export default function App(): React.JSX.Element {
         // Nothing to close from the library: activeId still names the document
         // you will return to, and closing it from there would shut a document
         // you are not even looking at.
-        if (activeIdRef.current && !atLibraryRef.current) closeTab(activeIdRef.current)
+        // In split view the column the reader is in goes first, and the tab
+        // stays.
+        if (activeIdRef.current && !atLibraryRef.current && !closeColumnRef.current?.())
+          closeTab(activeIdRef.current)
         return true
       case 'tab.reopen':
         void reopenClosedTab()
@@ -1452,6 +1473,11 @@ export default function App(): React.JSX.Element {
       const tag = (e.target as HTMLElement | null)?.tagName
       const typing = tag === 'INPUT' || tag === 'TEXTAREA'
       const command = commandForEvent(e, typing)
+      // A key held a moment too long must not take the tab after the column
+      if (command === 'tab.close' && e.repeat) {
+        e.preventDefault()
+        return
+      }
       if (command && runShellCommand(command)) e.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
@@ -1667,7 +1693,9 @@ export default function App(): React.JSX.Element {
                 splitDoc={tab.splitDoc}
                 onSplitDirtyChange={(dirty) => setSplitTabDirty(tab.id, dirty)}
                 onRequestCloseSplitDoc={() => closeSplitDoc(tab.id)}
-                onRequestPromoteSplitDoc={() => void promoteSplitDoc(tab.id)}
+                onRequestSplitDocToTab={() => void splitDocToTab(tab.id)}
+                closeColumnRef={closeColumnRef}
+                goTo={tab.goTo ?? null}
                 onRequestOpenInSplit={(path) => openInSplit(tab.id, path)}
                 sameSplitNonce={tab.sameSplitNonce}
                 // This tab's own document included: picking it puts the
