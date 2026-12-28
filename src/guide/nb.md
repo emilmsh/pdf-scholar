@@ -129,7 +129,7 @@ Fyll ut {ui:settings.annotAuthor} i innstillingsmenyen. Andre ser navnet når de
 ## Søk og skannede sider {#search}
 
 ### Søke etter ord {#search-words}
-Trykk {key:search.open}. {key:search.next} går til neste treff og {key:search.prev} til forrige. Søkefeltet kan også vise en liste over alle treffene.
+Trykk {key:search.open}. Søket går til det treffet som er nærmest der du leser, oppover eller nedover. {key:search.next} går til neste treff og {key:search.prev} til forrige. Søkefeltet kan også vise en liste over alle treffene.
 
 ### Søke etter et tema {#search-topic}
 Bytt søkefeltet til {ui:search.modeAi} og beskriv hva du leter etter. Du får stedene som handler om det. Dette bruker leverandøren til assistenten og kan koste penger.

@@ -1,7 +1,7 @@
 {
   "name": "pdfx",
   "productName": "PDF Scholar",
-  "version": "0.98.2",
+  "version": "0.98.3",
   "description": "A PDF reader and annotator for Windows and macOS, built for research",
   "main": "out/main/index.js",
   "private": true,
@@ -125,6 +125,7 @@
     "test:session-desktop": "node scripts/test-session-desktop.mjs",
     "test:paged": "node scripts/test-paged.mjs",
     "test:page-widths": "node scripts/test-page-widths.mjs",
+    "test:search-place": "node scripts/test-search-place.mjs",
     "test:toolbar-peek": "node scripts/test-toolbar-peek.mjs",
     "test:wheel-zoom": "node scripts/test-wheel-zoom.mjs",
     "test:read-only": "node scripts/test-read-only.mjs",

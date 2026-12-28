@@ -55,7 +55,7 @@ The app's own information architecture and toolset: a desktop-first shell (tab b
 - **Annotated Pages** export: new PDF containing only pages that carry annotations.
 
 ## 7. Search
-- Find bar (Ctrl+F): Match Case, Whole Words; highlight-all; results as a text list; search history with Clear.
+- Find bar (Ctrl+F): Match Case, Whole Words; highlight-all; results as a text list; search history with Clear. Goes to the match nearest the middle of the window, up or down; next/previous never skip a scanned page not read yet.
 - Later: cross-file content search in the file browser.
 
 ## 8. Files, Recents, Windows Integration

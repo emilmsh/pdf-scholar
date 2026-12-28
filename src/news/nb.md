@@ -1,5 +1,8 @@
 # Nytt i PDF Scholar
 
+## 0.98.3 2026-12-28
+- Ordsøk går til det treffet som er nærmest der du leser, ikke til det første i dokumentet.
+
 ## 0.98.2 2026-12-28
 - Rullefeltene i menyer, lister og paneler følger temaet, også i mørk modus.
 - En kommentar til markert tekst starter i gult, og deretter i markeringsfargen du brukte sist.
