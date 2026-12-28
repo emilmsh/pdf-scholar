@@ -349,6 +349,7 @@ export type AiErrorCode =
   | 'ai-no-credit'
   | 'ai-refusal'
   | 'ai-stream-aborted'
+  | 'ai-timed-out'
   | 'ai-provider-unknown'
   | 'ai-aborted'
   | 'ai-disabled'

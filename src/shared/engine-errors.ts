@@ -300,6 +300,16 @@ export const AI_ERRORS = {
     error: 'Modellen avslo å svare på denne forespørselen (sikkerhetsfilter hos leverandøren).'
   },
   streamAborted: { code: 'ai-stream-aborted', error: 'Strømmen ble avbrutt uten fullført svar.' },
+  /** No sign of life from the provider for the whole idle window (see
+   *  AI_IDLE_TIMEOUT_MS in ai-chat.ts): a stalled or half-open connection —
+   *  a region-blocked endpoint behind a VPN is the observed shape — used to
+   *  hang the panel forever, because nothing timed out and Stop only sent a
+   *  signal the stalled fetch never acted on. The remedy differs from a
+   *  provider refusal: check the connection/VPN, then ask again. */
+  timedOut: {
+    code: 'ai-timed-out',
+    error: 'Leverandøren svarte ikke i tide, så forespørselen ble avbrutt. Sjekk nettforbindelsen (og VPN-en, hvis du bruker en), og prøv igjen.'
+  },
   providerUnknown: { code: 'ai-provider-unknown', error: 'Ukjent feil fra leverandøren.' },
   aborted: { code: 'ai-aborted', error: 'Avbrutt' }
 } as const satisfies Record<string, FileError | ((...a: never[]) => FileError)>

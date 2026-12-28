@@ -343,6 +343,11 @@ export default function AiPanel({
   const [, setDocReady] = useState(false) // bump-only: re-renders chips once docRef resolves
   const docRef = useRef<EnsuredDocument | null>(null)
   const currentIdRef = useRef<number | null>(null)
+  /** Bumped by Stop while a send is still preparing (no request id yet, so
+   *  aiAbort has nothing to abort): the preparing send sees its token go
+   *  stale after its next await and drops out without touching state the
+   *  panel — or a newer send — now owns. */
+  const sendTokenRef = useRef(0)
   const messagesRef = useRef(messages)
   messagesRef.current = messages
   const busyRef = useRef(busy)
@@ -700,6 +705,7 @@ export default function AiPanel({
     async (question: string, display?: string, images?: AiImage[]) => {
       const trimmed = question.trim()
       if (!trimmed || busy) return
+      const token = ++sendTokenRef.current
       pinnedRef.current = true
       setPinned(true)
       setInput('')
@@ -718,6 +724,7 @@ export default function AiPanel({
         { role: 'user' as const, text: trimmed, images }
       ]
       const ensured = docRef.current ?? (await ensureDocument())
+      if (token !== sendTokenRef.current) return // stopped while preparing
       docRef.current = ensured
       if (ensured) setDocReady(true)
       // The attached earlier conversations, read now (one file each) and built
@@ -734,6 +741,7 @@ export default function AiPanel({
             )
           )
         : null
+      if (token !== sendTokenRef.current) return // stopped while preparing
       taggedRef.current = block?.tagged ?? []
       // The attached files the same way: their own block, rebuilt from what
       // is attached now, and its size taken off the document's budget too
@@ -833,7 +841,23 @@ export default function AiPanel({
   )
 
   const stop = useCallback(() => {
-    if (currentIdRef.current !== null) bridge.aiAbort(currentIdRef.current)
+    if (currentIdRef.current !== null) {
+      bridge.aiAbort(currentIdRef.current)
+      return
+    }
+    // Still preparing (extracting the document, loading attachments): there
+    // is no request to abort yet, and waiting for preparation to finish
+    // before honouring Stop is what made the button look dead. Free the
+    // panel now; the preparing send notices its stale token and drops out.
+    if (!busyRef.current) return
+    sendTokenRef.current++
+    setStreamParts([])
+    setThinking(false)
+    setBusy(false)
+    setMessages((m) => [
+      ...m,
+      { role: 'assistant', parts: [], error: t('aierr.ai-aborted'), errorCode: 'ai-aborted' as const }
+    ])
   }, [])
 
   const sendAnnots = useCallback(async () => {

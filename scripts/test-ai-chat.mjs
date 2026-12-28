@@ -1716,6 +1716,55 @@ section('answer-language rule: last in the system prompt on every path')
   }
 }
 
+// ---------- idle timeout + stop on a stalled transport ----------
+//
+// A region-blocked endpoint behind a VPN can leave the fetch neither
+// answering nor failing. The watchdog must end the call with a named error,
+// Stop must settle it at once, and a stream that keeps arriving must NOT be
+// cut by the idle window.
+
+section('watchdog: stalled fetch times out, stop settles, steady stream survives')
+{
+  // Fetch that never settles and ignores the abort signal entirely — the
+  // half-open connection shape. Only the watchdog race can end this call.
+  responder = () => new Promise(() => {})
+  const t0 = Date.now()
+  const { result } = await run({ provider: 'gemini', idleTimeoutMs: 30 })
+  ok(result.code === 'ai-timed-out', `stalled fetch → ai-timed-out (got ${result.code})`)
+  ok(Date.now() - t0 < 1000, 'timeout settles promptly, not when the transport feels like it')
+
+  const controller = new AbortController()
+  responder = () => new Promise(() => {})
+  const t1 = Date.now()
+  const pending = run({ provider: 'gemini', idleTimeoutMs: 5000, signal: controller.signal })
+  setTimeout(() => controller.abort(), 20)
+  const stopped = await pending
+  ok(stopped.result.code === 'ai-aborted', `stop on stalled fetch → ai-aborted (got ${stopped.result.code})`)
+  ok(Date.now() - t1 < 1000, 'stop frees the call promptly even if the fetch never settles')
+
+  // Chunks arriving inside the idle window keep re-arming it: total stream
+  // time exceeds the window, silence never does.
+  const enc = new TextEncoder()
+  const line = (text) => `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\n`
+  responder = () =>
+    new Response(
+      new ReadableStream({
+        async start(c) {
+          c.enqueue(enc.encode(line('Hei ')))
+          await new Promise((r) => setTimeout(r, 40))
+          c.enqueue(enc.encode(line('verden')))
+          await new Promise((r) => setTimeout(r, 40))
+          c.enqueue(enc.encode('data: [DONE]\n\n'))
+          c.close()
+        }
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } }
+    )
+  const steady = await run({ provider: 'compat', key: '', idleTimeoutMs: 70 })
+  ok(steady.result.ok === true, `steady stream inside idle window completes (got ${steady.result.code ?? 'ok'})`)
+  ok(steady.streamed === 'Hei verden', `steady stream text intact (got ${JSON.stringify(steady.streamed)})`)
+}
+
 // ---------- profile conformance ----------
 
 section('profile ↔ path agreement (PROVIDER_PROFILES is a tested contract)')

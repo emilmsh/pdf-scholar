@@ -418,7 +418,8 @@ async function chatAnthropic(
   caps: AiModelCaps | undefined,
   req: AiChatRequest,
   emit: Emit,
-  signal: AbortSignal
+  signal: AbortSignal,
+  touch: () => void
 ): Promise<AiChatResult> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
   // dangerouslyAllowBrowser: harmless in Node (Electron main), and required for
@@ -566,6 +567,7 @@ async function chatAnthropic(
       // citations, then streams its words — the same blocks the parts below
       // are built from, so the panel can place every chip where it will stay.
       stream.on('streamEvent', (event: MessageStreamEvent) => {
+        touch()
         if (event.type === 'content_block_start' && event.content_block.type === 'text') {
           emit('', 'block')
         } else if (event.type === 'content_block_delta' && event.delta.type === 'citations_delta') {
@@ -729,7 +731,8 @@ async function chatOpenAiResponses(
   thinking: ThinkingLevel,
   req: AiChatRequest,
   emit: Emit,
-  signal: AbortSignal
+  signal: AbortSignal,
+  touch: () => void
 ): Promise<AiChatResult> {
   type InputPart =
     | { type: 'input_text'; text: string }
@@ -779,6 +782,7 @@ async function chatOpenAiResponses(
       body: JSON.stringify(body),
       signal
     })
+    touch()
     tokenLimit = tokenLimitFromHeaders(response.headers) ?? tokenLimit
     if (response.ok && response.body) break
     const detail = await response.text().catch(() => '')
@@ -840,6 +844,7 @@ async function chatOpenAiResponses(
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
+    touch()
     buffer += decoder.decode(value, { stream: true })
     const lines = buffer.split('\n')
     buffer = lines.pop() ?? ''
@@ -951,7 +956,8 @@ async function chatOpenAiCompatible(
   thinking: ThinkingLevel,
   req: AiChatRequest,
   emit: Emit,
-  signal: AbortSignal
+  signal: AbortSignal,
+  touch: () => void
 ): Promise<AiChatResult> {
   type OpenAiPart =
     | { type: 'text'; text: string }
@@ -1022,6 +1028,7 @@ async function chatOpenAiCompatible(
       }
       return AI_ERRORS.endpointUnreachable(host, err instanceof Error ? err.message : String(err))
     }
+    touch()
     tokenLimit = tokenLimitFromHeaders(response.headers) ?? tokenLimit
     if (response.ok && response.body) break
     const detail = await response.text().catch(() => '')
@@ -1061,6 +1068,7 @@ async function chatOpenAiCompatible(
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
+    touch()
     const text = decoder.decode(value, { stream: true })
     buffer += text
     // Only kept while the answer might turn out to be one non-SSE JSON body;
@@ -1263,6 +1271,17 @@ export function opencodeHeaders(
 
 // ---------- Dispatcher ----------
 
+/** How long a provider may stay completely silent — no response headers, no
+ *  stream chunk, no delta — before the request is given up as stalled. This
+ *  is an IDLE window, reset by every sign of life (see `touch` in
+ *  runProviderChat), so a long answer that keeps streaming is never cut; it
+ *  only fires when nothing at all has arrived. 90 s is well past the slowest
+ *  first word observed live (Gemini Flash-Lite, 37 s under load, 2026-08-18)
+ *  and short enough that a half-open connection — a region-blocked endpoint
+ *  behind a VPN, where the fetch neither answers nor fails — ends in a named
+ *  error instead of a panel that spins until the app is closed. */
+export const AI_IDLE_TIMEOUT_MS = 90_000
+
 export interface ProviderChatParams {
   provider: AiProviderId
   /** Decrypted/plaintext key for the chosen provider (empty for mock, and
@@ -1282,6 +1301,8 @@ export interface ProviderChatParams {
   req: AiChatRequest
   emit: Emit
   signal: AbortSignal
+  /** Idle window override (tests); absent = AI_IDLE_TIMEOUT_MS */
+  idleTimeoutMs?: number
 }
 
 /** Route a chat request to the configured provider. The caller is responsible
@@ -1289,7 +1310,7 @@ export interface ProviderChatParams {
  *  missing-key case in its own words); this only validates provider-specific
  *  extras (Azure endpoint/deployment). Aborts surface as AI_ERRORS.aborted. */
 export async function runProviderChat(params: ProviderChatParams): Promise<AiChatResult> {
-  const { provider, key, models, azure, compat, catalog, req, emit, signal } = params
+  const { provider, key, models, azure, compat, catalog, req, emit: rawEmit, signal: outerSignal } = params
   // The level this model takes (thinkingLevels): a preference saved on another
   // model is brought to the nearest one. «Off» goes through as it is - each
   // path already says it the way its model takes it, or as its lowest effort.
@@ -1307,7 +1328,53 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
     headers: { authorization: `Bearer ${key}` },
     plan: provider === 'chatgpt'
   }
-  try {
+
+  // The watchdog. The provider paths get an INTERNAL signal: the caller's
+  // abort (Stop) and the idle timeout both fire it, and the race below
+  // settles this call even when the underlying fetch/stream never does —
+  // a stalled connection used to leave the panel busy forever, because Stop
+  // only sent a signal the hung transport never acted on and nothing timed
+  // out. Every sign of life (response headers, a stream chunk, a delta)
+  // re-arms the idle timer via `touch`/the wrapped emit, so steady streaming
+  // is never cut. Deltas after the race has settled are dropped: the panel
+  // has already moved on.
+  const controller = new AbortController()
+  const signal = controller.signal
+  let settled = false
+  let timedOut = false
+  let idleTimer: ReturnType<typeof setTimeout> | undefined
+  let rejectWatchdog: (err: Error) => void = () => {}
+  const watchdog = new Promise<never>((_resolve, reject) => {
+    rejectWatchdog = reject
+  })
+  // The race subscribes to this promise; the extra catch only covers the
+  // window before the race starts, so an early abort is never "unhandled".
+  watchdog.catch(() => {})
+  const armIdleTimer = (): void => {
+    clearTimeout(idleTimer)
+    idleTimer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+      rejectWatchdog(new Error('ai idle timeout'))
+    }, params.idleTimeoutMs ?? AI_IDLE_TIMEOUT_MS)
+  }
+  const touch = (): void => {
+    if (!settled) armIdleTimer()
+  }
+  const emit: Emit = (text, kind, citation) => {
+    if (settled) return
+    armIdleTimer()
+    rawEmit(text, kind, citation)
+  }
+  const onOuterAbort = (): void => {
+    controller.abort()
+    rejectWatchdog(new Error('ai aborted'))
+  }
+  if (outerSignal.aborted) onOuterAbort()
+  else outerSignal.addEventListener('abort', onOuterAbort, { once: true })
+  armIdleTimer()
+
+  const dispatch = async (): Promise<AiChatResult> => {
     // A picture in the question, and a model known to be text-only (from
     // OpenRouter's modalities, Ollama's capabilities, or by name): say so here
     // rather than sending the images off to be refused. An unknown model still
@@ -1331,17 +1398,18 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
         thinking,
         req,
         emit,
-        signal
+        signal,
+        touch
       )
     }
     switch (provider) {
       case 'anthropic': {
         const caps = remoteModel(catalog, 'anthropic', models.anthropic)?.caps
-        return await chatAnthropic(key, models.anthropic, thinking, caps, req, emit, signal)
+        return await chatAnthropic(key, models.anthropic, thinking, caps, req, emit, signal, touch)
       }
       case 'openai':
       case 'chatgpt':
-        return await chatOpenAiResponses(openAiTarget, models[provider], thinking, req, emit, signal)
+        return await chatOpenAiResponses(openAiTarget, models[provider], thinking, req, emit, signal, touch)
       case 'azure': {
         const endpoint = azure.endpoint.replace(/\/+$/, '')
         if (!endpoint || !azure.deployment) {
@@ -1355,7 +1423,8 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
           thinking,
           req,
           emit,
-          signal
+          signal,
+          touch
         )
       }
       case 'compat': {
@@ -1375,14 +1444,20 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
           thinking,
           req,
           emit,
-          signal
+          signal,
+          touch
         )
       }
       case 'mock':
         return await chatMock(req, emit, signal)
     }
+    return AI_ERRORS.providerUnknown
+  }
+  try {
+    return await Promise.race([dispatch(), watchdog])
   } catch (err) {
-    if (signal.aborted) return AI_ERRORS.aborted
+    if (timedOut) return AI_ERRORS.timedOut
+    if (outerSignal.aborted) return AI_ERRORS.aborted
     return providerFailure(err instanceof Error ? err.message : String(err), {
       model: models[provider],
       hadImages: carriesImages(req),
@@ -1391,5 +1466,9 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
       // per-minute token ceiling is published.
       headers: (err as { headers?: unknown } | null)?.headers
     })
+  } finally {
+    settled = true
+    clearTimeout(idleTimer)
+    outerSignal.removeEventListener('abort', onOuterAbort)
   }
 }

@@ -127,6 +127,8 @@ const nb = {
   'aierr.ai-refusal':
     'Modellen avslo å svare på denne forespørselen (sikkerhetsfilter hos leverandøren). Prøv å omformulere, eller bytt modell.',
   'aierr.ai-stream-aborted': 'Strømmen ble avbrutt uten fullført svar.',
+  'aierr.ai-timed-out':
+    'Leverandøren svarte ikke i tide, så forespørselen ble avbrutt. Sjekk nettforbindelsen (og VPN-en, hvis du bruker en), og prøv igjen.',
   'aierr.ai-provider-unknown': 'Ukjent feil fra leverandøren.',
   'aierr.ai-aborted': 'Avbrutt',
   'aierr.ai-disabled':
@@ -1726,6 +1728,8 @@ const en: Dict = {
   'aierr.ai-refusal':
     'The model declined to answer this request (the provider’s safety filter). Try rephrasing, or switch model.',
   'aierr.ai-stream-aborted': 'The stream ended without a complete answer.',
+  'aierr.ai-timed-out':
+    'The provider did not answer in time, so the request was stopped. Check your connection (and your VPN, if you use one), then try again.',
   'aierr.ai-provider-unknown': 'Unknown error from the provider.',
   'aierr.ai-aborted': 'Stopped',
   'aierr.ai-disabled': 'AI features are switched off in the AI settings, so no request was sent.',
