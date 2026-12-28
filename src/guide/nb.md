@@ -189,7 +189,9 @@ Hold fingeren nede for menyene et høyreklikk åpner, og for å forhåndsvise en
 ## Tilpasse {#settings}
 
 ### Finne en kommando eller innstilling {#palette}
-Trykk {key:app.palette}, eller velg {ui:palette.open} øverst i innstillingsmenyen. I nettleseren kan snarveien være opptatt av utskrift; bruk da menyen. Skriv noen bokstaver av det du vil gjøre, og trykk Enter. Bare det som kan gjøres akkurat nå, står i listen, og det du brukte sist, står øverst.
+Trykk {key:app.palette}, eller velg {ui:palette.open} øverst i innstillingsmenyen. I nettleseren kan snarveien være opptatt av utskrift; bruk da menyen. Skriv noen bokstaver av det du vil gjøre, og trykk Enter. Bare det som kan gjøres akkurat nå, står i listen, og det du brukte sist, står øverst. Pil høyre åpner en rad med flere valg, og pil venstre går tilbake.
+
+Siktet på raden, {ui:palette.locate}, åpner menyen der kommandoen eller innstillingen ligger og markerer den, uten å endre noe. Ctrl+Enter (⌘↩ på Mac) gjør det samme. Slik finner du også det som ligger ved siden av.
 
 ### Endre hurtigtastene {#shortcuts}
 Velg {ui:keys.open} i innstillingsmenyen. Der står alle kommandoene. Klikk på en tast for å endre den.

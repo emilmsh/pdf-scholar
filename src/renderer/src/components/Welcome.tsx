@@ -739,7 +739,7 @@ export default function Welcome({
             update toast (with its download button) appears alongside. */}
         <div className="welcome-updates">
           {version && <span className="welcome-version">PDF Scholar {version}</span>}
-          <button className="welcome-updates-btn" onClick={openNews}>
+          <button className="welcome-updates-btn" data-place="open.news" onClick={openNews}>
             {t('news.open')}
           </button>
           {showUpdateCheck && (

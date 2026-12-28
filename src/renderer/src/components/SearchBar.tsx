@@ -475,6 +475,7 @@ export default function SearchBar({
           className="tb-btn"
           onClick={onPrev}
           disabled={isAi ? aiHits.length === 0 : count === 0}
+          data-place="search.prev"
           title={withShortcut(t('search.prevTip'), 'search.prev')}
         >
           ↑
@@ -483,6 +484,7 @@ export default function SearchBar({
           className="tb-btn"
           onClick={onNext}
           disabled={isAi ? aiHits.length === 0 : count === 0}
+          data-place="search.next"
           title={isAi ? withShortcut(t('search.nextTipAi'), 'search.next') : t('search.nextTip')}
         >
           ↓

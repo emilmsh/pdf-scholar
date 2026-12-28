@@ -6,7 +6,8 @@
 // it stays shut over a dialog, and every command it offers has someone to run it.
 //
 //   npm run test:palette-desktop        (needs `npm run build` first)
-//   … -- <picture.png>                  also photographs a search
+//   … -- <picture.png> [row.png] [place.png]   also photographs a search, a row's
+//                                      crosshair and the place it shows
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -44,7 +45,7 @@ try {
     }
     return false
   }
-  const VK = { Enter: 13, Escape: 27, Backspace: 8, ArrowDown: 40, ArrowUp: 38, F1: 112 }
+  const VK = { Enter: 13, Escape: 27, Backspace: 8, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Home: 36, F1: 112 }
   const key = async (k, modifiers = 0) => {
     const base = { key: k, code: k.length === 1 ? `Key${k.toUpperCase()}` : k, modifiers, windowsVirtualKeyCode: VK[k] ?? k.toUpperCase().charCodeAt(0) }
     await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...base })
@@ -62,6 +63,7 @@ try {
     await sleep(150)
     return true
   }
+  const shot = async (file) => writeFileSync(file, Buffer.from((await send('Page.captureScreenshot', { format: 'png', clip: { ...(await js(`return { x: 0, y: 0, width: innerWidth, height: innerHeight }`)), scale: 2 } })).data, 'base64'))
   const isOpen = () => js(`return !!document.querySelector('.palette')`)
   const openIt = async () => {
     await key('P', MOD | SHIFT)
@@ -93,7 +95,7 @@ try {
 
   // A command by its name, its shortcut beside it
   check('«marg» finds the margin view', (await first('marg'))?.id === 'view.marginNotes')
-  if (process.argv[2]) writeFileSync(process.argv[2], Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'))
+  if (process.argv[2]) await shot(process.argv[2])
   check('with its key', await js(`return document.querySelector('.palette-row.is-at kbd')?.textContent === 'M'`))
   await key('Enter')
   check('Enter runs it and shuts the palette', !(await isOpen()))
@@ -123,7 +125,7 @@ try {
   check('a choice opens its options', modes.length === 3 && (await isOpen()), modes.map((m) => m.label).join(', '))
   check('the one in force is where the list stands', await js(`return document.querySelector('.palette-row.is-at')?.dataset.id === 'settings.mode.light'`))
   await key('Backspace')
-  check('Backspace goes back to everything', (await rows()).length > 60)
+  check('Backspace goes back to the search it came from', await js(`return !document.querySelector('.palette-inside') && document.activeElement.value === 'lys eller mørk'`))
   await key('Escape')
   await first('system')
   const sys = await rows()
@@ -136,6 +138,84 @@ try {
   check('now black is offered, by name', (await first('svart'))?.label === 'Tema: Svart')
   await key('Enter')
   check('and it is black', await until(`document.documentElement.dataset.theme === 'nightHc'`))
+
+  // → into a choice and ← out of it, the caret's own text first
+  await first('lys eller')
+  await key('ArrowLeft')
+  await key('ArrowRight')
+  check('→ inside the text moves the caret only', (await rows())[0]?.id === 'settings.mode' && (await js(`return document.activeElement.selectionStart`)) === 9)
+  await key('ArrowRight')
+  check('→ past the text opens the choice', (await rows()).map((r) => r.id).join() === 'settings.mode.light,settings.mode.dark,settings.mode.auto')
+  await type('m')
+  await key('ArrowLeft')
+  check('← with text before the caret stays in the choice', await js(`return !!document.querySelector('.palette-inside') && document.activeElement.selectionStart === 0`))
+  await key('ArrowLeft')
+  check('← at the start goes back up, to the search and the row it came from', await js(`return !document.querySelector('.palette-inside') && document.activeElement.value === 'lys eller' && document.querySelector('.palette-row.is-at')?.dataset.id === 'settings.mode'`))
+  await key('Escape')
+
+  // Where a thing lives: its menu opens, it is marked, and nothing changes
+  const state = () => js(`return JSON.stringify([document.documentElement.dataset.theme, ${panel}, !!document.querySelector('.search-bar'), document.querySelectorAll('.pdf-page').length, document.querySelectorAll('[aria-modal="true"]').length, document.querySelectorAll('.tab').length])`)
+  const located = () => js(`const e = document.querySelectorAll('[data-located]'); if (e.length !== 1) return null; const r = e[0].getBoundingClientRect(); return { place: e[0].dataset.place, seen: e[0].contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }`)
+  const stood = await state()
+  await first('våken')
+  check('the crosshair is there on the row one stands on, and says its key', await js(`const b = document.querySelector('.palette-row.is-at .palette-locate'); return getComputedStyle(b).opacity === '1' && /Enter|↩/.test(b.title)`))
+  if (process.argv[3]) await shot(process.argv[3])
+  await click(`document.querySelector('.palette-row.is-at .palette-locate')`)
+  await sleep(250)
+  const awake = await located()
+  check('pressed, it shows the setting in its menu, unchanged', !(await isOpen()) && awake?.place === 'settings.keepAwake' && awake.seen && (await js(`return !document.querySelector('[data-place="settings.keepAwake"] input').checked`)), JSON.stringify(awake))
+  check('with its neighbours', await js(`return !!document.querySelector('[data-place="open.font"]') && !!document.querySelector('[data-place="view.marginNotes"]')`))
+  if (process.argv[4]) {
+    await sleep(1500)
+    await shot(process.argv[4])
+  }
+  await key('Escape')
+  check('a key takes the mark away, and Esc the menu', await js(`return !document.querySelector('[data-located]') && !document.querySelector('.theme-menu')`))
+  await first('svart')
+  await key('Enter', MOD)
+  await sleep(250)
+  check('Ctrl+Enter does the same, a choice found by its option shown where the setting is', (await located())?.place?.includes('settings.theme'))
+  await key('Escape')
+
+  // Every row that says it has a place, in a wide window and a narrow one
+  // where the buttons have folded into «…»
+  for (const width of [1500, 760]) {
+    await send('Emulation.setDeviceMetricsOverride', { width, height: 800, deviceScaleFactor: 1, mobile: false })
+    await sleep(700)
+    await openIt()
+    const ids = await js(`return [...document.querySelectorAll('.palette-row')].filter((r) => r.querySelector('.palette-locate')).map((r) => r.dataset.id)`)
+    const without = await js(`return [...document.querySelectorAll('.palette-row')].filter((r) => !r.querySelector('.palette-locate')).map((r) => r.dataset.id)`)
+    await key('Escape')
+    const wrong = []
+    for (const id of ids) {
+      await openIt()
+      await js(`document.querySelector('.palette-row[data-id="${id}"] .palette-locate').click()`)
+      await sleep(120)
+      const at = await located()
+      if (!at?.place?.split(' ').includes(id) || !at.seen) wrong.push(`${id} ${JSON.stringify(at)}`)
+      await key('Escape')
+    }
+    check(`${width} px: every row with a crosshair is shown where it is`, ids.length > 45 && wrong.length === 0, `${ids.length} rows${wrong.length ? `; ${wrong.join('; ')}` : ''}`)
+    if (width === 1500) console.log(`      no place: ${without.join(' ')}`)
+  }
+  await send('Emulation.clearDeviceMetricsOverride')
+  await sleep(500)
+  check('and nothing was changed by looking', (await state()) === stood, `${stood} → ${await state()}`)
+
+  // An unpinned toolbar comes out for it
+  await first('fest verktøylinjen')
+  await key('Escape')
+  await openIt()
+  await js(`document.querySelector('.palette-row[data-id="view.togglePin"]').click()`)
+  await sleep(500)
+  await openIt()
+  await js(`document.querySelector('.palette-row[data-id="search.open"] .palette-locate').click()`)
+  await sleep(500)
+  check('a tucked toolbar comes out to show it', (await located())?.seen === true)
+  await key('Escape')
+  await openIt()
+  await js(`document.querySelector('.palette-row[data-id="view.togglePin"]').click()`)
+  await sleep(300)
 
   // Commands that take the keyboard themselves
   await first('gå til side')

@@ -201,6 +201,15 @@ export const IconSidebar = (p: IconProps): React.JSX.Element => (
   </Svg>
 )
 
+/** Where something is: a ring with a dot, and its four marks */
+export const IconLocate = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="6.5" />
+    <circle cx="12" cy="12" r="1.5" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+  </Svg>
+)
+
 export const IconSearch = (p: IconProps): React.JSX.Element => (
   <Svg {...p}>
     <circle cx="11" cy="11" r="7" />

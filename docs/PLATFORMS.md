@@ -859,7 +859,9 @@ regressions are treated as bugs, not as acceptable platform lag.
     not in its list. In Edge and Chrome Ctrl+Shift+P is also the system's
     print dialog: the extension's page asks for the chord first and stops it
     there, but whether the browser lets go of it is NOT yet tried in either.
-    The gear menu's row opens the palette without a key.
+    The gear menu's row opens the palette without a key. «Show where it is»
+    (`locate.ts`) is offered for what has a control in the window at hand: the
+    library has no toolbar, so most rows have no place to show there.
 
 ## Maintenance rules
 
