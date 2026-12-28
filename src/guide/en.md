@@ -129,7 +129,7 @@ Fill in {ui:settings.annotAuthor} in the settings menu. Other people see it when
 ## Search and scanned pages {#search}
 
 ### Search for words {#search-words}
-Press {key:search.open}. {key:search.next} goes to the next match and {key:search.prev} to the previous. The bar can also show a list of every match.
+Press {key:search.open}. The search goes to the match nearest to where you are reading, up or down. {key:search.next} goes to the next match and {key:search.prev} to the previous. The bar can also show a list of every match.
 
 ### Search for a topic {#search-topic}
 Switch the search bar to {ui:search.modeAi} and describe what you are looking for. You get the passages that discuss it. This uses the assistant's provider and may cost money.

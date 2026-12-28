@@ -221,8 +221,13 @@ import {
   hasExtractableText,
   IMAGE_SPANS_READY_SELECTOR,
   inImageWords,
+  matchFrom,
+  pagesInTheWay,
+  pageTextContent,
   resolveAllMatchRects,
   resolveMatchRects,
+  searchPlaceAt,
+  searchPlaceOfSelection,
   TEXT_SPANS_READY_SELECTOR
 } from '../search'
 import { addSearchHistory, clearSearchHistory } from '../search-history'
@@ -230,9 +235,9 @@ import { saveSearchListOpen } from '../search-list-pref'
 import type { ThemeLook } from '../theme-tune'
 import { clearAiTextScale } from '../ai-text-scale'
 import { applyReadingFont, clearReadingFont } from '../reading-font'
-import type { PageText, SearchMatch, SearchOptions } from '../search'
+import type { PageText, SearchMatch, SearchOptions, SearchPlace } from '../search'
 import { carryReferenceLists } from '../text-citations'
-import { allowOcrStore, carryOcr, enableOcr, setOcrAuto, useOcrAllowed, useOcrOffer, useOcrProgress } from '../ocr'
+import { allowOcrStore, carryOcr, enableOcr, OCR_PRIORITY, setOcrAuto, useOcrAllowed, useOcrOffer, useOcrProgress } from '../ocr'
 import { OcrBadge } from './OcrBadge'
 import { offsetAtPoint, rangeOfQuads, snapToWords } from '../text-range'
 import type { CharRange } from '../text-range'
@@ -1992,6 +1997,23 @@ export default function PdfViewer({
    *  layers and can therefore land after the search that replaced it. */
   const allHitsSeqRef = useRef(0)
   const searchJumpedRef = useRef(false)
+  /** Where the search looks from (matchFrom): what stood in the middle of
+   *  the window when it began, or the match they last stepped to. `top` is where
+   *  the search itself last left the column — while it still stands there the
+   *  place holds, so every letter typed is measured from the same spot instead
+   *  of from the match the letter before it jumped to; once the reader has
+   *  scrolled, the next search looks from what they see. */
+  const searchPlaceRef = useRef<{ pane: PaneId; place: SearchPlace; top: number } | null>(null)
+  /** The search while pages are still being read: which, the matches so far,
+   *  the way to give it up — and the steps (F3, Shift+F3) asked for that wait
+   *  for a page in between, + forward and − back */
+  const searchReadRef = useRef<{
+    pending: ReadonlySet<number>
+    matches: SearchMatch[]
+    index: number
+    steps: number
+    signal: AbortSignal
+  } | null>(null)
   const annotsRef = useRef(annots)
   annotsRef.current = annots
   const [excerpts, setExcerpts] = useState<ReadonlyMap<string, string>>(new Map())
@@ -7348,7 +7370,7 @@ export default function PdfViewer({
   )
 
   const gotoMatch = useCallback(
-    async (matches: SearchMatch[], i: number, recordBack: boolean) => {
+    async (matches: SearchMatch[], i: number, stepped: boolean) => {
       const texts = pageTextsRef.current ?? searchTextsRef.current
       if (!texts || matches.length === 0) return
       // Search moves the column being worked in — the active one — so a hit
@@ -7361,10 +7383,47 @@ export default function PdfViewer({
       const match = matches[i]
       setSearchIndex(i)
       searchActiveRef.current = { pageNumber: match.pageNumber, start: match.start }
-      if (recordBack) pushBack(pane)
+      // A match the reader went to is where the next search starts from
+      if (stepped) searchPlaceRef.current = { pane, place: [{ page: match.pageNumber, start: match.start }], top: el.scrollTop }
       const seq = ++gotoSeqRef.current
+      const bar = document.querySelector('.search-bar')?.getBoundingClientRect()
+      const paneRect = el.getBoundingClientRect()
+      // A match the search itself found that is already in plain sight is
+      // marked where it is: the page the reader is on does not move
+      if (!stepped) {
+        const shown = el.querySelector<HTMLElement>(`.pdf-page[data-page="${match.pageNumber}"]`)
+        const inPlace = shown && resolveMatchRects(shown, texts[match.pageNumber - 1], match, handle.scale())
+        if (shown && inPlace) {
+          const page = shown.getBoundingClientRect()
+          const clear = inPlace.every((r) => {
+            const left = page.left + r.x * handle.scale()
+            const top = page.top + r.y * handle.scale()
+            const right = left + r.w * handle.scale()
+            const bottom = top + r.h * handle.scale()
+            const underBar = !!bar && left < bar.right && right > bar.left && top < bar.bottom && bottom > bar.top
+            return (
+              !underBar &&
+              left >= paneRect.left &&
+              right <= paneRect.left + el.clientWidth &&
+              top >= paneRect.top &&
+              bottom <= paneRect.top + el.clientHeight
+            )
+          })
+          if (clear) {
+            setSearchHits({ pageNumber: match.pageNumber, rects: inPlace })
+            return
+          }
+        }
+      }
+      // One way back per search, to where it first moved the reader from
+      if (!searchJumpedRef.current) pushBack(pane)
+      searchJumpedRef.current = true
+      const landed = (): void => {
+        if (searchPlaceRef.current?.pane === pane) searchPlaceRef.current.top = el.scrollTop
+      }
       // Bring the page into view so its text layer renders, then refine
       handle.scrollToPage(match.pageNumber)
+      landed()
       const pageEl = await waitForTextLayer(pane, match.pageNumber, 6000, inImageWords(texts[match.pageNumber - 1], match))
       if (seq !== gotoSeqRef.current || !pageEl) return
       const rects = resolveMatchRects(pageEl, texts[match.pageNumber - 1], match, handle.scale())
@@ -7381,16 +7440,39 @@ export default function PdfViewer({
       // nothing, an unfolded one pushes the hit just clear of its lower edge,
       // and a column the bar does not overlap horizontally keeps the plain
       // anchor. Capped so a tiny window still lands the hit on screen.
-      const bar = document.querySelector('.search-bar')?.getBoundingClientRect()
-      const paneRect = el.getBoundingClientRect()
       const overlapsPane = !!bar && bar.left < paneRect.right && bar.right > paneRect.left
       const clearance = overlapsPane ? bar.bottom - paneRect.top + 24 : 0
       const anchor = Math.min(el.clientHeight * 0.7, Math.max(el.clientHeight * 0.35, clearance))
       handle.scrollToPageY(match.pageNumber, rects[0].y, anchor)
+      landed()
       if (pane === 'a') schedulePositionSave()
     },
     [pushBack, waitForTextLayer, schedulePositionSave]
   )
+
+  /** Take the steps asked for, as far as the pages in between are read; the
+   *  ones in the way go first in the OCR queue, and the search calls this
+   *  again as each comes in */
+  const takeSteps = useCallback(() => {
+    const now = searchReadRef.current
+    if (!now || !pdf || now.matches.length === 0 || now.index < 0) return
+    const { matches, pending, signal } = now
+    let moved = false
+    while (now.steps !== 0) {
+      const delta = now.steps > 0 ? 1 : -1
+      const inTheWay = pagesInTheWay(matches, now.index, delta, pending)
+      if (inTheWay.length > 0) {
+        for (const page of inTheWay) {
+          void pageTextContent(pdf, page, { priority: OCR_PRIORITY.step, signal }).catch(() => {})
+        }
+        break
+      }
+      now.index = (now.index + delta + matches.length) % matches.length
+      now.steps -= delta
+      moved = true
+    }
+    if (moved) void gotoMatch(matches, now.index, true)
+  }, [pdf, gotoMatch])
 
   // Debounced live search whenever the query/options change (exact-text mode
   // only — AI mode searches on Enter, never live)
@@ -7406,6 +7488,15 @@ export default function PdfViewer({
       return
     }
     setSearchBusy(true)
+    searchReadRef.current = null
+    const pane = mainDocPane()
+    const column = handleForRef.current(pane)?.el()
+    const held = searchPlaceRef.current
+    if (column && !(held && held.pane === pane && Math.abs(held.top - column.scrollTop) < 2)) {
+      searchPlaceRef.current = { pane, place: searchPlaceAt(column), top: column.scrollTop }
+    }
+    const place = searchPlaceRef.current?.place ?? []
+    const from: SearchPlace = place.length > 0 ? place : [{ page: 1, start: 0 }]
     // Closing the bar, or the next keystroke, gives up the OCR pages this
     // search was still waiting for (the next keystroke asks again at once,
     // and the pages already read are kept)
@@ -7414,9 +7505,9 @@ export default function PdfViewer({
     /** Matches in `texts`; `final` once every page is in. A scanned document
      *  arrives a page at a time, and its hits show as they are found — a long
      *  book takes minutes to read, and the first hit is worth having now. */
-    const show = (texts: PageText[], final: boolean): void => {
+    const show = (texts: PageText[], final: boolean, pending?: ReadonlySet<number>): void => {
       if (seq !== searchSeqRef.current) return
-      const matches = findMatches(texts, query, searchOptions)
+      const matches = findMatches(texts, query, searchOptions, from[0].page)
       searchTextsRef.current = texts
       setSearchMatches(matches)
       setSearchBusy(false)
@@ -7432,12 +7523,27 @@ export default function PdfViewer({
         const active = searchActiveRef.current
         const at = active ? matches.findIndex((m) => m.pageNumber === active.pageNumber && m.start === active.start) : -1
         if (at >= 0) setSearchIndex(at)
+        read(matches, at, pending)
+        return
+      }
+      const first = matchFrom(matches, texts, from, pending)
+      // A page that could hold a better match is still being read: listed,
+      // but the reader is not taken away from where it may be about to turn up
+      if (first < 0) {
+        searchActiveRef.current = null
+        setSearchIndex(-1)
+        setSearchHits(null)
         return
       }
       jumped = true
-      const recordBack = !searchJumpedRef.current
-      searchJumpedRef.current = true
-      void gotoMatch(matches, 0, recordBack)
+      void gotoMatch(matches, first, false)
+      read(matches, first, pending)
+    }
+    /** Note how far the reading has come, and take the steps that waited */
+    const read = (matches: SearchMatch[], index: number, pending: ReadonlySet<number> = new Set()): void => {
+      const steps = searchReadRef.current?.steps ?? 0
+      searchReadRef.current = { pending, matches, index, steps, signal: abort.signal }
+      if (steps !== 0) takeSteps()
     }
     const timer = window.setTimeout(async () => {
       try {
@@ -7449,7 +7555,8 @@ export default function PdfViewer({
             : await buildPageTexts(pdf, {
                 images: 'wait',
                 signal: abort.signal,
-                onProgress: (partial) => show(partial, false)
+                from: from[0].page,
+                onProgress: (partial, pending) => show(partial, false, pending)
               })
         pageTextsRef.current = texts
         pageTextsFullRef.current = true
@@ -7462,7 +7569,7 @@ export default function PdfViewer({
       window.clearTimeout(timer)
       abort.abort()
     }
-  }, [searchOpen, searchQuery, searchOptions, pdf, gotoMatch, ocrEpoch])
+  }, [searchOpen, searchQuery, searchOptions, pdf, gotoMatch, takeSteps, mainDocPane, ocrEpoch])
 
   // Highlight-all: resolve every match on the pages that are mounted right now.
   //
@@ -7537,7 +7644,14 @@ export default function PdfViewer({
     // and it is already in the field (selected, so typing replaces it).
     // Collapse whitespace — cross-span selections stringify with newlines.
     const selection = window.getSelection()?.toString().replace(/\s+/g, ' ').trim() ?? ''
-    if (selection) setSearchQuery(selection.slice(0, 200))
+    if (selection) {
+      setSearchQuery(selection.slice(0, 200))
+      // …and the search starts on the very words that were marked
+      const pane = mainDocPane()
+      const column = handleForRef.current(pane)?.el()
+      const place = column ? searchPlaceOfSelection(column, window.getSelection()) : null
+      if (column && place) searchPlaceRef.current = { pane, place, top: column.scrollTop }
+    }
     searchJumpedRef.current = false
     setSearchOpen(true)
     setSearchFocusToken((n) => n + 1)
@@ -7549,6 +7663,12 @@ export default function PdfViewer({
     // which never presses Enter, while keeping the half-typed prefixes the live
     // search runs on out of the list.
     if (searchMatches.length > 0) addSearchHistory(searchQuery)
+    // Closing on a match is having got there: the next search looks from it
+    // (unless the reader scrolls on — `top` is left as it was)
+    const active = searchActiveRef.current
+    if (searchPlaceRef.current && searchMatches.length > 0 && active) {
+      searchPlaceRef.current.place = [{ page: active.pageNumber, start: active.start }]
+    } else searchPlaceRef.current = null
     setSearchOpen(false)
     setSearchHits(null)
     setSearchAllHits(null)
@@ -7679,11 +7799,13 @@ export default function PdfViewer({
         pickSemanticHit((semantic.index + delta + n) % n)
         return
       }
-      if (searchMatches.length === 0) return
-      const next = (searchIndex + delta + searchMatches.length) % searchMatches.length
-      void gotoMatch(searchMatches, next, false)
+      // Null until the search has shown where it lands: there is nothing to
+      // step from before that (nor among the matches of the words before)
+      if (!searchReadRef.current) return
+      searchReadRef.current.steps += delta
+      takeSteps()
     },
-    [searchMode, semantic.hits.length, semantic.index, pickSemanticHit, searchMatches, searchIndex, gotoMatch]
+    [searchMode, semantic.hits.length, semantic.index, pickSemanticHit, takeSteps]
   )
 
   // ---------- Read aloud ----------
@@ -9284,7 +9406,10 @@ export default function PdfViewer({
           onOptionsChange={setSearchOptions}
           onNext={() => searchStep(1)}
           onPrev={() => searchStep(-1)}
-          onPick={(i) => void gotoMatch(searchMatches, i, false)}
+          onPick={(i) => {
+            if (searchReadRef.current) Object.assign(searchReadRef.current, { index: i, steps: 0 })
+            void gotoMatch(searchMatches, i, true)
+          }}
           onClose={closeSearch}
         />
       )}

@@ -194,7 +194,7 @@ Fill in **Name on annotations** in the settings menu. Other people see it when t
 
 ### Search for words
 
-Press <kbd>Ctrl+F</kbd>. <kbd>F3</kbd> goes to the next match and <kbd>Shift+F3</kbd> to the previous. The bar can also show a list of every match.
+Press <kbd>Ctrl+F</kbd>. The search goes to the match nearest to where you are reading, up or down. <kbd>F3</kbd> goes to the next match and <kbd>Shift+F3</kbd> to the previous. The bar can also show a list of every match.
 
 ### Search for a topic
 

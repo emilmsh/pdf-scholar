@@ -124,6 +124,7 @@
     "test:session-desktop": "node scripts/test-session-desktop.mjs",
     "test:paged": "node scripts/test-paged.mjs",
     "test:page-widths": "node scripts/test-page-widths.mjs",
+    "test:search-place": "node scripts/test-search-place.mjs",
     "test:toolbar-peek": "node scripts/test-toolbar-peek.mjs",
     "test:wheel-zoom": "node scripts/test-wheel-zoom.mjs",
     "test:read-only": "node scripts/test-read-only.mjs",

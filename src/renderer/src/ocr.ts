@@ -56,9 +56,10 @@ import type { TextFallback } from './search'
 
 const MODEL_URLS: Record<string, string> = { eng: engUrl, nor: norUrl, chi_sim: chiSimUrl }
 
-/** How a request ranks in the queue: the pages on screen first, then a
- *  whole-document pass (search, the assistant). */
-export const OCR_PRIORITY = { visible: 2, document: 1 } as const
+/** How a request ranks in the queue: the pages on screen first, then
+ *  those a step to the next match waits for, then a whole-document pass
+ *  (search, the assistant). */
+export const OCR_PRIORITY = { visible: 2, step: 1.5, document: 1 } as const
 
 const IDLE_MS = 60_000
 

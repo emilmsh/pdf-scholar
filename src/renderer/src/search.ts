@@ -206,38 +206,43 @@ export async function buildPageText(pdf: PDFDocumentProxy, pageNumber: number): 
 export async function buildPageTexts(
   pdf: PDFDocumentProxy,
   opts: {
-    onProgress?(pages: PageText[]): void
+    /** `pending`: the scanned pages (from 1) not read yet */
+    onProgress?(pages: PageText[], pending: ReadonlySet<number>): void
     signal?: AbortSignal
     images?: ImageText
     /** The pages' OWN text only: nothing is recognised. For a document read
      *  without being opened (tool-bridge.ts) — OCR is the reader's to start. */
     ownOnly?: boolean
+    /** The page OCR starts on (from 1), going outwards from there: the match a
+     *  search goes to is one near the reader (matchFrom) */
+    from?: number
   } = {}
 ): Promise<PageText[]> {
   const pages: PageText[] = []
   const owns: TextContent[] = []
-  let scanned = false
+  const pending = new Set<number>()
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i)
     const content = dedupeTextContent(await page.getTextContent())
     opts.signal?.throwIfAborted()
-    if (!hasVisibleText(content)) scanned = true
+    if (!hasVisibleText(content)) pending.add(i)
     owns.push(content)
     pages.push(toPageText(content, pdf.isPureXfa))
   }
   if (!textFallback || pdf.isPureXfa || opts.ownOnly) return pages
   const fallback = textFallback
   // The own text is searchable now; what OCR adds follows page by page
-  if (scanned || opts.images === 'wait') opts.onProgress?.(pages.slice())
+  if (pending.size > 0 || opts.images === 'wait') opts.onProgress?.(pages.slice(), new Set(pending))
   const rest = { images: opts.images ?? 'available', ...(opts.signal ? { signal: opts.signal } : {}) }
   // All at once, so the queue holds the whole pass (and the pages on screen
   // can still jump it); each lands in its slot as it is read
   await Promise.all(
-    owns.map(async (own, i) => {
-      const content = await fallback(pdf, i + 1, own, rest)
-      if (!content) return
-      pages[i] = toPageText(content, false)
-      opts.onProgress?.(pages.slice())
+    pagesFrom(opts.from ?? 1, owns.length).map(async (pageNumber) => {
+      const content = await fallback(pdf, pageNumber, owns[pageNumber - 1], rest)
+      const wasPending = pending.delete(pageNumber)
+      if (content) pages[pageNumber - 1] = toPageText(content, false)
+      // A scanned page with nothing on it is news too: it is no longer waited for
+      if (content || wasPending) opts.onProgress?.(pages.slice(), new Set(pending))
     })
   )
   return pages
@@ -286,41 +291,167 @@ export function queryPattern(query: string, matchCase: boolean): RegExp | null {
   return new RegExp(words.map(escapeRe).join('\\s+'), matchCase ? 'g' : 'gi')
 }
 
+/** The pages of a document, the nearest to page `from` (from 1) first */
+function pagesFrom(from: number, count: number): number[] {
+  const first = Math.min(Math.max(from, 1), Math.max(count, 1))
+  return Array.from({ length: count }, (_, i) => i + 1).sort((a, b) => Math.abs(a - first) - Math.abs(b - first) || b - a)
+}
+
+/** Every match, in document order. Past MAX_MATCHES the list is cut, and what
+ *  it keeps then is what lies nearest page `from`: cut from the front of the
+ *  document, a common word searched for on page 300 would have no match
+ *  there to start on. */
 export function findMatches(
   pages: PageText[],
   query: string,
-  opts: SearchOptions
+  opts: SearchOptions,
+  from = 1
 ): SearchMatch[] {
   const matches: SearchMatch[] = []
   const re = queryPattern(query, opts.matchCase)
   if (!re) return matches
-  for (let p = 0; p < pages.length; p++) {
-    const haystack = pages[p].text
-    let from = 0
+  for (const pageNumber of pagesFrom(from, pages.length)) {
+    const { text } = pages[pageNumber - 1]
+    let next = 0
     while (matches.length < MAX_MATCHES) {
-      re.lastIndex = from
-      const m = re.exec(haystack)
+      re.lastIndex = next
+      const m = re.exec(text)
       if (!m) break
       const at = m.index
-      from = at + 1
+      next = at + 1
       const end = at + m[0].length
-      if (opts.wholeWords && !isWholeWord(pages[p].text, at, end)) continue
+      if (opts.wholeWords && !isWholeWord(text, at, end)) continue
       const snippetStart = Math.max(0, at - 32)
-      const snippetEnd = Math.min(pages[p].text.length, end + 42)
+      const snippetEnd = Math.min(text.length, end + 42)
       matches.push({
-        pageNumber: p + 1,
+        pageNumber,
         start: at,
         end,
         snippet:
           (snippetStart > 0 ? '…' : '') +
-          pages[p].text.slice(snippetStart, snippetEnd).replaceAll('\n', ' ') +
-          (snippetEnd < pages[p].text.length ? '…' : ''),
+          text.slice(snippetStart, snippetEnd).replaceAll('\n', ' ') +
+          (snippetEnd < text.length ? '…' : ''),
         snippetOffset: at - snippetStart + (snippetStart > 0 ? 1 : 0)
       })
     }
     if (matches.length >= MAX_MATCHES) break
   }
-  return matches
+  return matches.sort((a, b) => a.pageNumber - b.pageNumber || a.start - b.start)
+}
+
+/** Where the reader is when a search begins: what stands in the middle of the
+ *  window (more than one piece of text where columns or pages lie side by
+ *  side), or the spot they marked or stepped to. Each is a page (from 1) and a place
+ *  on it — a character; a text-layer span, for what is read off the screen
+ *  before the page's text is known (spans and runs are 1:1), the whole of it
+ *  or from a character in it; or how far down the page, where no text shows. */
+export type SearchPlace = (
+  | { page: number; start: number }
+  | { page: number; span: number; offset?: number }
+  | { page: number; down: number }
+)[]
+
+/** The index of the match a search takes the reader to: the nearest, up or
+ *  down (Emil, 2026-12-28: a word one searches for is usually thought to be
+ *  about where one is looking).
+ *  Places are counted in pages, within one by how far into the page's text
+ *  they are. -1 without matches — or while a page in `pending`, still being
+ *  read, is nearer than every match: the nearest may be about to turn up. */
+export function matchFrom(
+  matches: SearchMatch[],
+  pages: PageText[],
+  place: SearchPlace,
+  pending: ReadonlySet<number> = new Set()
+): number {
+  const at = (page: number, char: number): number => page + Math.min(1, char / Math.max(1, pages[page - 1]?.text.length ?? 1))
+  const spots = place.map((spot): [number, number] => {
+    if ('down' in spot) return [spot.page + spot.down, spot.page + spot.down]
+    if ('start' in spot) return [at(spot.page, spot.start), at(spot.page, spot.start + 1)]
+    const run = pages[spot.page - 1]?.runs[spot.span]
+    if (!run) return [spot.page, spot.page]
+    if (spot.offset === undefined) return [at(spot.page, run.start), at(spot.page, run.start + run.length)]
+    return [at(spot.page, run.start + spot.offset), at(spot.page, run.start + spot.offset + 1)]
+  })
+  // Touching is not overlapping: a match that ends where the marked word
+  // begins is a neighbour, a hair away
+  const distance = (from: number, to: number): number =>
+    Math.min(...spots.map(([a, b]) => (from < b && to > a ? 0 : Math.max(a - to, from - b, 0) + 1e-9)))
+  let found = -1
+  let best = Infinity
+  matches.forEach((m, i) => {
+    const d = distance(at(m.pageNumber, m.start), at(m.pageNumber, m.end))
+    if (d < best) {
+      found = i
+      best = d
+    }
+  })
+  for (const page of pending) if (distance(page, page + 1) < best) return -1
+  return found
+}
+
+/** The pages still being read (`pending`) that lie between match `index` and
+ *  the next one in the direction of `delta` (1 or -1), round the end of the
+ *  document when that is the way. Empty: the neighbour in the list is the true
+ *  one. While it is not, a step would jump past matches nobody has found yet —
+ *  «previous» pressed early in a long scan went all the way round to the back
+ *  (Emil, 2026-12-28). */
+export function pagesInTheWay(
+  matches: SearchMatch[],
+  index: number,
+  delta: 1 | -1,
+  pending: ReadonlySet<number>
+): number[] {
+  const n = matches.length
+  const at = matches[index]
+  if (!at || pending.size === 0) return []
+  const next = index + delta
+  const from = at.pageNumber
+  const to = matches[(next + n) % n].pageNumber
+  const round = next < 0 || next >= n
+  return [...pending].filter((page) => {
+    const past = delta > 0 ? page > from : page < from
+    const before = delta > 0 ? page < to : page > to
+    return round ? past || before : past && before
+  })
+}
+
+/** What stands in the middle of a pages column's window, as a place to search
+ *  from: measured from there, a match in sight is nearer than one out of it.
+ *  Empty while the column is still being laid out. */
+export function searchPlaceAt(host: HTMLElement): SearchPlace {
+  const view = host.getBoundingClientRect()
+  const middle = (view.top + view.bottom) / 2
+  const away = (r: DOMRect): number => Math.max(r.top - middle, middle - r.bottom, 0)
+  /** Those nearest the middle: one, or several side by side */
+  const nearest = <T>(items: { item: T; box: DOMRect }[]): T[] => {
+    const least = Math.min(...items.map(({ box }) => away(box)))
+    return items.filter(({ box }) => away(box) <= least + 1).map(({ item }) => item)
+  }
+  const boxed = (els: Iterable<HTMLElement>): { item: HTMLElement; box: DOMRect }[] =>
+    Array.from(els, (item) => ({ item, box: item.getBoundingClientRect() }))
+  const pageEls = nearest(boxed(host.querySelectorAll<HTMLElement>('.pdf-page[data-page]')))
+  return pageEls.flatMap((pageEl): SearchPlace => {
+    const page = Number(pageEl.dataset.page)
+    const spans = Array.from(pageSpans(pageEl))
+    const inView = boxed(spans).filter(({ box }) => box.bottom > view.top && box.top < view.bottom)
+    if (inView.length > 0) return nearest(inView).map((el) => ({ page, span: spans.indexOf(el) }))
+    // A figure fills the window, or the page is a scan nobody has read yet
+    const box = pageEl.getBoundingClientRect()
+    return [{ page, down: Math.min(1, Math.max(0, (middle - box.top) / box.height)) }]
+  })
+}
+
+/** The place a text selection in a pages column begins, or null when it is
+ *  not in that column's text. */
+export function searchPlaceOfSelection(host: HTMLElement, selection: Selection | null): SearchPlace | null {
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) return null
+  const { startContainer: node, startOffset } = selection.getRangeAt(0)
+  const el = node instanceof HTMLElement ? node : node.parentElement
+  const pageEl = el?.closest<HTMLElement>('.pdf-page[data-page]')
+  if (!el || !pageEl || !host.contains(pageEl)) return null
+  const span = Array.from(pageSpans(pageEl)).findIndex((s) => s.contains(el))
+  if (span < 0) return null
+  return [{ page: Number(pageEl.dataset.page), span, offset: node.nodeType === Node.TEXT_NODE ? startOffset : 0 }]
 }
 
 /** Whether a character range lies among the words OCR read in the page's
@@ -344,13 +475,18 @@ const XFA_TEXT_SPANS = '.xfa-host .xfaLayer span.xfa-text'
  *  measures a match — the pdf.js text layer, or an XFA page's spans. */
 export const TEXT_SPANS_READY_SELECTOR = `.text-host .textLayer > span, ${XFA_TEXT_SPANS}`
 
+/** A mounted page's text spans, in the order of its runs */
+function pageSpans(pageEl: HTMLElement): NodeListOf<HTMLElement> {
+  const textLayer = pageEl.querySelectorAll<HTMLElement>('.text-host .textLayer > span')
+  return textLayer.length > 0 ? textLayer : pageEl.querySelectorAll<HTMLElement>(XFA_TEXT_SPANS)
+}
+
 /** The spans a page's matches are measured against, or null when the text layer
  *  is not in the DOM yet or does not correspond 1:1 to the extracted runs (see
  *  the invariant in CLAUDE.md — includeMarkedContent would break it). An XFA
  *  page has no text layer; its wrapped text nodes carry the same invariant. */
 function matchSpans(pageEl: HTMLElement, pageText: PageText): NodeListOf<HTMLElement> | null {
-  const textLayer = pageEl.querySelectorAll<HTMLElement>('.text-host .textLayer > span')
-  const spans = textLayer.length > 0 ? textLayer : pageEl.querySelectorAll<HTMLElement>(XFA_TEXT_SPANS)
+  const spans = pageSpans(pageEl)
   if (spans.length === 0) return null
   if (spans.length === pageText.runs.length) return spans
   // The words OCR read in the page's images come after its own text, in the
