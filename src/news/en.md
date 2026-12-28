@@ -1,5 +1,8 @@
 # What’s new in PDF Scholar
 
+## 0.98.2
+- The scrollbars in menus, lists and panels follow the theme, in dark mode too.
+
 ## 0.98.1 2026-12-28
 - Text in dark mode and the dark themes is easier to read: the letters are as heavy as on the light page, without the coloured edges they could have on Windows.
 

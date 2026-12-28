@@ -1,5 +1,8 @@
 # Nytt i PDF Scholar
 
+## 0.98.2
+- Rullefeltene i menyer, lister og paneler følger temaet, også i mørk modus.
+
 ## 0.98.1 2026-12-28
 - Tekst i mørk modus og de mørke temaene er lettere å lese: Bokstavene er like kraftige som på den lyse siden, og uten fargekantene de kunne få på Windows.
 

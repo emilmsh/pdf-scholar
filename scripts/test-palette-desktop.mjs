@@ -82,6 +82,8 @@ try {
   check('only what can be done: nothing to undo, no search to step', !all.some((r) => ['edit.undo', 'search.next', 'view.swapPanes', 'annot.delete'].includes(r.id)))
   check('the page field, the shell and the viewer all answer', ['nav.gotoPage', 'file.open', 'zoom.fitWidth', 'tool.highlight', 'open.guide'].every((id) => all.some((r) => r.id === id)))
   check('it fits its window', await js(`const d = document.querySelector('.palette').getBoundingClientRect(); return d.top >= 0 && d.bottom <= innerHeight && d.left >= 0 && d.right <= innerWidth`))
+  // The system's own bar is a white column with arrows in every theme
+  if (process.platform !== 'darwin') check('its scrollbar is the app\'s', await js(`const l = document.querySelector('.palette-list'); return l.scrollHeight > l.clientHeight && l.offsetWidth - l.clientWidth === 12`))
   await key('P', MOD | SHIFT)
   check('the same chord shuts it', !(await isOpen()))
   await key('F1')
