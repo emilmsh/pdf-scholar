@@ -2,6 +2,10 @@
 
 # What’s new in PDF Scholar
 
+## 0.98.3 – 2026-12-28
+
+- Searching for a word goes to the match nearest to where you are reading, not to the first in the document.
+
 ## 0.98.2 – 2026-12-28
 
 - The scrollbars in menus, lists and panels follow the theme, in dark mode too.
