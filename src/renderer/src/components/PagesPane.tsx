@@ -77,6 +77,8 @@ interface Props {
   annotsHidden: boolean
   /** «Behold bildefarger» resolved against the active theme (viewer-computed) */
   keepImageColors: boolean
+  /** The active theme turns the page over (viewer-computed) */
+  darkText: boolean
   /** A PDF file was dropped on THIS column — the viewer decides what that
    *  means (desktop: show it here as the split's other document). Return true
    *  to consume the drop; false lets it bubble to App's open-a-tab handler
@@ -176,6 +178,7 @@ export default function PagesPane({
   annots,
   annotsHidden,
   keepImageColors,
+  darkText,
   onFileDrop,
   onTabDrop,
   rotation,
@@ -791,6 +794,7 @@ export default function PagesPane({
                   annotations={annots.get(pageNumber) ?? EMPTY_ANNOTS}
                   hideAnnots={annotsHidden}
                   keepImageColors={keepImageColors}
+                  darkText={darkText}
                   selectedId={selected?.pageNumber === pageNumber ? selected.localId : null}
                   searchRects={searchHits?.pageNumber === pageNumber ? searchHits.rects : EMPTY_RECTS}
                   searchAllRects={searchAllHits?.get(pageNumber) ?? EMPTY_RECTS}

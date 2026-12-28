@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { bridge } from '../bridge'
+import { prepareDarkText } from '../dark-text'
 import { t, useLang } from '../i18n'
 import { IconArrowLeft, IconArrowRight, IconFullscreen } from './icons'
 import { clamp } from '../clamp'
@@ -30,6 +31,8 @@ interface Props {
   /** Keep the underlying viewer's current page in sync so exiting lands there */
   onPageChange(page: number): void
   onExit(): void
+  /** The theme turns the page over (dark-text.ts) */
+  darkText: boolean
 }
 
 /** Acrobat-style presentation mode: one page at a time, fit to the screen on a
@@ -40,7 +43,8 @@ export default function PresentationMode({
   sizes,
   initialPage,
   onPageChange,
-  onExit
+  onExit,
+  darkText
 }: Props): React.JSX.Element {
   useLang()
   const numPages = sizes.length
@@ -187,6 +191,7 @@ export default function PresentationMode({
       canvas.height = Math.floor(vp.height)
       canvas.style.width = `${canvas.width / dpr}px`
       canvas.style.height = `${canvas.height / dpr}px`
+      if (darkText) prepareDarkText(canvas)
       task = pageObj.render({ canvas, viewport: vp })
       await task.promise.catch(() => {})
       if (cancelled) return
@@ -221,7 +226,7 @@ export default function PresentationMode({
       cancelled = true
       task?.cancel()
     }
-  }, [pdf, page, viewport.w, viewport.h])
+  }, [pdf, page, viewport.w, viewport.h, darkText])
 
   // Auto-hide the controls after idle; any pointer movement brings them back
   const wakeControls = useCallback(() => {
@@ -248,7 +253,7 @@ export default function PresentationMode({
       }}
     >
       <div className="presentation-page">
-        <canvas ref={canvasRef} className="presentation-canvas" />
+        <canvas key={String(darkText)} ref={canvasRef} className="presentation-canvas" />
         {links.map((link, i) => (
           <a
             key={`${page}-${i}`}

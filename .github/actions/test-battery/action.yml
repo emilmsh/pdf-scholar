@@ -59,6 +59,10 @@ runs:
     # (shipped CSS renders untouched) and every custom tone stays AAA-readable
     - run: npm run test:theme-tune
       shell: bash
+    # The text of a page a dark theme turns over: which text gets the extra
+    # passes, and that they never pile up
+    - run: npm run test:dark-text
+      shell: bash
     # The reading font chosen by name: the default produces NO override, the
     # stored name is untrusted input, and the installed rule
     - run: npm run test:reading-font

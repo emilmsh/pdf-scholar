@@ -9,6 +9,7 @@ import {
   UNDERLINE_COLORS
 } from '../annotations'
 import type { PageAnnotation } from '../annotations'
+import { prepareDarkText } from '../dark-text'
 import type { DocBookmark } from '../../../shared/types'
 import { bookmarkRows, indentBookmark } from '../../../shared/bookmarks'
 import { foldForSearch } from '../../../shared/text-fold'
@@ -82,6 +83,8 @@ interface PageSize {
 }
 
 interface Props {
+  /** The theme turns the page over (dark-text.ts) */
+  darkText: boolean
   open: boolean
   pdf: PDFDocumentProxy | null
   sizes: PageSize[]
@@ -165,6 +168,7 @@ export type SidebarTab = 'thumbs' | 'outline' | 'marks' | 'annots'
 type Tab = SidebarTab
 
 function Sidebar({
+  darkText,
   open,
   pdf,
   sizes,
@@ -417,6 +421,7 @@ function Sidebar({
                     width={THUMB_WIDTH}
                     aspect={size.h / size.w}
                     active={visibleThumbs.has(page)}
+                    darkText={darkText}
                   />
                   <span>{page}</span>
                 </button>
@@ -1259,13 +1264,15 @@ function Thumbnail({
   pageNumber,
   width,
   aspect,
-  active
+  active,
+  darkText
 }: {
   pdf: PDFDocumentProxy
   pageNumber: number
   width: number
   aspect: number
   active: boolean
+  darkText: boolean
 }): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
 
@@ -1287,6 +1294,7 @@ function Thumbnail({
       const canvas = document.createElement('canvas')
       canvas.width = Math.floor(viewport.width * dpr)
       canvas.height = Math.floor(viewport.height * dpr)
+      if (darkText) prepareDarkText(canvas)
       const render = page.render({
         canvas,
         viewport,
@@ -1300,7 +1308,7 @@ function Thumbnail({
       cancelled = true
       task?.cancel()
     }
-  }, [pdf, pageNumber, width, active])
+  }, [pdf, pageNumber, width, active, darkText])
 
   return <div className="thumb-canvas" ref={hostRef} style={{ width, height: width * aspect }} />
 }
