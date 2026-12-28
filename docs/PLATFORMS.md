@@ -862,6 +862,11 @@ regressions are treated as bugs, not as acceptable platform lag.
     The gear menu's row opens the palette without a key. «Show where it is»
     (`locate.ts`) is offered for what has a control in the window at hand: the
     library has no toolbar, so most rows have no place to show there.
+41. **Ctrl+W closes the column in split view, in the app only** (Cmd+W on
+    macOS). The column the reader is in goes and the tab stays; with one
+    column left it closes the tab. In the extension the browser keeps the key
+    for its own tab and the page never gets to answer it: there `s` or the
+    column's own button closes the split.
 
 ## Maintenance rules
 

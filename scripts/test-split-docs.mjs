@@ -34,6 +34,8 @@
 //   12. REPLACING the split's document keeps the column: the first column
 //      never changes width and the second never leaves the DOM, so the swap
 //      is one layout change and not a jump out and straight back.
+//   13. Ctrl+W closes the column the reader is in and leaves the tab: from
+//      either side, with one document or two; the next press closes the tab.
 import { existsSync, copyFileSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
@@ -678,6 +680,116 @@ try {
     replace.widths.length === 1,
     'widths seen: ' + JSON.stringify(replace.widths)
   )
+
+  // ---- 13. Ctrl+W closes the column the reader is in, never the tab with it
+  const ctrlW = async (repeat = false) => {
+    const key = { key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87, modifiers: 2 }
+    await W('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key })
+    if (repeat) await W('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...key, autoRepeat: true })
+    await W('Input.dispatchKeyEvent', { type: 'keyUp', ...key })
+    await sleep(1500)
+  }
+  const look = () =>
+    evalIn(W, `
+      const tabs = ui.tabRects();
+      const view = ui.activeView();
+      return { panes: ui.panes(), tabs: tabs.map((t) => t.name), active: (tabs.find((t) => t.active) || {}).name,
+               page: view?.querySelector('.page-indicator input')?.value }
+    `)
+  const goTab = async (re) => {
+    const tab = (await evalIn(W, `return ui.tabRects()`)).find((t) => re.test(t.name))
+    if (!tab) throw new Error('no tab ' + re)
+    await clickAt(W, tab.x, tab.y)
+    await sleep(800)
+  }
+  const dropRight = async (file) => {
+    await evalIn(W, `
+      const host = ui.activeView().querySelector('.pages-host');
+      const dt = new DataTransfer();
+      dt.setData('application/x-pdf-scholar-tab', ${JSON.stringify(file)});
+      const box = host.getBoundingClientRect();
+      for (const type of ['dragenter', 'dragover', 'drop'])
+        host.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt,
+          clientX: Math.round(box.right - 40), clientY: Math.round(box.top + box.height / 2) }));
+      await ui.settle(2000); return null;
+    `)
+  }
+  const clickPane = async (pane) => {
+    const at = await evalIn(W, `
+      const r = ui.activeView().querySelector('.pages-host .pages[data-pane="${pane}"]').getBoundingClientRect();
+      return { x: Math.round(r.left + 12), y: Math.round(r.top + r.height / 2) }`)
+    await clickAt(W, at.x, at.y)
+    await sleep(300)
+  }
+
+  await clickPane('b')
+  await ctrlW(true)
+  let now = await look()
+  check(
+    'Ctrl+W in the second column closes it alone, also when the key is held',
+    now.panes.length === 1 && now.panes[0].dockey === FILE_A && now.tabs.length === 3,
+    JSON.stringify(now)
+  )
+
+  check(
+    '…and the column left has the keyboard',
+    await evalIn(W, `return !!document.activeElement?.closest('.tab-view.active .pages-host')`)
+  )
+
+  // The tab's own side: the other file comes forward in ITS tab, where the column stood
+  await dropRight(FILE_B)
+  await evalIn(W, `
+    const el = ui.activeView().querySelector('.pages[data-pane="b"]');
+    el.scrollTop = el.scrollHeight * 0.55; await ui.settle(900); return null`)
+  await clickPane('b')
+  const stood = (await look()).page
+  await clickPane('a')
+  await ctrlW()
+  now = await look()
+  check(
+    'Ctrl+W in the first column leaves both documents open, the other one in front',
+    now.panes.length === 1 && now.panes[0].dockey === FILE_B && now.tabs.length === 3 && /annen/.test(now.active),
+    JSON.stringify(now)
+  )
+  check('…on the page the column stood on', Number(stood) > 1 && now.page === stood, `${stood} -> ${now.page}`)
+  await goTab(/vert/)
+  now = await look()
+  check('…and the first document stands alone in its tab', now.panes.length === 1 && now.panes[0].dockey === FILE_A, JSON.stringify(now))
+
+  // The same document in both columns, closed from either side
+  for (const pane of ['b', 'a']) {
+    await dropRight(FILE_A)
+    const split = (await look()).panes.length
+    await clickPane(pane)
+    await ctrlW()
+    now = await look()
+    check(
+      `the same document in both: Ctrl+W in column ${pane} leaves the other`,
+      split === 2 && now.panes.length === 1 && now.panes[0].dockey === FILE_A && now.tabs.length === 3,
+      JSON.stringify(now)
+    )
+  }
+
+  // A file that has no tab of its own gets one, its unsaved marks along
+  await dropRight(FILE_B)
+  await goTab(/annen/)
+  await ctrlW()
+  now = await look()
+  check('with one column Ctrl+W closes the tab', now.tabs.length === 2 && !now.tabs.some((n) => /annen/.test(n)), JSON.stringify(now))
+  await goTab(/vert/)
+  await evalIn(W, `ui.armMarkup(); await ui.markupInPane('b'); ui.armMarkup(); return null`)
+  await sleep(1000)
+  await clickPane('a')
+  await ctrlW()
+  now = await look()
+  const kept = await evalIn(W, `return await window.api.docIsDirty(${JSON.stringify(FILE_B)})`)
+  const dot = await evalIn(W, `return !!document.querySelector('.tab.active .tab-dirty, .tab.active.dirty, .tab.active [class*="dirty"]')`)
+  check(
+    'a file with no tab gets one when the first column closes',
+    now.panes.length === 1 && now.panes[0].dockey === FILE_B && now.tabs.length === 3 && /annen/.test(now.active),
+    JSON.stringify(now)
+  )
+  check('…with its unsaved mark, and the tab says so', kept === true && dot, `draft ${kept}, dot ${dot}`)
 } catch (err) {
   failures++
   console.error('FAIL  unexpected error:', err)

@@ -68,6 +68,9 @@ Press {key:view.split}. Each column has its own page, zoom and rotation. {key:vi
 
 {mod}+click on a link in the document opens it in the other column.
 
+### Close a column {#split-close desktop}
+{key:tab.close} closes the column you are in, and the tab stays. Press it again to close the tab.
+
 ### Read two documents side by side {#split-two desktop}
 Open the menu beside the zoom percentage and pick the other document under {ui:tabs.openInSplit}, or choose {ui:tb.splitOtherFile}
 

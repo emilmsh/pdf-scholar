@@ -68,6 +68,9 @@ Trykk {key:view.split}. Hver kolonne har sin egen side, zoom og rotering. {key:v
 
 {mod}+klikk på en lenke i dokumentet åpner den i den andre kolonnen.
 
+### Lukke en kolonne {#split-close desktop}
+{key:tab.close} lukker kolonnen du er i, og fanen blir stående. Trykk en gang til for å lukke fanen.
+
 ### Lese to dokumenter ved siden av hverandre {#split-two desktop}
 Åpne menyen ved siden av zoomprosenten og velg det andre dokumentet under {ui:tabs.openInSplit}, eller velg {ui:tb.splitOtherFile}
 

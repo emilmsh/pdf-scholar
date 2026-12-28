@@ -1252,7 +1252,7 @@ export const zh: Partial<Dict> = {
   'keys.windowNew': '新建窗口',
   'keys.tabNext': '下一个标签页',
   'keys.tabPrev': '上一个标签页',
-  'keys.tabClose': '关闭标签页',
+  'keys.tabClose': '关闭标签页（分屏时关闭当前栏）',
   'keys.tabReopen': '重新打开上次关闭的标签页',
   'keys.tabDuplicate': '复制标签页',
   'keys.tabMoveLeft': '标签页左移',
