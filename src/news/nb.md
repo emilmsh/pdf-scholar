@@ -1,6 +1,6 @@
 # Nytt i PDF Scholar
 
-## 0.98.4
+## 0.98.4 2026-12-28
 - I kommandopaletten åpner siktet på en rad, eller Ctrl+Enter, menyen der innstillingen ligger og markerer den. Pil høyre åpner en rad med flere valg, og pil venstre går tilbake.
 
 ## 0.98.3 2026-12-28
