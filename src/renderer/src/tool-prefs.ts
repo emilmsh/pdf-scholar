@@ -134,6 +134,7 @@ export const DEFAULT_TOOL_PREFS: ToolPrefs = {
 }
 
 const LS_KEY = 'pdfx-tool-prefs'
+const COMMENT_COLOR_KEY = 'pdfx-comment-color'
 
 const isRgb = (v: unknown): v is [number, number, number] =>
   Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && n >= 0 && n <= 1)
@@ -236,10 +237,35 @@ export function saveToolPrefs(prefs: ToolPrefs): void {
   }
 }
 
+/** The colour a comment on selected text starts in: the last one chosen for a
+ *  highlight — in the selection menu, the toolbar or a mark's own bubble —
+ *  and yellow before that. Not the toolbar highlighter's colour: only the
+ *  toolbar moves that one, so a grey picked there once came back on every
+ *  comment, whatever was used since (Emil, 2026-12-28). Read at the moment of
+ *  use, not held in state: every tab has a viewer of its own. */
+export function loadCommentColor(): [number, number, number] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(COMMENT_COLOR_KEY) ?? 'null')
+    if (isRgb(stored)) return stored
+  } catch {
+    /* unreadable: the default */
+  }
+  return DEFAULT_TOOL_PREFS.markup.highlight.color
+}
+
+export function rememberCommentColor(color: [number, number, number]): void {
+  try {
+    localStorage.setItem(COMMENT_COLOR_KEY, JSON.stringify(color))
+  } catch {
+    /* remembering a colour is a convenience */
+  }
+}
+
 /** Forget every stored tool preference (app-wide reset to defaults) */
 export function clearToolPrefs(): void {
   try {
     localStorage.removeItem(LS_KEY)
+    localStorage.removeItem(COMMENT_COLOR_KEY)
   } catch {
     /* nothing to forget */
   }
