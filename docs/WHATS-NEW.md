@@ -2,6 +2,10 @@
 
 # What’s new in PDF Scholar
 
+## 0.98.1 – 2026-12-28
+
+- Text in dark mode and the dark themes is easier to read: the letters are as heavy as on the light page, without the coloured edges they could have on Windows.
+
 ## 0.98.0 – 2026-12-28
 
 - Find commands and settings by typing: press <kbd>Ctrl+Shift+P</kbd>, or choose **Find a command …** in the settings menu.
