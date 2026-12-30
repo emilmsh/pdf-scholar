@@ -2,6 +2,11 @@
 
 # What’s new in PDF Scholar
 
+## 0.98.6 – 2026-12-30
+
+- **Contents** follows you as you read: the chapter you are in opens and is marked, and the one you left closes.
+- **Page overview** shows every page across the whole window, at the size you want. Press <kbd>O</kbd>, or open it from **Pages**.
+
 ## 0.98.5 – 2026-12-28
 
 - In split view, <kbd>Ctrl+W</kbd> closes the column you are in, not the whole tab.

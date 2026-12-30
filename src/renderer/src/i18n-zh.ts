@@ -1476,4 +1476,9 @@ export const zh: Partial<Dict> = {
   'guide.open': '使用指南',
   'guide.search': '搜索指南',
   'guide.none': '指南中没有与“{query}”匹配的内容。',
+  'overview.title': '页面总览',
+  'overview.tip': '在整个窗口中显示所有页面',
+  'overview.size': '页面大小',
+  'overview.smaller': '缩小页面',
+  'overview.larger': '放大页面',
 }
