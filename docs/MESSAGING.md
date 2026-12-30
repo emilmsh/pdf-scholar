@@ -207,7 +207,10 @@ carries no picture of its own.)*
   the continuous spread we already had; the follow-up made clear he meant this.
   Supporting, not a headline)*
 - Table of contents, thumbnails and bookmarks in one panel; the toolbar's page
-  field jumps straight to a page number
+  field jumps straight to a page number. The table of contents follows the
+  reading: the chapter at hand opens and is marked, the one left closes
+- A page overview (O) shows every page across the whole window, in six sizes
+  from finding a figure to nearly reading
 - Internal links and cross-references can be followed and returned from —
   back/forward buttons hold the navigation history *(navigation elevated to two
   bullets on Emil's ask, 2026-08-12: moving around a long document matters to

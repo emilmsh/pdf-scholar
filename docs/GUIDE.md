@@ -64,7 +64,9 @@ Click the page number in the toolbar, or press <kbd>Ctrl+G</kbd>, and type the n
 
 ### See the contents and the pages
 
-<kbd>T</kbd> opens the side panel, with the table of contents, small pages, bookmarks and your annotations.
+<kbd>T</kbd> opens the side panel, with the table of contents, small pages, bookmarks and your annotations. **Contents** follows you: the chapter you are reading opens, and the one you left closes.
+
+<kbd>O</kbd>, or **Page overview** at the top of **Pages**, shows every page across the whole window. Drag the slider to make them larger or smaller, and click a page to go there.
 
 ### Bookmark a page
 

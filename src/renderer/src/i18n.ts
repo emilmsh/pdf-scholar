@@ -909,6 +909,13 @@ const nb = {
   'side.collapse': 'Lukk',
   'side.expand': 'Åpne',
 
+  // Every page at once (PageOverview.tsx)
+  'overview.title': 'Sideoversikt',
+  'overview.tip': 'Vis alle sidene i hele vinduet',
+  'overview.size': 'Størrelse på sidene',
+  'overview.smaller': 'Mindre sider',
+  'overview.larger': 'Større sider',
+
   // Search
   'search.placeholder': 'Søk i dokumentet …',
   'search.searching': 'Søker …',
@@ -2455,6 +2462,13 @@ const en: Dict = {
   'side.clearAllAction': 'Delete all',
   'side.collapse': 'Collapse',
   'side.expand': 'Expand',
+
+  // Every page at once (PageOverview.tsx)
+  'overview.title': 'Page overview',
+  'overview.tip': 'Show every page across the whole window',
+  'overview.size': 'Page size',
+  'overview.smaller': 'Smaller pages',
+  'overview.larger': 'Larger pages',
 
   'search.placeholder': 'Search the document …',
   'search.searching': 'Searching …',

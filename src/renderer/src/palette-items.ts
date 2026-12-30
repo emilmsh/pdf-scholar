@@ -30,6 +30,7 @@ const OTHER_WORDS: Record<string, string> = {
   'view.rotateLeft': 'snu turn',
   'view.spread': 'tosiders oppslag spread facing',
   'view.paged': 'enkeltside single page',
+  'view.pageOverview': 'miniatyrer rutenett alle sider thumbnails grid all pages',
   'view.split': 'del vindu split kolonner columns sammenlign compare',
   'view.marginNotes': 'marg merknader annotations',
   'view.togglePin': 'verktøylinje toolbar gjem hide',

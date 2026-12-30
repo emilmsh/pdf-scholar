@@ -28,6 +28,9 @@ export interface PaneHandle {
    *  top edge. Used by search (a third of the way down, so the hit has context
    *  above it) and by XYZ link destinations (which name an exact y). */
   scrollToPageY(page: number, pageY: number, fromTop: number): void
+  /** Where that point stands down the column, in the scroll's own pixels; null
+   *  before there is a layout, or for a page it does not have */
+  topOf(page: number, pageY: number): number | null
   /** Book-style page turn (←/→): land the previous/next layout row's top at
    *  the viewport top — a whole spread at a time in two-page view. In a fit
    *  mode the column re-fits against the landing row first, so "fit page +
@@ -120,18 +123,24 @@ export function makePaneHandle(deps: Deps): PaneHandle {
       el.scrollTop = Math.max(0, lay.tops[i] + offset * lay.heights[i] - LAND_NUDGE)
       deps.afterScroll()
     },
-    scrollToPageY(page, pageY, fromTop) {
-      const el = deps.el()
+    topOf(page, pageY) {
       const lay = deps.layout()
-      const sizes = deps.sizes()
-      if (!el || !lay) return
-      const i = clamp(Math.round(page), 1, lay.tops.length) - 1
-      const size = sizes[i]
+      const i = page - 1
+      if (!lay || !(i in lay.tops)) return null
+      const size = deps.sizes()[i]
       // Page space → view space: under rotation the y a caller means is not the
       // y on screen, and the columns can be rotated differently.
       const rect: PageRect = { x: 0, y: pageY, w: 0, h: 0 }
       const vy = size ? pageRectToView(rect, size.w, size.h, deps.rotation()).y : pageY
-      el.scrollTop = Math.max(0, lay.tops[i] + vy * deps.scale() - fromTop)
+      return lay.tops[i] + vy * deps.scale()
+    },
+    scrollToPageY(page, pageY, fromTop) {
+      const el = deps.el()
+      const lay = deps.layout()
+      if (!el || !lay) return
+      const top = handle.topOf(clamp(Math.round(page), 1, lay.tops.length), pageY)
+      if (top === null) return
+      el.scrollTop = Math.max(0, top - fromTop)
       deps.afterScroll()
     }
   }

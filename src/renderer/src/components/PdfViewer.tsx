@@ -199,6 +199,7 @@ import { IconPanelLeft, IconPanelRight, IconPause, IconPlay, IconSparkle, IconSt
 import { OverlayScrollbars } from './OverlayScrollbars'
 import FreeTextEditor from './FreeTextEditor'
 import PdfPage from './PdfPage'
+import PageOverview from './PageOverview'
 import PresentationMode from './PresentationMode'
 import Sidebar from './Sidebar'
 import SearchBar from './SearchBar'
@@ -658,6 +659,7 @@ const VIEWER_COMMANDS: ReadonlySet<CommandId> = new Set<CommandId>([
   'zoom.fitPage',
   'view.fullscreen',
   'view.present',
+  'view.pageOverview',
   'view.rotateRight',
   'view.rotateLeft',
   'view.paged',
@@ -814,6 +816,8 @@ export default function PdfViewer({
   const [presentation, setPresentation] = useState(false)
   const presentationRef = useRef(presentation)
   presentationRef.current = presentation
+  /** Every page at once, over the whole viewer (PageOverview.tsx) */
+  const [overview, setOverview] = useState(false)
   /** Transient edge-hover reveal of the side panels (quick look; retracts when
    *  the pointer moves back over the pages) */
   const [tocPeek, setTocPeek] = useState(false)
@@ -7074,6 +7078,21 @@ export default function PdfViewer({
     showToast(t('viewer.presentToast'))
   }, [fullscreen, showToast])
 
+  const openOverview = useCallback(() => {
+    setMenu(null)
+    setAnnotPopover(null)
+    setToolbarPeek(false)
+    setTocPeek(false)
+    setAiPeek(false)
+    setOverview(true)
+  }, [])
+  /** Back to the pages, the keyboard in the column that was being read */
+  const closeOverview = useCallback(() => {
+    setOverview(false)
+    // Once the viewer takes focus again (it is inert behind the overview)
+    window.setTimeout(() => handleForRef.current(activePaneRef.current)?.el()?.focus({ preventScroll: true }), 0)
+  }, [])
+
   const exitPresentation = useCallback(() => {
     setPresentation(false)
     if (presFullscreenRef.current) {
@@ -7125,6 +7144,10 @@ export default function PdfViewer({
     (page: number) => jumpToPageIn(mainDocPane(), page),
     [jumpToPageIn, mainDocPane]
   )
+  /** The column those jumps move, for the outline to follow the reading in */
+  const readingPane = useCallback(() => handleForRef.current(mainDocPane()), [mainDocPane])
+  const readsInB = splitOpen && activePane === 'b' && !foreign
+  const readingPage = readsInB ? paneBPage : currentPage
   goToPaneBPageRef.current = (page: number) => jumpToPageIn('b', page)
 
   const navStep = useCallback((direction: 'back' | 'forward') => {
@@ -8185,6 +8208,12 @@ export default function PdfViewer({
     if (!command) return
     // Menus, dialogs and native selects own their arrow keys — a page
     // turning under an open menu is never what the keypress meant.
+    // The page overview covers what the viewer's commands act on. The browser
+    // must not have their keys either (Ctrl+S would offer the viewer page).
+    if (overview && command !== 'view.fullscreen') {
+      if (viewerCan(command)) e.preventDefault()
+      return
+    }
     if (command === 'nav.prevPage' || command === 'nav.nextPage') {
       const target = e.target instanceof HTMLElement ? e.target : null
       if (
@@ -8321,6 +8350,9 @@ export default function PdfViewer({
       case 'view.present':
         enterPresentation()
         return true
+      case 'view.pageOverview':
+        openOverview()
+        return true
       case 'view.split':
         toggleSplit()
         return true
@@ -8400,7 +8432,7 @@ export default function PdfViewer({
   }
   commandHostRef.current = {
     // The presentation has the window to itself
-    can: (id) => !presentation && viewerCan(id),
+    can: (id) => !presentation && !overview && viewerCan(id),
     run: (id) => void runViewerCommand(id),
     isOn: (id) => {
       switch (id) {
@@ -8761,6 +8793,7 @@ export default function PdfViewer({
       <div
         ref={toolbarWrapRef}
         className={`toolbar-wrap${toolbarVisible ? '' : ' tucked'}`}
+        inert={overview}
       >
         <Toolbar
           active={active}
@@ -8973,6 +9006,7 @@ export default function PdfViewer({
         }${aiPeek && !aiPinned ? ' ai-peek' : ''}${
           splitOpen && paneOrder === 'ba' ? ' panes-swapped' : ''
         }`}
+        inert={overview}
         style={
           {
             '--sidebar-w': `${panelW.sidebar}px`,
@@ -8997,6 +9031,9 @@ export default function PdfViewer({
           excerpts={excerpts}
           onJumpToPage={jumpToPage}
           onJumpToDest={jumpToDest}
+          readingPane={readingPane}
+          readingKey={`${readsInB ? 'b' : 'a'}:${readingPage}`}
+          onOpenOverview={openOverview}
           onJumpToAnnot={jumpSelectAnnot}
           onDeleteAnnot={removeAnnotation}
           onDeleteAllAnnots={() => void removeAllAnnotations()}
@@ -9702,6 +9739,20 @@ export default function PdfViewer({
         />
       )}
       {toast && <div className="toast">{toast}</div>}
+      {overview && pdf && sizes.length > 0 && (
+        <PageOverview
+          active={active}
+          darkText={look.inverted}
+          pdf={pdf}
+          sizes={sizes}
+          currentPage={readingPage}
+          onPick={(page) => {
+            closeOverview()
+            jumpToPage(page)
+          }}
+          onClose={closeOverview}
+        />
+      )}
       {presentation && pdf && sizes.length > 0 && (
         <PresentationMode
           darkText={look.inverted}

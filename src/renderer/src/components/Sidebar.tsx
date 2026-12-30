@@ -9,15 +9,14 @@ import {
   UNDERLINE_COLORS
 } from '../annotations'
 import type { PageAnnotation } from '../annotations'
-import { prepareDarkText } from '../dark-text'
 import type { DocBookmark } from '../../../shared/types'
 import { bookmarkRows, indentBookmark } from '../../../shared/bookmarks'
 import { foldForSearch } from '../../../shared/text-fold'
 import type { DocAttachment } from '../attachments'
 import { attachmentExtension, canOpenAttachment, isPdfAttachment } from '../../../shared/attachments'
 import { t, useLang } from '../i18n'
-import { shortcutLabel } from '../keymap'
-import { bridge, isElectron } from '../bridge'
+import { shortcutLabel, withShortcut } from '../keymap'
+import { isElectron } from '../bridge'
 import {
   IconBookmark,
   IconChevronDown,
@@ -25,6 +24,7 @@ import {
   IconDocument,
   IconExternal,
   IconFolderOpen,
+  IconGrid,
   IconMarginNotes,
   IconNote,
   IconPaperclip,
@@ -36,6 +36,10 @@ import {
 } from './icons'
 import { useDismissable } from '../useDismissable'
 import { MarginCard } from './MarginNotes'
+import Outline from './Outline'
+import type { OutlineNode } from './Outline'
+import { Thumbnail, useVisibleThumbs } from './PageThumbs'
+import type { PaneHandle } from '../pane-handle'
 import type { DocumentDragHandlers } from './useDocumentDrag'
 
 const THUMB_WIDTH = 132
@@ -70,13 +74,6 @@ function prettyPath(path: string): string {
 
 export type ExportFormat = 'markdown' | 'html' | 'text' | 'docx'
 
-export interface OutlineNode {
-  title: string
-  dest: unknown
-  url?: string | null
-  items: OutlineNode[]
-}
-
 interface PageSize {
   w: number
   h: number
@@ -93,7 +90,14 @@ interface Props {
   /** localId → marked-up text (computed lazily by the viewer) */
   excerpts: ReadonlyMap<string, string>
   onJumpToPage(page: number): void
-  onJumpToDest(dest: unknown): void
+  /** Resolves once the column has moved */
+  onJumpToDest(dest: unknown): Promise<void>
+  /** The column the outline belongs to and moves, and a key that changes when
+   *  that becomes another column or turns a page (Outline.tsx) */
+  readingPane(): PaneHandle | null
+  readingKey: string
+  /** Every page over the whole window (PageOverview.tsx) */
+  onOpenOverview(): void
   onJumpToAnnot(pageNumber: number, record: PageAnnotation): void
   onDeleteAnnot(pageNumber: number, record: PageAnnotation): void
   /** Delete every annotation in the document (one undoable action) */
@@ -177,6 +181,9 @@ function Sidebar({
   excerpts,
   onJumpToPage,
   onJumpToDest,
+  readingPane,
+  readingKey,
+  onOpenOverview,
   onJumpToAnnot,
   onDeleteAnnot,
   onDeleteAllAnnots,
@@ -220,7 +227,6 @@ function Sidebar({
     setTab(next)
   }
   const [outline, setOutline] = useState<OutlineNode[] | null>(null)
-  const [visibleThumbs, setVisibleThumbs] = useState<ReadonlySet<number>>(new Set())
   const listRef = useRef<HTMLDivElement>(null)
   const outlineListRef = useRef<HTMLDivElement>(null)
   /** The attachments section's own collapse — open unless the reader shut it */
@@ -292,27 +298,8 @@ function Sidebar({
     }
   }, [pdf])
 
-  // Lazy-render thumbnails: only pages near the sidebar viewport get a canvas
-  useEffect(() => {
-    const list = listRef.current
-    if (!list || !open || tab !== 'thumbs') return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        setVisibleThumbs((prev) => {
-          const next = new Set(prev)
-          for (const entry of entries) {
-            const page = Number((entry.target as HTMLElement).dataset.thumb)
-            if (entry.isIntersecting) next.add(page)
-            else next.delete(page)
-          }
-          return next
-        })
-      },
-      { root: list, rootMargin: '400px 0px' }
-    )
-    for (const el of list.querySelectorAll('[data-thumb]')) observer.observe(el)
-    return () => observer.disconnect()
-  }, [open, tab, sizes.length])
+  // Only pages near the sidebar viewport get a canvas
+  const visibleThumbs = useVisibleThumbs(listRef, open && tab === 'thumbs', sizes.length)
 
   // Keep the active thumbnail in view
   useEffect(() => {
@@ -405,6 +392,12 @@ function Sidebar({
 
       {tab === 'thumbs' && (
         <div className="thumb-list" ref={listRef}>
+          {pdf && sizes.length > 0 && (
+            <button className="thumb-overview" onClick={onOpenOverview} title={withShortcut(t('overview.tip'), 'view.pageOverview')}>
+              <IconGrid size={14} />
+              {t('overview.title')}
+            </button>
+          )}
           {pdf &&
             sizes.map((size, i) => {
               const page = i + 1
@@ -452,7 +445,15 @@ function Sidebar({
           {outline === null && <p className="sidebar-empty">{t('side.loading')}</p>}
           {outline?.length === 0 && <p className="sidebar-empty">{t('side.noOutline')}</p>}
           {outline && outline.length > 0 && (
-            <OutlineLevel nodes={outline} depth={0} onJump={onJumpToDest} />
+            <Outline
+              nodes={outline}
+              open={open}
+              pdf={pdf}
+              sizes={sizes}
+              readingPane={readingPane}
+              readingKey={readingKey}
+              onJump={onJumpToDest}
+            />
           )}
         </div>
       )}
@@ -1190,127 +1191,6 @@ function AttachmentRow({
       )}
     </div>
   )
-}
-
-function OutlineLevel({
-  nodes,
-  depth,
-  onJump
-}: {
-  nodes: OutlineNode[]
-  depth: number
-  onJump(dest: unknown): void
-}): React.JSX.Element {
-  return (
-    <>
-      {nodes.map((node, i) => (
-        <OutlineRow key={`${depth}-${i}`} node={node} depth={depth} onJump={onJump} />
-      ))}
-    </>
-  )
-}
-
-function OutlineRow({
-  node,
-  depth,
-  onJump
-}: {
-  node: OutlineNode
-  depth: number
-  onJump(dest: unknown): void
-}): React.JSX.Element {
-  // Collapsed by default: subheadings appear when the parent is clicked
-  const [expanded, setExpanded] = useState(false)
-  const hasChildren = node.items.length > 0
-  return (
-    <div>
-      <div className="outline-row" style={{ paddingLeft: 10 + depth * 16 }}>
-        {hasChildren ? (
-          <button
-            className={`outline-chevron${expanded ? ' expanded' : ''}`}
-            onClick={() => setExpanded((e) => !e)}
-            aria-label={expanded ? t('side.collapse') : t('side.expand')}
-          >
-            ›
-          </button>
-        ) : (
-          <span className="outline-chevron-spacer" />
-        )}
-        <button
-          className="outline-title"
-          title={node.url ? node.url : node.title}
-          onClick={() => {
-            // Clicking a parent heading reveals its subheadings (and navigates)
-            if (hasChildren) setExpanded(true)
-            // Some PDFs (e.g. journal front-matter) build the outline out of
-            // EXTERNAL LINKS rather than internal destinations — open those in
-            // the browser instead of silently doing nothing.
-            if (node.dest) onJump(node.dest)
-            else if (node.url) bridge.openExternal(node.url)
-          }}
-        >
-          {node.title}
-        </button>
-      </div>
-      {hasChildren && expanded && (
-        <OutlineLevel nodes={node.items} depth={depth + 1} onJump={onJump} />
-      )}
-    </div>
-  )
-}
-
-function Thumbnail({
-  pdf,
-  pageNumber,
-  width,
-  aspect,
-  active,
-  darkText
-}: {
-  pdf: PDFDocumentProxy
-  pageNumber: number
-  width: number
-  aspect: number
-  active: boolean
-  darkText: boolean
-}): React.JSX.Element {
-  const hostRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const host = hostRef.current
-    if (!host) return
-    if (!active) {
-      host.replaceChildren()
-      return
-    }
-    let cancelled = false
-    let task: { cancel(): void } | null = null
-    ;(async () => {
-      const page = await pdf.getPage(pageNumber)
-      if (cancelled) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const scale = width / page.getViewport({ scale: 1 }).width
-      const viewport = page.getViewport({ scale })
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.floor(viewport.width * dpr)
-      canvas.height = Math.floor(viewport.height * dpr)
-      if (darkText) prepareDarkText(canvas)
-      const render = page.render({
-        canvas,
-        viewport,
-        transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined
-      })
-      task = render
-      await render.promise
-      if (!cancelled) host.replaceChildren(canvas)
-    })().catch(() => {})
-    return () => {
-      cancelled = true
-      task?.cancel()
-    }
-  }, [pdf, pageNumber, width, active, darkText])
-
-  return <div className="thumb-canvas" ref={hostRef} style={{ width, height: width * aspect }} />
 }
 
 export default memo(Sidebar)

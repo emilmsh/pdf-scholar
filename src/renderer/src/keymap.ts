@@ -67,6 +67,7 @@ export type CommandId =
   | 'view.spread'
   | 'view.coverPage'
   | 'view.paged'
+  | 'view.pageOverview'
   | 'view.split'
   | 'view.swapPanes'
   | 'view.marginNotes'
@@ -259,6 +260,8 @@ const REGISTRY: readonly Command[] = [
   { id: 'view.spread', category: 'view', labelKey: 'keys.viewSpread', defaults: [] },
   { id: 'view.coverPage', category: 'view', labelKey: 'keys.viewCoverPage', defaults: [] },
   { id: 'view.paged', category: 'view', labelKey: 'keys.viewPaged', defaults: [] },
+  // 'o' for oversikt/overview, and it was free
+  { id: 'view.pageOverview', category: 'view', labelKey: 'overview.title', defaults: ['o'] },
   { id: 'view.split', category: 'view', labelKey: 'keys.viewSplit', defaults: ['s'] },
   // Split-view companion: the two columns trade sides (a visual order flip).
   // Shift+S so it reads as "the other S" — does nothing without a split.

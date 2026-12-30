@@ -1,5 +1,9 @@
 # Nytt i PDF Scholar
 
+## 0.98.6 2026-12-30
+- {ui:side.contents} følger deg når du leser: Kapittelet du er i, åpnes og markeres, og det du forlot, lukkes.
+- {ui:overview.title} viser alle sidene i hele vinduet, i den størrelsen du vil. Trykk {key:view.pageOverview}, eller åpne den fra {ui:side.pages}.
+
 ## 0.98.5 2026-12-28
 - I delt visning lukker {key:tab.close} kolonnen du er i, ikke hele fanen. {desktop}
 - Lukker du en kolonne i delt visning, blir dokumentet stående i fanen sin. {desktop}
