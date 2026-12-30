@@ -34,7 +34,9 @@ Klikk på sidetallet i verktøylinja, eller trykk {key:nav.gotoPage}, og skriv t
 {key:nav.back} tar deg tilbake dit du var før du fulgte en lenke, og {key:nav.forward} fram igjen.
 
 ### Se innholdet og sidene {#panel}
-{key:panel.toc} åpner sidepanelet, med innholdsfortegnelse, små sider, bokmerker og merknadene dine.
+{key:panel.toc} åpner sidepanelet, med innholdsfortegnelse, små sider, bokmerker og merknadene dine. {ui:side.contents} følger deg: Kapittelet du leser, åpnes, og det du forlot, lukkes.
+
+{key:view.pageOverview}, eller {ui:overview.title} øverst i {ui:side.pages}, viser alle sidene i hele vinduet. Dra i glidebryteren for å gjøre dem større eller mindre, og klikk på en side for å gå dit.
 
 ### Bokmerke en side {#bookmark}
 Trykk {key:doc.bookmark}. I fanen {ui:side.bookmarks} kan du gi bokmerker navn og legge dem under hverandre. De lagres i PDF Scholar, ikke i filen.

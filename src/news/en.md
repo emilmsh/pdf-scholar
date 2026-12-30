@@ -1,5 +1,9 @@
 # What’s new in PDF Scholar
 
+## 0.98.6 2026-12-30
+- {ui:side.contents} follows you as you read: the chapter you are in opens and is marked, and the one you left closes.
+- {ui:overview.title} shows every page across the whole window, at the size you want. Press {key:view.pageOverview}, or open it from {ui:side.pages}.
+
 ## 0.98.5 2026-12-28
 - In split view, {key:tab.close} closes the column you are in, not the whole tab. {desktop}
 - Closing a column in split view leaves the document open in its tab. {desktop}
