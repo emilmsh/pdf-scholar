@@ -803,6 +803,8 @@ export const zh: Partial<Dict> = {
   'side.clearAllAction': '全部删除',
   'side.collapse': '折叠',
   'side.expand': '展开',
+  'side.expandAll': '全部展开',
+  'side.collapseAll': '全部折叠',
   'search.placeholder': '搜索文档…',
   'search.searching': '正在搜索…',
   'search.noMatches': '无匹配项',

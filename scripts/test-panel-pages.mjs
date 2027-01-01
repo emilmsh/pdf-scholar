@@ -1,7 +1,7 @@
 // The side panel's «Innhold» and «Sider» in the real app, with real input:
-// the table of contents follows the reading (the branch being read opens and
-// is marked, the one left folds, an entry clicked is the marked one, nothing
-// folds under the pointer), and the page overview (opened from «Sider» and by
+// the table of contents (the mark follows the reading and no row moves by
+// itself, an entry clicked is the marked one, one button opens and folds every
+// chapter), and the page overview (opened from «Sider» and by
 // its key, every page there, six sizes that keep the place, the keyboard, a
 // page chosen, Esc) with the viewer's keys and the toolbar shut off behind it.
 //
@@ -136,47 +136,53 @@ try {
   await js(`document.querySelector('[data-place="panel.toc"]').click(); return 0`)
   await until(row('Chapter 4'))
   await move(700, 500)
-  check('opened on the first page: its chapter marked and unfolded', await until(`document.querySelector('.outline-title[aria-current]')?.textContent === 'Chapter 1'`), await marked())
-  check('the other chapters are folded', (await rows()).join('|') === 'Chapter 1|Section 1.1|Section 1.2|Section 1.3|Chapter 2|Chapter 3|Chapter 4', (await rows()).join('|'))
-
+  const CHAPTERS = 'Chapter 1|Chapter 2|Chapter 3|Chapter 4'
+  const shownRows = async () => (await rows()).join('|')
+  const all = `document.querySelector('.sidebar-bar button')`
+  const allLabel = () => js(`return ${all}?.textContent`)
+  check('opened on the first page: its chapter marked', await until(`document.querySelector('.outline-title[aria-current]')?.textContent === 'Chapter 1'`), await marked())
+  check('every chapter folded', (await shownRows()) === CHAPTERS, await shownRows())
   await goTo(13)
-  check('scrolled into chapter 2: its section marked', (await marked()) === 'Section 2.1', await marked())
-  check('…its chapter open, chapter 1 folded', (await rows()).join('|') === 'Chapter 1|Chapter 2|Section 2.1|Section 2.2|Section 2.3|Chapter 3|Chapter 4', (await rows()).join('|'))
+  check('scrolled into chapter 2: it carries the mark, and no row moved', (await marked()) === 'Chapter 2' && (await shownRows()) === CHAPTERS, await shownRows())
+
+  check('«Åpne alle» is reached by a real pointer', (await allLabel()) === 'Åpne alle' && (await click(all)), await allLabel())
+  check('every chapter is open, down to the last level', (await rows()).length === 20, (await rows()).length)
+  check('the mark is on the section itself', (await marked()) === 'Section 2.1', await marked())
+  await move(700, 500)
   await goTo(14, 0.3)
   check('a heading further down the page counts where it stands', (await marked()) === 'Part 2.2.1', await marked())
-  await shot('innhold')
+  await shot('innhold-alle')
+  // A short list, so that the mark leaves it: the list must not run after it
+  await js(`document.querySelector('.outline-list').style.maxHeight = '150px'; return 0`)
+  await goTo(33)
+  check('reading on moves only the mark: nothing folds, the list does not scroll', (await rows()).length === 20 && (await marked()) === 'Section 4.1' && (await js(`return document.querySelector('.outline-list').scrollTop`)) === 0, await marked())
+  await js(`document.querySelector('.outline-list').style.maxHeight = ''; return 0`)
+  check('the button says «Lukk alle»', (await allLabel()) === 'Lukk alle', await allLabel())
+  await click(all)
+  check('it folds every chapter', (await shownRows()) === CHAPTERS && (await allLabel()) === 'Åpne alle', await shownRows())
 
-  // An entry clicked is the marked one, though the next heading is on screen
+  // One at a time
+  await click(`${row('Chapter 2')}.previousElementSibling`)
+  check('a chevron opens its own chapter', (await shownRows()) === 'Chapter 1|Chapter 2|Section 2.1|Section 2.2|Section 2.3|Chapter 3|Chapter 4', await shownRows())
   await click(row('Section 2.2'))
   check('an entry clicked is the marked one, the next heading close below it', (await marked()) === 'Section 2.2', await marked())
-  const before = await spot(row('Chapter 4'))
   await click(row('Chapter 4'))
-  const after = await spot(row('Chapter 4'))
-  check('a chapter clicked: gone to and unfolded', (await marked()) === 'Chapter 4' && (await rows()).includes('Section 4.1'), await marked())
-  check('nothing moved under the pointer: chapter 2 is still open', Math.abs(before.y - after.y) < 1 && (await rows()).includes('Section 2.1'))
+  check('a chapter clicked: gone to and open, the other still open', (await marked()) === 'Chapter 4' && (await rows()).includes('Section 4.1') && (await rows()).includes('Section 2.1'), await marked())
   await move(700, 500)
-  await sleep(200)
-  check('the pointer gone, chapter 2 folds', !(await rows()).includes('Section 2.1') && (await rows()).includes('Section 4.1'))
-
-  // By hand
-  await click(`${row('Chapter 1')}.previousElementSibling`)
-  await move(700, 500)
-  await goTo(25)
-  check('a chapter opened by hand stays open while reading elsewhere', (await rows()).includes('Section 1.1') && (await marked()) === 'Part 3.2.1', await marked())
-  await click(`${row('Chapter 3')}.previousElementSibling`)
-  await move(700, 500)
-  check('the chapter being read shut by hand: it carries the mark', (await marked()) === 'Chapter 3' && !(await rows()).includes('Section 3.1'), await marked())
   await js(`const c = document.querySelector('.pages[data-pane=a]'); c.scrollTop = c.scrollHeight; return 0`)
   await sleep(250)
   await click(row('Section 4.3'))
   check('a heading near the end is marked when clicked', (await marked()) === 'Section 4.3', await marked())
+  await js(`[...document.querySelectorAll('.sidebar-tabs button')].find((b) => b.textContent === 'Bokmerker').click(); return 0`)
+  await js(`[...document.querySelectorAll('.sidebar-tabs button')].find((b) => b.textContent === 'Innhold').click(); return 0`)
+  check('another tab and back: the same chapters open', (await rows()).includes('Section 2.1') && (await rows()).includes('Section 4.1') && !(await rows()).includes('Section 1.1'))
 
   // ---------- «Sider» and the overview ----------
   await goTo(17)
   await js(`[...document.querySelectorAll('.sidebar-tabs button')].find((b) => b.textContent === 'Sider').click(); return 0`)
   await until(`document.querySelector('.thumb-list .thumb-canvas canvas')`)
-  await js(`document.querySelector('.thumb-list').scrollTop = 0; return 0`)
-  check('«Sideoversikt» in «Sider» is reached by a real pointer', await click(`document.querySelector('.thumb-overview')`))
+  await shot('sider')
+  check('«Sideoversikt» in «Sider» is in reach on page 17, the list scrolled', (await js(`return document.querySelector('.thumb-list').scrollTop > 500 && ${all}.textContent === 'Sideoversikt'`)) && (await click(all)))
   check('it opens', await until(`document.querySelector('.page-overview')`))
   const shown = () =>
     js(`const l = document.querySelector('.page-overview-list').getBoundingClientRect(); return [...document.querySelectorAll('.page-overview [data-thumb]')].filter((e) => { const r = e.getBoundingClientRect(); return r.top < l.bottom && r.bottom > l.top }).map((e) => +e.dataset.thumb)`)

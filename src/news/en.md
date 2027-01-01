@@ -1,5 +1,9 @@
 # What’s new in PDF Scholar
 
+## 0.98.7 2027-01-01
+- {ui:side.contents} has a button at the top that expands or collapses every chapter. They no longer open and close by themselves as you read.
+- {ui:overview.title} has a fixed button at the top of {ui:side.pages}, in sight wherever you are in the document.
+
 ## 0.98.6 2026-12-30
 - {ui:side.contents} follows you as you read: the chapter you are in opens and is marked, and the one you left closes.
 - {ui:overview.title} shows every page across the whole window, at the size you want. Press {key:view.pageOverview}, or open it from {ui:side.pages}.

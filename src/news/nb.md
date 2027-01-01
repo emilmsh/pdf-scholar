@@ -1,5 +1,9 @@
 # Nytt i PDF Scholar
 
+## 0.98.7 2027-01-01
+- {ui:side.contents} har en knapp øverst som åpner eller lukker alle kapitlene. De åpnes og lukkes ikke lenger av seg selv når du leser.
+- {ui:overview.title} har en fast knapp øverst i {ui:side.pages}, som er synlig uansett hvor i dokumentet du er.
+
 ## 0.98.6 2026-12-30
 - {ui:side.contents} følger deg når du leser: Kapittelet du er i, åpnes og markeres, og det du forlot, lukkes.
 - {ui:overview.title} viser alle sidene i hele vinduet, i den størrelsen du vil. Trykk {key:view.pageOverview}, eller åpne den fra {ui:side.pages}.

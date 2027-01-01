@@ -97,7 +97,7 @@
     "test:palette": "node scripts/test-palette.mjs",
     "test:palette-desktop": "node scripts/test-palette-desktop.mjs",
     "test:panel-pages": "node scripts/test-panel-pages.mjs",
-    "test:outline-follow": "node scripts/test-outline-follow.mjs",
+    "test:outline-folds": "node scripts/test-outline-folds.mjs",
     "test:tab-labels": "node scripts/test-tab-labels.mjs",
     "guide": "node scripts/build-guide.mjs",
     "test:guide": "node scripts/build-guide.mjs --check",

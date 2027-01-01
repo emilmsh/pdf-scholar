@@ -133,8 +133,8 @@ window; the toolbar and panels return on hover at the window edges.
 - Zoom centres on the cursor or pinch point; W toggles fit-width and whole page. Pages
   can be rotated (Shift+R), shown as a two-page spread, turned page by page, or
   presented full-screen (P)
-- Contents, thumbnails and bookmarks (B) in one panel. The contents open at the chapter being
-  read, and O shows every page across the whole window. The toolbar's page field jumps to a
+- Contents, thumbnails and bookmarks (B) in one panel. The contents mark the section being
+  read and expand or collapse in one click, and O shows every page across the whole window. The toolbar's page field jumps to a
   page; back and forward (Alt+← / Alt+→, or the mouse side buttons) hold the history
 - Documents open in tabs or separate windows, and each window gets its tabs back at the
   next launch. Tabs can be pinned, grouped and duplicated (Ctrl+Shift+K). A tab drags like
