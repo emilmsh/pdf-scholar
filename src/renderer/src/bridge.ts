@@ -2,6 +2,7 @@
 // window.api; in a plain browser (dev preview) we fall back to web APIs so the
 // UI can be developed and screenshotted without Electron.
 import type {
+  FilePayload,
   AiChatResult,
   AiConfig,
   AiContentPart,
@@ -12,6 +13,7 @@ import type {
 } from '../../shared/types'
 import { t } from './i18n'
 import { createExtensionApi, isExtensionContext } from './extension-api'
+import { createTabletApi, takeIntoLibrary } from './web-tablet-api'
 import { requestAssistantJump, subscribeAssistantJumps } from './assistant-channel'
 import { buildAssistantHash } from '../../shared/viewer-url'
 import { version as appVersion } from '../../../package.json'
@@ -47,6 +49,14 @@ export const isElectron = typeof window !== 'undefined' && !!window.api
  *  the plain-web dev fallback, the extension can write back to local files via
  *  a retained File System Access handle, so it supports in-place save. */
 export const isExtension = !isElectron && isExtensionContext()
+
+/** The tablet trial's build (config/vite.tablet.config.ts): a web page that
+ *  keeps the documents it opens, so Save has somewhere to write */
+export const isTabletBuild = !isElectron && !isExtension && import.meta.env.MODE === 'tablet'
+
+/** A dropped file with no path of its own: the tablet keeps it like one picked */
+export const keepDropped = async (file: FilePayload): Promise<FilePayload> =>
+  isTabletBuild ? takeIntoLibrary(file) : file
 
 interface WebState {
   positions: Record<string, ReadingPosition>
@@ -591,4 +601,6 @@ export const bridge: PdfxApi = window.api
   ? window.api
   : isExtensionContext()
     ? createExtensionApi(webApi)
-    : webApi
+    : isTabletBuild
+      ? createTabletApi(webApi)
+      : webApi

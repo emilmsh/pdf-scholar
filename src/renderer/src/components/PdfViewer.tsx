@@ -24,7 +24,7 @@ import type {
   Settings,
   ViewRotation
 } from '../../../shared/types'
-import { bridge, isElectron, isExtension } from '../bridge'
+import { bridge, isElectron, isExtension, isTabletBuild } from '../bridge'
 import { sendAiChat } from '../ai-under-the-hood'
 import {
   hasPendingPassage,
@@ -88,7 +88,9 @@ import {
 } from '../tool-prefs'
 import type { DrawPrefKey, EraserScope, MarkupPref, TextPref, ToolPref } from '../tool-prefs'
 import type { PdfStandardFont } from '@embedpdf/models'
-import { notePenEvent, palmResting, PEN_NEAR_MS } from '../pen-input'
+import { notePenEvent, palmResting, PEN_NEAR_MS, penNear } from '../pen-input'
+import { installPenSelect } from '../pen-select'
+import { isTablet } from '../platform'
 import type { BoxSize } from '../useResizable'
 import { makePaneHandle } from '../pane-handle'
 import type { PaneHandle } from '../pane-handle'
@@ -3559,7 +3561,9 @@ export default function PdfViewer({
     }
 
     const onTouchStart = (e: TouchEvent): void => {
-      if (drawToolRef.current) return // the draw layer owns single-touch; pinch-while-drawing is a follow-up
+      // An armed tool owns the single touch. Two fingers still zoom when the
+      // finger is not what draws and no pen is writing (a palm is two touches)
+      if (drawToolRef.current && (e.touches.length < 2 || prefsRef.current.input.fingerDraws || penNear())) return
       if (e.touches.length >= 2) {
         // Two fingers = pinch. preventDefault stops native panning/zooming so
         // we keep receiving moves; a stray swipe/drag in progress is dropped.
@@ -6219,6 +6223,80 @@ export default function PdfViewer({
     [openMenuAt, pagePointFromClient, applyMarkup, annotAvoidRect, annotsFor, docOf, xfaOf]
   )
 
+  // A pen over text with a markup tool armed marks it (pen-select.ts). On the
+  // body, since the split's other column takes the armed tool too. The class
+  // holds off Chromium's pen pan while the pen hovers (app.css).
+  useEffect(() => {
+    if (!active || !markupTool) return
+    const root = document.documentElement
+    root.classList.add('markup-armed')
+    const off = installPenSelect(
+      document.body,
+      () => markupToolRef.current !== null && !drawToolRef.current,
+      () => {
+        const mt = markupToolRef.current
+        if (mt) applyMarkup(mt, prefsRef.current.markup[mt].color)
+      }
+    )
+    return () => {
+      root.classList.remove('markup-armed')
+      off()
+    }
+  }, [active, markupTool, applyMarkup])
+
+  // iPadOS and Android select text by holding a finger on it and dragging the
+  // two handles, and no mouseup tells when that is done: the menu comes (or
+  // the armed tool marks) once the selection has rested.
+  useEffect(() => {
+    if (!active || !isTablet) return
+    let timer = 0
+    let fingers = 0
+    const settled = (): void => {
+      const sel = window.getSelection()
+      if (penNear() || !sel || sel.isCollapsed || sel.rangeCount === 0) return
+      if (sel.toString().trim().length === 0 || drawToolRef.current) return
+      const end = sel.getRangeAt(0).endContainer
+      const el = end instanceof Element ? end : end.parentElement
+      const pageEl = el?.closest<HTMLElement>('.pdf-page')
+      if (!pageEl || !allPageElsRef.current().includes(pageEl) || xfaOf(paneOfEl(pageEl))) return
+      const mt = markupToolRef.current
+      if (mt) {
+        applyMarkup(mt, prefsRef.current.markup[mt].color)
+        return
+      }
+      if (settingsRef.current.selectionMenuTrigger === 'contextMenu') return
+      const rects = sel.getRangeAt(0).getClientRects()
+      const last = rects[rects.length - 1]
+      // Under the last line, clear of its handle; the system's own menu is above
+      if (last) openMenuAt(last.right, last.bottom + 22, pageEl)
+    }
+    const arm = (ms: number): void => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (fingers > 0) return // the handle is still held: touchend arms again
+        timer = 0
+        settled()
+      }, ms)
+    }
+    const onSelection = (): void => arm(markupToolRef.current ? 1100 : 500)
+    const onTouch = (e: TouchEvent): void => {
+      fingers = e.touches.length
+      // Only a selection still waiting: a tap elsewhere must not bring the menu back
+      if (fingers === 0 && timer) onSelection()
+    }
+    document.addEventListener('selectionchange', onSelection)
+    window.addEventListener('touchstart', onTouch, { passive: true })
+    window.addEventListener('touchend', onTouch)
+    window.addEventListener('touchcancel', onTouch)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('selectionchange', onSelection)
+      window.removeEventListener('touchstart', onTouch)
+      window.removeEventListener('touchend', onTouch)
+      window.removeEventListener('touchcancel', onTouch)
+    }
+  }, [active, applyMarkup, openMenuAt, xfaOf])
+
   // Double-click a text box to re-open it in the editor (edit text + resize the
   // box after insertion). Ignored while a draw/markup tool is armed.
   const onPagesDoubleClick = useCallback(
@@ -8856,7 +8934,7 @@ export default function PdfViewer({
           dirty={dirty}
           onSave={() => void saveDocument()}
           onSaveAs={() => void saveDocumentAs()}
-          canSaveInPlace={isElectron || isExtension}
+          canSaveInPlace={isElectron || isExtension || isTabletBuild}
           annotsHidden={annotsHidden}
           onToggleAnnots={() => setAnnotsHidden((h) => !h)}
           marginOn={marginNotes}

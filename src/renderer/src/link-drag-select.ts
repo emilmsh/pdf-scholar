@@ -21,7 +21,7 @@ interface Caret {
 /** The text caret under (x, y) with the link rects hidden from hit-testing.
  *  Only a caret inside a text-layer span counts: between lines the hit is the
  *  layer itself, and a selection end there would reach a whole block. */
-function caretBelowLinks(linkHost: HTMLElement, x: number, y: number): Caret | null {
+export function caretBelowLinks(linkHost: HTMLElement, x: number, y: number): Caret | null {
   linkHost.classList.add('probing')
   try {
     let node: Node | null = null

@@ -868,6 +868,29 @@ regressions are treated as bugs, not as acceptable platform lag.
     for its own tab and the page never gets to answer it: there `s` or the
     column's own button closes the split.
 
+## Tablet trial
+
+Not a shipped target: `npm run build:tablet` writes the renderer to
+`dist-tablet/` as static files, to find out on real devices whether reading and
+writing with a pen on an iPad or an Android tablet is good enough to build on.
+No release carries it and no listing mentions it.
+
+- **Library and saving** (`web-tablet-api.ts`, `web-documents.ts`): neither
+  system lets a web page open the same file again by itself, so a document is
+  copied into the browser when it is opened and lives there with its marks.
+  Marks reach a draft by themselves; Save writes the library's copy, and «save
+  a copy» hands the file out. The file it came from is never changed.
+- **Pen** (`pen-input.ts`, `pen-select.ts`): the desktop holds the page still by
+  hearing the pen before it lands. Only newer iPads report that, so on the rest
+  the touch itself is cancelled when WebKit says it is a stylus. What a pen does
+  once it is down is the same code as on the desktop.
+- **Toolbar**: the pen's tools fold last, and the zoom buttons are left out
+  since two fingers zoom. The layout goes by the system, not by touch, so a
+  Surface keeps the desktop's.
+- **Missing**: the assistant, printing and updates.
+- **Limits**: a page's canvas stays under 16.8 million pixels, and the document
+  must fit in the browser's memory.
+
 ## Maintenance rules
 
 - **CI is the parity backbone**: `.github/workflows/ci.yml` builds, typechecks,

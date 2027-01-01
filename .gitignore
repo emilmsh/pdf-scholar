@@ -2,6 +2,7 @@ node_modules/
 out/
 dist/
 dist-extension/
+dist-tablet/
 dist-extension-firefox/
 release/
 # House demo doc for README screenshots (arXiv 1706.03762) — never ship it

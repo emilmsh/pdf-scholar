@@ -24,3 +24,10 @@ export function isZoomWheel(e: { ctrlKey: boolean; metaKey: boolean }): boolean 
 // an isFindHotkey() test for Ctrl+F alone. It now lives in keymap.ts as
 // `bubblesWhileTyping`, which asks the CURRENT bindings, so a rebound find (or
 // save, or zoom) gets through too.
+
+/** True on an iPad, an iPhone or an Android device — told by the system, not
+ *  by touch: a Surface has touch and a pen too, and keeps the desktop layout.
+ *  iPadOS calls itself MacIntel; no Mac has a touch screen. */
+export const isTablet =
+  /Android|iP(hone|ad|od)/.test(navigator.userAgent) ||
+  (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)

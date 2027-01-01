@@ -7,6 +7,7 @@
   "private": true,
   "scripts": {
     "dev": "electron-vite dev --config config/electron.vite.config.ts",
+    "build:tablet": "vite build --mode tablet --config config/vite.tablet.config.ts",
     "dev:web": "vite --config config/vite.web.config.ts",
     "dev:ext": "vite build --watch --config config/vite.extension.config.ts",
     "build": "electron-vite build --config config/electron.vite.config.ts",

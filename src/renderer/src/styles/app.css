@@ -2901,6 +2901,12 @@ html.pen-near .draw-layer {
   touch-action: none;
 }
 
+/* A markup tool armed: the pen marks the text it is drawn over (pen-select.ts)
+   instead of panning the page under it */
+html.markup-armed.pen-near .pages {
+  touch-action: none;
+}
+
 /* The in-progress marker stroke previews with the same multiply it will bake
    with. The blend sits on the LAYER itself: z-index: 5 makes .draw-layer a
    stacking context (= isolated group), so a blend on any child would silently
@@ -11388,6 +11394,22 @@ html.touch-ui .tb-btn,
 html.touch-ui .tb-chevron {
   min-width: 38px;
   height: 38px;
+}
+
+/* An upright tablet is 834 px or less: the chevron gives way so that the
+   tools a pen uses fit without the menu */
+@media (max-width: 900px) {
+  html.touch-ui .tb-chevron {
+    min-width: 24px;
+  }
+
+  html.touch-ui .toolbar {
+    gap: 3px;
+  }
+
+  html.touch-ui .toolbar-sep {
+    margin: 0 3px;
+  }
 }
 
 /* Finger-sized column switcher: it is the touch route between the two

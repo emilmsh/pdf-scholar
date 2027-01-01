@@ -21,7 +21,7 @@ import {
   sortFolders
 } from '../../../shared/library-folders'
 import { ENTRY_DRAG_MIME, EntryFolderMenu, FolderBar } from './LibraryFolders'
-import { bridge, isElectron } from '../bridge'
+import { bridge, isElectron, isExtension } from '../bridge'
 import { locale, t, useLang } from '../i18n'
 import {
   AppMark,
@@ -495,6 +495,7 @@ export default function Welcome({
   }, [])
 
   useEffect(() => {
+    if (!isExtension) return
     let stale = false
     void (async () => {
       if ((await fileAccessGranted()) !== false) return

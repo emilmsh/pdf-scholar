@@ -7,9 +7,11 @@
 // made for. Windows apps solve this by following the input actually in use;
 // so does this: coarse primary pointer → on from the start (a true tablet),
 // then every touch turns it on and every mouse or pen press turns it off.
-// Pen counts as fine — it hits 15 px targets better than a mouse does.
+// Pen counts as fine — it hits 15 px targets better than a mouse does. On a
+// tablet it changes nothing: hand and pen take turns there, and the page would
+// jump with the toolbar's height at each.
 
-import { isMac } from './platform'
+import { isMac, isTablet } from './platform'
 
 export function initTouchUi(): void {
   const el = document.documentElement
@@ -17,6 +19,7 @@ export function initTouchUi(): void {
   // Which scrollbars to draw (app.css, «Scrollbars»)
   el.classList.toggle('is-mac', isMac)
   const follow = (e: PointerEvent): void => {
+    if (isTablet && e.pointerType === 'pen') return
     el.classList.toggle('touch-ui', e.pointerType === 'touch')
   }
   window.addEventListener('pointerdown', follow, { capture: true, passive: true })

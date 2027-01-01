@@ -39,3 +39,25 @@ export function penNear(): boolean {
 export function palmResting(e: { pointerType: string }): boolean {
   return e.pointerType === 'touch' && penNear()
 }
+
+/** A touch event whose fresh contact is the PEN. Only WebKit says so
+ *  (`Touch.touchType`), and only WebKit needs it: an iPad without Pencil hover
+ *  (every one before the M2 models) gives no event before contact, so the
+ *  html.pen-near flip arrives after Safari has read `touch-action` for the
+ *  touch. Chromium reports the same contact as a hovering pen first. */
+export function isStylusTouch(e: TouchEvent): boolean {
+  const t = e.changedTouches[0] as (Touch & { touchType?: string }) | undefined
+  return t?.touchType === 'stylus'
+}
+
+/** Keep the pen — and the palm beside it — from panning the page under `el`.
+ *  Cancelling touchstart stops WebKit's pan for that contact alone; pointer
+ *  events still arrive, so the drawing code is the same as with a hovering
+ *  pen. A finger with no pen about is left alone and scrolls. */
+export function holdPageUnderPen(el: HTMLElement): () => void {
+  const onStart = (e: TouchEvent): void => {
+    if (e.cancelable && (isStylusTouch(e) || penNear())) e.preventDefault()
+  }
+  el.addEventListener('touchstart', onStart, { passive: false })
+  return () => el.removeEventListener('touchstart', onStart)
+}

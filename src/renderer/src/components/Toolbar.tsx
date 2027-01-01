@@ -45,6 +45,7 @@ import { CITATION_STYLES } from '../../../shared/citation-style'
 import type { CitationStyleId } from '../../../shared/citation-style'
 import type { ThemeLook } from '../theme-tune'
 import { bridge, isElectron, isExtension } from '../bridge'
+import { isTablet } from '../platform'
 import { setWebTakeover, webTakeoverEnabled } from '../extension-takeover'
 import { isSideloaded } from '../extension-update'
 import {
@@ -836,7 +837,7 @@ export default function Toolbar({
   const [webTakeover, setWebTakeoverState] = useState(true)
   useEffect(() => {
     if (!settingsMenuOpen || !isExtension) return
-    void webTakeoverEnabled().then(setWebTakeoverState)
+    if (isExtension) void webTakeoverEnabled().then(setWebTakeoverState)
   }, [settingsMenuOpen])
   const [appVersion, setAppVersion] = useState('')
   const [updChecking, setUpdChecking] = useState(false)
@@ -1266,14 +1267,17 @@ export default function Toolbar({
 
         <div className="toolbar-sep" />
 
-        <button
-          data-place="zoom.out"
-          className="tb-btn"
-          onClick={() => (isB ? onPaneZoomOut() : onZoomOut())}
-          title={withShortcut(t('tb.zoomOutTip'), 'zoom.out')}
-        >
-          <IconMinus />
-        </button>
+        {/* Two fingers zoom on a tablet, and its toolbar is short of room */}
+        {!isTablet && (
+          <button
+            data-place="zoom.out"
+            className="tb-btn"
+            onClick={() => (isB ? onPaneZoomOut() : onZoomOut())}
+            title={withShortcut(t('tb.zoomOutTip'), 'zoom.out')}
+          >
+            <IconMinus />
+          </button>
+        )}
         {zoomEditing === pane ? (
           <input
             className="zoom-input"
@@ -1307,14 +1311,16 @@ export default function Toolbar({
             {percent}%
           </button>
         )}
-        <button
-          data-place="zoom.in"
-          className="tb-btn"
-          onClick={() => (isB ? onPaneZoomIn() : onZoomIn())}
-          title={withShortcut(t('tb.zoomInTip'), 'zoom.in')}
-        >
-          <IconPlus />
-        </button>
+        {!isTablet && (
+          <button
+            data-place="zoom.in"
+            className="tb-btn"
+            onClick={() => (isB ? onPaneZoomIn() : onZoomIn())}
+            title={withShortcut(t('tb.zoomInTip'), 'zoom.in')}
+          >
+            <IconPlus />
+          </button>
+        )}
         {inline('fit') && (
           <>
             <div className="toolbar-sep" />
@@ -1434,6 +1440,13 @@ export default function Toolbar({
     { key: 'search', icon: <IconSearch size={15} />, label: t('tb.search'), onClick: onToggleSearch },
     { key: 'ai', icon: <IconSparkle size={15} />, label: t('ai.assistant'), onClick: onToggleAi, active: aiOpen }
   ]
+  // On a tablet the pen is the point: the tools for it stay out the longest,
+  // and what a finger does without a button goes first
+  if (isTablet) {
+    const first = ['split', 'pin', 'present', 'fullscreen', 'forward', 'hand', 'fit', 'signature', 'note', 'shapes', 'back', 'text', 'ai', 'search', 'redo', 'marker']
+    const at = (key: string): number => (first.indexOf(key) + 1 || first.length + 1)
+    overflowActions.sort((a, b) => at(a.key) - at(b.key))
+  }
   const maxHidden = overflowActions.length
   const hiddenKeys = new Set(overflowActions.slice(0, Math.min(hiddenCount, maxHidden)).map((a) => a.key))
   foldedRef.current = hiddenKeys

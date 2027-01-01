@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react'
+import { useCallback, memo, useEffect, useRef } from 'react'
 import { AnnotationMode, OPS, TextLayer } from 'pdfjs-dist'
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist'
 import type { PageRect, ViewRotation } from '../../../shared/types'
@@ -11,7 +11,8 @@ import { beginRender, chooseRenderDpr, endRender } from '../render-quality'
 import { PDFIUM_RENDER, renderPdfiumPage } from '../pdfium-renderer'
 import { prepareDarkText } from '../dark-text'
 import { t } from '../i18n'
-import { penNear } from '../pen-input'
+import { holdPageUnderPen, penNear } from '../pen-input'
+import { isTablet } from '../platform'
 import { cleanAttachmentName } from '../../../shared/attachments'
 import { selectFromLink } from '../link-drag-select'
 import { NOTE_ICON_BOX, NOTE_ICON_SVG } from '../../../shared/note-icon'
@@ -59,7 +60,9 @@ const SVG_NS = 'http://www.w3.org/2000/svg'
 // at high zoom never silently produces a blank canvas: ~16k px on any side and
 // ~2^28 px total area (both GPU-safe across Chromium/Edge).
 const MAX_CANVAS_DIM = 16384
-const MAX_CANVAS_AREA = 16384 * 16384
+// WebKit on the iPad stops at 2^26, and its page is put away long before several
+// such bitmaps fit in memory: 2^24 is a page at twice the width of the screen.
+const MAX_CANVAS_AREA = isTablet ? 1 << 24 : 16384 * 16384
 
 // Zoom-OUT reuses the displayed bitmap while it's ≤ this factor denser than
 // the target (CSS downscale is sharp, so the step costs zero rasters). Beyond
@@ -234,6 +237,11 @@ function PdfPage({
   /** «Behold bildefarger»: an unfiltered canvas clipped to the image regions */
   const imageOverlayRef = useRef<HTMLCanvasElement>(null)
   const drawSvgRef = useRef<SVGSVGElement>(null)
+  /** The draw layer, with the pen's hold on the page for as long as it stands */
+  const drawLayerRef = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    return holdPageUnderPen(el)
+  }, [])
   // The built text layer + its page, kept so a zoom can call the cheap
   // TextLayer.update() instead of rebuilding. scaleRef/rotationRef let the
   // text-layer effect read the live scale/rotation without taking `scale` as a
@@ -1331,6 +1339,7 @@ function PdfPage({
           reach this page when it is the split column's foreign form. */}
       {drawTool && rotation === 0 && !xfa && (
         <div
+          ref={drawLayerRef}
           className={`draw-layer${drawTool.type === 'eraser' ? ' erasing' : ''}${drawTool.type === 'text' ? ' text-mode' : ''}${drawTool.type === 'pen' ? ' pen-mode' : ''}${drawTool.type === 'marker' ? ' marker-mode' : ''}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

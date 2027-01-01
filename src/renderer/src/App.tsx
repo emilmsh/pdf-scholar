@@ -28,7 +28,7 @@ import {
   visibleTabs
 } from '../../shared/tab-groups'
 import { BREW_UPGRADE_COMMAND, RELEASES_PAGE_URL } from '../../shared/update-channel'
-import { bridge, isElectron } from './bridge'
+import { bridge, isElectron, keepDropped } from './bridge'
 import { answerToolRequest, pathKey, registerToolShell } from './tool-bridge'
 import { movedFromLabel, positionFor, reportIdentity } from './doc-identity'
 import { errorText, setLanguage, t, useLang } from './i18n'
@@ -1533,11 +1533,13 @@ export default function App(): React.JSX.Element {
         bridge.fileDropLanded(realPath)
         await openPath(realPath)
       } else {
-        await openPayload({
-          path: file.name,
-          name: file.name,
-          data: new Uint8Array(await file.arrayBuffer())
-        })
+        await openPayload(
+          await keepDropped({
+            path: file.name,
+            name: file.name,
+            data: new Uint8Array(await file.arrayBuffer())
+          })
+        )
       }
     },
     [openPath, openPayload]
