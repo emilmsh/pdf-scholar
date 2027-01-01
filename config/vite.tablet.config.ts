@@ -15,6 +15,17 @@ export default defineConfig({
   root: resolve(__dirname, '../src/renderer'),
   base: './',
   mode: 'tablet',
+  // Safari on iPadOS 18, where an iPad that has not been updated stays: pdf.js's
+  // modern build calls what Safari got in 26.2 (Map.getOrInsertComputed,
+  // Math.sumPrecise), its legacy build brings them along; and WebKit has no
+  // relaxed SIMD, so Tesseract runs on the plain kind.
+  resolve: {
+    alias: [
+      { find: /^pdfjs-dist$/, replacement: 'pdfjs-dist/legacy/build/pdf.mjs' },
+      { find: /^pdfjs-dist\/build\//, replacement: 'pdfjs-dist/legacy/build/' },
+      { find: /^tesseract\.js-core\/tesseract-core-relaxedsimd-lstm/, replacement: 'tesseract.js-core/tesseract-core-simd-lstm' }
+    ]
+  },
   plugins: [
     unpackOcrModels(),
     react(),

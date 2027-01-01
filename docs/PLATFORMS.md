@@ -887,6 +887,8 @@ No release carries it and no listing mentions it.
 - **Toolbar**: the pen's tools fold last, and the zoom buttons are left out
   since two fingers zoom. The layout goes by the system, not by touch, so a
   Surface keeps the desktop's.
+- **Browsers**: Safari on iPadOS 18 and later. The build takes pdf.js's legacy
+  files and Tesseract without relaxed SIMD for its sake.
 - **Missing**: the assistant, printing and updates.
 - **Limits**: a page's canvas stays under 16.8 million pixels, and the document
   must fit in the browser's memory.
