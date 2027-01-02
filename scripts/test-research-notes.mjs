@@ -159,6 +159,8 @@ console.log('\n5. a conversation as Markdown (shared with the renderer)')
   check('the marker glued to the sentence', out.includes('No drop in employment. [p. 6]'))
   check('a cited passage listed once, whitespace folded', out.split('«employment did not fall»').length === 2)
   check('a failed answer is one line', out.includes('*The answer failed.*') && !out.includes('Rate limited'))
+  const cut = CM.messagesMarkdown([{ role: 'assistant', parts: [{ text: 'It began', citations: [] }], error: 'Avbrutt', errorCode: 'ai-aborted' }], L).join('')
+  check('what was written before an answer ended early is kept, the reason after it', cut.endsWith('It began\n\n*The answer failed.*'))
 }
 
 console.log('\n6. documentMarkdown: the cap lists what it leaves out')

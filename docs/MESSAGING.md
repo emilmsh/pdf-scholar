@@ -207,8 +207,8 @@ carries no picture of its own.)*
   the continuous spread we already had; the follow-up made clear he meant this.
   Supporting, not a headline)*
 - Table of contents, thumbnails and bookmarks in one panel; the toolbar's page
-  field jumps straight to a page number. The table of contents follows the
-  reading: the chapter at hand opens and is marked, the one left closes
+  field jumps straight to a page number. The table of contents marks
+  the section being read, and one button expands or collapses every chapter
 - A page overview (O) shows every page across the whole window, in six sizes
   from finding a figure to nearly reading
 - Internal links and cross-references can be followed and returned from —

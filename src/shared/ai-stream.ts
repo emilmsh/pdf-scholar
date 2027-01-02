@@ -73,14 +73,14 @@ export function pendingMarkerStart(text: string): number {
 }
 
 /** Fold one delta into the streamed parts. Returns a new array (React state);
- *  thinking deltas change nothing. */
+ *  thinking and alive deltas change nothing. */
 export function appendDelta(
   parts: AiContentPart[],
   text: string,
   kind?: AiDeltaKind,
   citation?: AiCitation
 ): AiContentPart[] {
-  if (kind === 'thinking') return parts
+  if (kind === 'thinking' || kind === 'alive') return parts
   const last = parts[parts.length - 1]
   if (kind === 'block') {
     // An opened block that never got anything is reused, not stacked

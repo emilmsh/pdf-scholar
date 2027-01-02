@@ -174,6 +174,8 @@ export async function runLiveSuite({ keys = {}, args = [] } = {}) {
     let firstDeltaMs = null
     const started = Date.now()
     const emit = (text, kind) => {
+      // Bytes off the wire say nothing of what the model does; this run does
+      if (kind === 'alive') return
       firstDeltaMs ??= Date.now() - started
       deltas.push([kind ?? 'text', text])
     }

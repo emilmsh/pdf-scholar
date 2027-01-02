@@ -34,7 +34,7 @@ Click the page number in the toolbar, or press {key:nav.gotoPage}, and type the 
 {key:nav.back} takes you back to where you were before you followed a link, and {key:nav.forward} forward again.
 
 ### See the contents and the pages {#panel}
-{key:panel.toc} opens the side panel, with the table of contents, small pages, bookmarks and your annotations. {ui:side.contents} follows you: the chapter you are reading opens, and the one you left closes.
+{key:panel.toc} opens the side panel, with the table of contents, small pages, bookmarks and your annotations. In {ui:side.contents} the section you are reading is marked. {ui:side.expandAll} at the top shows every subheading, and {ui:side.collapseAll} hides them again.
 
 {key:view.pageOverview}, or {ui:overview.title} at the top of {ui:side.pages}, shows every page across the whole window. Drag the slider to make them larger or smaller, and click a page to go there.
 

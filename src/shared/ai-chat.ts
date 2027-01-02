@@ -52,6 +52,7 @@ export {
 } from './ai-assembly'
 import { DEFAULT_AZURE_API_VERSION } from './defaults'
 import { AI_ERRORS } from './engine-errors'
+import { ALIVE_EVERY_MS, SILENCE_LIMIT_MS, watchedFetch, whileAlive } from './ai-liveness'
 
 // ---------- Reasoning-effort mapping (verified 2026-07, see docs/MODEL-UPDATE.md) ----------
 
@@ -380,7 +381,8 @@ const EMPTY_USAGE: AiUsage = {
  *  minutes producing ONLY thinking deltas — a UI that cannot tell reasoning
  *  from silence shows «Leser dokumentet …» the whole time and reads as a hang
  *  (Kimi K2.5 via OpenRouter, observed 2026-08-16). Thinking text never lands
- *  in the answer; the panel uses it as a liveness signal. 'block' and
+ *  in the answer; the panel uses it as a liveness signal. 'alive' = bytes off
+ *  the wire, whatever they carry (ai-liveness.ts). 'block' and
  *  'citation' carry native citations as they stream (text empty), so the
  *  chips appear while the answer is written rather than when it ends. */
 type Emit = (text: string, kind?: AiDeltaKind, citation?: AiCitation) => void
@@ -418,14 +420,22 @@ async function chatAnthropic(
   caps: AiModelCaps | undefined,
   req: AiChatRequest,
   emit: Emit,
-  signal: AbortSignal
+  signal: AbortSignal,
+  fetcher: typeof fetch
 ): Promise<AiChatResult> {
   const { default: Anthropic } = await import('@anthropic-ai/sdk')
   // dangerouslyAllowBrowser: harmless in Node (Electron main), and required for
   // the SDK to run in the extension viewer page. It also makes the SDK send the
   // anthropic-dangerous-direct-browser-access header; the extension's
   // host_permissions are what actually let the cross-origin call through.
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true })
+  const client = new Anthropic({
+    apiKey,
+    dangerouslyAllowBrowser: true,
+    fetch: fetcher,
+    // Ours is the limit that counts (whileAlive): the SDK's own ten minutes
+    // would end in a second and third try, billed each time
+    timeout: 2 * SILENCE_LIMIT_MS
+  })
 
   type ContentBlock =
     | { type: 'text'; text: string }
@@ -729,7 +739,8 @@ async function chatOpenAiResponses(
   thinking: ThinkingLevel,
   req: AiChatRequest,
   emit: Emit,
-  signal: AbortSignal
+  signal: AbortSignal,
+  fetcher: typeof fetch
 ): Promise<AiChatResult> {
   type InputPart =
     | { type: 'input_text'; text: string }
@@ -773,7 +784,7 @@ async function chatOpenAiResponses(
   let response: Response
   let tokenLimit: number | undefined
   for (let attempt = 0; ; attempt++) {
-    response = await fetch(target.url, {
+    response = await fetcher(target.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...target.headers },
       body: JSON.stringify(body),
@@ -951,7 +962,8 @@ async function chatOpenAiCompatible(
   thinking: ThinkingLevel,
   req: AiChatRequest,
   emit: Emit,
-  signal: AbortSignal
+  signal: AbortSignal,
+  fetcher: typeof fetch
 ): Promise<AiChatResult> {
   type OpenAiPart =
     | { type: 'text'; text: string }
@@ -1003,7 +1015,7 @@ async function chatOpenAiCompatible(
   let tokenLimit: number | undefined
   for (let attempt = 0; ; attempt++) {
     try {
-      response = await fetch(url, {
+      response = await fetcher(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...headers },
         body: JSON.stringify(body),
@@ -1282,13 +1294,49 @@ export interface ProviderChatParams {
   req: AiChatRequest
   emit: Emit
   signal: AbortSignal
+  /** The platform's own fetch; the desktop hands over Chromium's (net-fetch.ts),
+   *  since Node's gives up by itself after five silent minutes */
+  fetch?: typeof fetch
+  /** For the tests: SILENCE_LIMIT_MS is ten minutes */
+  silenceLimitMs?: number
+}
+
+/** Route a chat request to the configured provider, for as long as it is worth
+ *  waiting for (ai-liveness.ts): until the reader stops it, or a hosted service
+ *  has been silent for SILENCE_LIMIT_MS. Signs of life go out through `emit`. */
+export async function runProviderChat(params: ProviderChatParams): Promise<AiChatResult> {
+  const { provider, signal } = params
+  let over = false
+  let told = 0
+  const result = await whileAlive<AiChatResult>({
+    signal,
+    limitMs: provider === 'compat' ? null : (params.silenceLimitMs ?? SILENCE_LIMIT_MS),
+    aborted: AI_ERRORS.aborted,
+    silent: AI_ERRORS.noResponse,
+    call: (inner, alive) => {
+      // Nothing of a call given up on reaches the window afterwards
+      const emit: Emit = (...delta) => {
+        if (!over && !inner.aborted) params.emit(...delta)
+      }
+      const fetcher = watchedFetch(params.fetch ?? ((input, init) => fetch(input, init)), () => {
+        alive()
+        const now = Date.now()
+        if (now - told < ALIVE_EVERY_MS) return
+        told = now
+        emit('', 'alive')
+      })
+      return callProvider({ ...params, emit, signal: inner }, fetcher)
+    }
+  })
+  over = true
+  return result
 }
 
 /** Route a chat request to the configured provider. The caller is responsible
  *  for having a key when the provider is not mock (each platform reports the
  *  missing-key case in its own words); this only validates provider-specific
  *  extras (Azure endpoint/deployment). Aborts surface as AI_ERRORS.aborted. */
-export async function runProviderChat(params: ProviderChatParams): Promise<AiChatResult> {
+async function callProvider(params: ProviderChatParams, fetcher: typeof fetch): Promise<AiChatResult> {
   const { provider, key, models, azure, compat, catalog, req, emit, signal } = params
   // The level this model takes (thinkingLevels): a preference saved on another
   // model is brought to the nearest one. «Off» goes through as it is - each
@@ -1331,17 +1379,18 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
         thinking,
         req,
         emit,
-        signal
+        signal,
+        fetcher
       )
     }
     switch (provider) {
       case 'anthropic': {
         const caps = remoteModel(catalog, 'anthropic', models.anthropic)?.caps
-        return await chatAnthropic(key, models.anthropic, thinking, caps, req, emit, signal)
+        return await chatAnthropic(key, models.anthropic, thinking, caps, req, emit, signal, fetcher)
       }
       case 'openai':
       case 'chatgpt':
-        return await chatOpenAiResponses(openAiTarget, models[provider], thinking, req, emit, signal)
+        return await chatOpenAiResponses(openAiTarget, models[provider], thinking, req, emit, signal, fetcher)
       case 'azure': {
         const endpoint = azure.endpoint.replace(/\/+$/, '')
         if (!endpoint || !azure.deployment) {
@@ -1355,7 +1404,8 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
           thinking,
           req,
           emit,
-          signal
+          signal,
+          fetcher
         )
       }
       case 'compat': {
@@ -1375,7 +1425,8 @@ export async function runProviderChat(params: ProviderChatParams): Promise<AiCha
           thinking,
           req,
           emit,
-          signal
+          signal,
+          fetcher
         )
       }
       case 'mock':

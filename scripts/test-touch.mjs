@@ -296,6 +296,8 @@ try {
   const s2 = await where('b')
   check('two fingers scroll and zoom the other column, tool armed',
     Math.abs(s1.top - s0.top - 100) <= 3 && s2.w > s1.w * 1.2 && s2.marks === s0.marks, JSON.stringify([s0, s1, s2]))
+
+  console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`)
 } catch (err) {
   console.error('FATAL:', err.message)
   console.error(app.log().slice(-2000))

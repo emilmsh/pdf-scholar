@@ -3838,6 +3838,27 @@ html.markup-armed.pen-near .pages {
   font-weight: 600;
 }
 
+.sidebar-bar {
+  padding: 0 8px 8px;
+}
+
+.sidebar-bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.sidebar-bar button:hover {
+  background: var(--hover);
+}
+
 /* ---- Right sidebar (Assistent) — the EXACT mirror of .sidebar /
    .sidebar.open on the left: always in the DOM, collapsed to width 0 when
    closed (opening never mounts a fresh tree — that mount was the hover-peek
@@ -3912,22 +3933,6 @@ html.markup-armed.pen-near .pages {
 }
 
 /* The way from the small pages to all of them */
-.thumb-overview {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 7px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.thumb-overview:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-
 /* ---- Every page at once, over the toolbar and the panels. The tab strip stays:
    it is the window's title bar. Above the viewer's bubbles, under the
    presentation. ---- */
@@ -4028,10 +4033,21 @@ html.markup-armed.pen-near .pages {
   gap: 2px;
 }
 
-/* The section being read, on the row as the tabs above mark theirs */
-.outline-row.current .outline-title {
-  background: var(--active);
-  font-weight: 600;
+/* The section being read: a small mark at the panel's edge, the same place at
+   every level, and nothing about the row itself changes */
+.outline-row.current {
+  position: relative;
+}
+
+.outline-row.current::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 5px;
+  bottom: 5px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
 }
 
 .outline-chevron {
@@ -7201,6 +7217,14 @@ html.is-mac {
   padding: 8px 11px;
 }
 
+/* Stopped by the reader: what they asked for, not a failure */
+.ai-error.ai-stopped {
+  color: var(--text-secondary);
+  background: none;
+  border-color: transparent;
+  padding: 0;
+}
+
 /* What we now know and will do about it — advice, so it keeps the bubble's
    voice, only set apart by a rule above it. */
 .ai-error-note {
@@ -7242,6 +7266,31 @@ html.is-mac {
   color: var(--text-secondary);
   font-size: calc(11.5px * var(--ai-scale, 1));
   opacity: 0.85;
+}
+
+/* Nothing has come for a minute: said at full strength, with what to do */
+.ai-wait-silent {
+  opacity: 1;
+}
+
+.ai-wait-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+/* A small step beside small text, not a dialog's answer */
+.ai-wait-actions .btn-secondary,
+.ai-error-action.ai-retry {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: calc(11.5px * var(--ai-scale, 1));
+}
+
+/* A reason under what had been written of an answer */
+.ai-msg > * + .ai-error,
+.ai-quick-body > * + .ai-error {
+  margin-top: 8px;
 }
 
 @keyframes ai-pulse {

@@ -34,7 +34,7 @@ Klikk på sidetallet i verktøylinja, eller trykk {key:nav.gotoPage}, og skriv t
 {key:nav.back} tar deg tilbake dit du var før du fulgte en lenke, og {key:nav.forward} fram igjen.
 
 ### Se innholdet og sidene {#panel}
-{key:panel.toc} åpner sidepanelet, med innholdsfortegnelse, små sider, bokmerker og merknadene dine. {ui:side.contents} følger deg: Kapittelet du leser, åpnes, og det du forlot, lukkes.
+{key:panel.toc} åpner sidepanelet, med innholdsfortegnelse, små sider, bokmerker og merknadene dine. I {ui:side.contents} er avsnittet du leser, markert. {ui:side.expandAll} øverst viser alle underkapitlene, og {ui:side.collapseAll} skjuler dem igjen.
 
 {key:view.pageOverview}, eller {ui:overview.title} øverst i {ui:side.pages}, viser alle sidene i hele vinduet. Dra i glidebryteren for å gjøre dem større eller mindre, og klikk på en side for å gå dit.
 

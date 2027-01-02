@@ -351,6 +351,7 @@ export type AiErrorCode =
   | 'ai-stream-aborted'
   | 'ai-provider-unknown'
   | 'ai-aborted'
+  | 'ai-no-response'
   | 'ai-disabled'
   | 'ai-chatgpt-signed-out'
   | 'ai-chatgpt-session-expired'
@@ -990,11 +991,12 @@ export interface AiContentPart {
 }
 
 /** What a streamed delta carries. Absent = answer text to append; 'thinking' =
- *  the model's reasoning, a liveness signal only; 'block' = a new text block
+ *  the model's reasoning, a liveness signal only; 'alive' = the provider sent
+ *  something, at most one a second (ai-liveness.ts); 'block' = a new text block
  *  opens (native citations attach per block, so the panel needs the boundary
  *  to put each chip where the final answer will); 'citation' = a native
  *  citation for the block that is open, carried in the delta's `citation`. */
-export type AiDeltaKind = 'thinking' | 'block' | 'citation'
+export type AiDeltaKind = 'thinking' | 'alive' | 'block' | 'citation'
 
 export interface AiUsage {
   inputTokens: number

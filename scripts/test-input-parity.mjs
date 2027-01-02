@@ -70,7 +70,6 @@ const HOVER = {
   'components/AnnotHoverCard.tsx': [1, 'a press on the mark shows its comment'],
   'components/LinkPreview.tsx': [1, 'a long press on the link opens the preview'],
   'components/MarginNotes.tsx': [1, 'only lights up the mark the card belongs to'],
-  'components/Outline.tsx': [1, 'only holds the rows still under a pointer'],
   'components/PdfViewer.tsx': [5, 'a press on the edge handles, a swipe from the top for the toolbar'],
   'components/TabBar.tsx': [1, 'the full name and path are in the list of all tabs'],
   'components/Toolbar.tsx': [1, 'previews a font before it is chosen; choosing shows it']
