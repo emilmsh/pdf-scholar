@@ -186,7 +186,7 @@ Velg {ui:mcp.menu} i innstillingsmenyen og slå på verktøyet du bruker. Da kan
 ## Penn og berøring {#touch}
 
 ### Skrive med penn {#pen}
-Når du har brukt en penn, tegner pennen, og fingeren blar. Du kan endre det under {ui:tb.finger} i menyen til pennen. Viskelærenden på pennen visker ut.
+Når du har brukt en penn, tegner pennen, og fingeren blar. Du kan endre det under {ui:tb.finger} i menyen til pennen. Viskelærenden på pennen visker ut. Med {ui:tb.markup} valgt markerer pennen teksten du drar den over.
 
 ### Bruke den uten mus {#touch-menu}
 Hold fingeren nede for menyene et høyreklikk åpner, og for å forhåndsvise en lenke.

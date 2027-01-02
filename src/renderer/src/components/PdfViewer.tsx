@@ -88,7 +88,8 @@ import {
 } from '../tool-prefs'
 import type { DrawPrefKey, EraserScope, MarkupPref, TextPref, ToolPref } from '../tool-prefs'
 import type { PdfStandardFont } from '@embedpdf/models'
-import { notePenEvent, palmResting, PEN_NEAR_MS } from '../pen-input'
+import { notePenEvent, palmResting, PEN_NEAR_MS, penNear } from '../pen-input'
+import { installPenSelect } from '../pen-select'
 import type { BoxSize } from '../useResizable'
 import { makePaneHandle } from '../pane-handle'
 import type { PaneHandle } from '../pane-handle'
@@ -3559,7 +3560,9 @@ export default function PdfViewer({
     }
 
     const onTouchStart = (e: TouchEvent): void => {
-      if (drawToolRef.current) return // the draw layer owns single-touch; pinch-while-drawing is a follow-up
+      // An armed tool owns the single touch. Two fingers still zoom when the
+      // finger is not what draws and no pen is writing (a palm is two touches)
+      if (drawToolRef.current && (e.touches.length < 2 || prefsRef.current.input.fingerDraws || penNear())) return
       if (e.touches.length >= 2) {
         // Two fingers = pinch. preventDefault stops native panning/zooming so
         // we keep receiving moves; a stray swipe/drag in progress is dropped.
@@ -6218,6 +6221,27 @@ export default function PdfViewer({
     },
     [openMenuAt, pagePointFromClient, applyMarkup, annotAvoidRect, annotsFor, docOf, xfaOf]
   )
+
+  // A pen over text with a markup tool armed marks it (pen-select.ts). On the
+  // body, since the split's other column takes the armed tool too. The class
+  // holds off Chromium's pen pan while the pen hovers (app.css).
+  useEffect(() => {
+    if (!active || !markupTool) return
+    const root = document.documentElement
+    root.classList.add('markup-armed')
+    const off = installPenSelect(
+      document.body,
+      () => markupToolRef.current !== null && !drawToolRef.current,
+      () => {
+        const mt = markupToolRef.current
+        if (mt) applyMarkup(mt, prefsRef.current.markup[mt].color)
+      }
+    )
+    return () => {
+      root.classList.remove('markup-armed')
+      off()
+    }
+  }, [active, markupTool, applyMarkup])
 
   // Double-click a text box to re-open it in the editor (edit text + resize the
   // box after insertion). Ignored while a draw/markup tool is armed.

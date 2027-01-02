@@ -274,7 +274,7 @@ Choose **AI tools (Claude, Codex …)** in the settings menu and turn on the too
 
 ### Write with a pen
 
-Once you have used a pen, the pen draws and a finger scrolls. You can change that under **Finger** in the pen's menu. The eraser end of the pen erases.
+Once you have used a pen, the pen draws and a finger scrolls. You can change that under **Finger** in the pen's menu. The eraser end of the pen erases. With **Text markup** chosen, the pen marks the text you drag it over.
 
 ### Use it without a mouse
 

@@ -2901,6 +2901,12 @@ html.pen-near .draw-layer {
   touch-action: none;
 }
 
+/* A markup tool armed: the pen marks the text it is drawn over (pen-select.ts)
+   instead of panning the page under it */
+html.markup-armed.pen-near .pages {
+  touch-action: none;
+}
+
 /* The in-progress marker stroke previews with the same multiply it will bake
    with. The blend sits on the LAYER itself: z-index: 5 makes .draw-layer a
    stacking context (= isolated group), so a blend on any child would silently
@@ -11434,8 +11440,20 @@ html.touch-ui .panel-resizer::before {
 html.touch-ui .tab-close,
 html.touch-ui .annot-delete,
 html.touch-ui .ai-history-delete,
-html.touch-ui .tab-all-pin {
+html.touch-ui .tab-all-pin,
+html.touch-ui .margin-note-delete,
+html.touch-ui .bookmark-edit,
+html.touch-ui .bookmark-nest:not(:disabled),
+html.touch-ui .bookmark-delete {
   opacity: 0.6;
+  pointer-events: auto;
+}
+
+html.touch-ui .bookmark-edit,
+html.touch-ui .bookmark-nest,
+html.touch-ui .bookmark-delete {
+  width: 30px;
+  height: 30px;
 }
 
 /* The library's pin and remove: always there, finger-sized, and in the list
