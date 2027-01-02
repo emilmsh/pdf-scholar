@@ -78,6 +78,8 @@ export const zh: Partial<Dict> = {
     '必须在 AI 设置中填写 OpenAI 兼容端点的基础 URL 和模型 ID。',
   'aierr.ai-model-unchosen':
     '尚未为此服务商选择模型。请从面板顶部的模型菜单中选择一个。',
+  'aierr.ai-no-response':
+    '服务商已有 10 分钟没有任何响应，应用已停止等待。请重试或选择其他模型。',
   'aierr.ai-endpoint-unreachable':
     '无法连接到端点。服务器是否正在运行？基础 URL 是否正确？',
   'aierr.ai-endpoint-incompatible':
@@ -803,6 +805,8 @@ export const zh: Partial<Dict> = {
   'side.clearAllAction': '全部删除',
   'side.collapse': '折叠',
   'side.expand': '展开',
+  'side.expandAll': '全部展开',
+  'side.collapseAll': '全部折叠',
   'search.placeholder': '搜索文档…',
   'search.searching': '正在搜索…',
   'search.noMatches': '无匹配项',
@@ -887,6 +891,11 @@ export const zh: Partial<Dict> = {
   'export.byline': '{date} 由 PDF Scholar 导出',
   'export.page': '第 {page} 页',
   'export.suffix': '批注',
+  'ai.aliveNote': '连接正常，模型正在工作。',
+  'ai.silentHosted': '{name} 已有 {seconds} 秒没有任何响应。',
+  'ai.silentOwn': '服务器已有 {seconds} 秒没有任何响应。处理长文档时，本地模型可能需要几分钟。',
+  'ai.retry': '重试',
+  'ai.retryTip': '重新发送同一问题',
   'ai.assistant': '助手',
   'ai.keysTitle': 'API 密钥与服务商',
   'ai.keyMissing': '无密钥',

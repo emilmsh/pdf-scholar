@@ -4,6 +4,8 @@
 - Når et svar drøyer, sier assistenten om modellen arbeider eller om det ikke kommer livstegn fra leverandøren. {ui:ai.retry} sender spørsmålet på nytt.
 - Stopper du et svar, blir det som er skrevet, stående.
 - En lokal modell får den tiden den trenger på et langt dokument. {desktop}
+- {ui:side.contents} har en knapp øverst som åpner eller lukker alle kapitlene. De åpnes og lukkes ikke lenger av seg selv når du leser.
+- {ui:overview.title} har en fast knapp øverst i {ui:side.pages}, som er synlig uansett hvor i dokumentet du er.
 
 ## 0.98.6 2026-12-30
 - {ui:side.contents} følger deg når du leser: Kapittelet du er i, åpnes og markeres, og det du forlot, lukkes.

@@ -1,16 +1,10 @@
-// The table of contents in the side panel. It follows the reader: the entry
-// being read is marked, its branch is unfolded, and the branch left behind
-// folds again (the rules are in shared/outline-follow.ts).
+// The table of contents in the side panel. A small mark shows the entry being
+// read; the list itself stays still while the document moves: what is open,
+// folded and scrolled to is the reader's alone (shared/outline-folds.ts).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import {
-  followReading,
-  foldByHand,
-  isUnfolded,
-  NO_FOLDS,
-  sectionAt
-} from '../../../shared/outline-follow'
-import type { OutlineFolds, OutlineSpot } from '../../../shared/outline-follow'
+import { outlineId, sectionAt, withFold } from '../../../shared/outline-folds'
+import type { OutlineSpot } from '../../../shared/outline-folds'
 import { bridge } from '../bridge'
 import { t } from '../i18n'
 import { resolvePreviewTarget } from '../link-preview'
@@ -41,13 +35,16 @@ const RESOLVE_BATCH = 40
 
 function flatten(nodes: readonly OutlineNode[], parent = ''): { id: string; dest: unknown }[] {
   return nodes.flatMap((node, i) => {
-    const id = parent ? `${parent}.${i}` : `${i}`
+    const id = outlineId(parent, i)
     return [{ id, dest: node.dest }, ...flatten(node.items, id)]
   })
 }
 
 interface Props {
   nodes: OutlineNode[]
+  /** The branches that are open. The panel's: its button opens and folds all */
+  unfolded: ReadonlySet<string>
+  onUnfoldedChange(unfolded: ReadonlySet<string>): void
   /** The panel is on screen: closed, nothing is resolved and nothing followed */
   open: boolean
   pdf: PDFDocumentProxy | null
@@ -62,6 +59,8 @@ interface Props {
 
 export default function Outline({
   nodes,
+  unfolded,
+  onUnfoldedChange,
   open,
   pdf,
   sizes,
@@ -69,12 +68,9 @@ export default function Outline({
   readingKey,
   onJump
 }: Props): React.JSX.Element {
-  const rootRef = useRef<HTMLDivElement>(null)
   const [targets, setTargets] = useState<ReadonlyMap<string, Target>>(new Map())
   const [current, setCurrent] = useState<string | null>(null)
-  const [folds, setFolds] = useState<OutlineFolds>(NO_FOLDS)
   const heldRef = useRef<{ id: string; top: number } | null>(null)
-  const pointerInRef = useRef(false)
 
   // The targets known so far stay in force while they are read again: every
   // write to the file brings a new pdf.js document and a new outline
@@ -150,20 +146,10 @@ export default function Outline({
     }
   }, [open, targets, readingPane, readingKey])
 
-  useEffect(() => {
-    setFolds((f) => followReading(f, current, pointerInRef.current))
-  }, [current])
-
-  // Keep the marked entry in view, but never scroll the list under the pointer
-  useEffect(() => {
-    if (!open || pointerInRef.current) return
-    rootRef.current?.querySelector('.outline-row.current')?.scrollIntoView({ block: 'nearest' })
-  }, [current, folds, open])
-
   const go = useCallback(
     async (id: string, node: OutlineNode): Promise<void> => {
       // Clicking a parent heading reveals its subheadings (and navigates)
-      if (node.items.length > 0) setFolds((f) => foldByHand(f, id, true))
+      if (node.items.length > 0) onUnfoldedChange(withFold(unfolded, id, true))
       // Some PDFs (e.g. journal front-matter) build the outline out of
       // EXTERNAL LINKS rather than internal destinations — open those in
       // the browser instead of silently doing nothing.
@@ -177,14 +163,14 @@ export default function Outline({
       heldRef.current = { id, top: el.scrollTop }
       setCurrent(id)
     },
-    [onJump, readingPane, targets]
+    [onJump, onUnfoldedChange, readingPane, targets, unfolded]
   )
 
   const level = (items: OutlineNode[], parent: string, depth: number): React.JSX.Element[] =>
     items.map((node, i) => {
-      const id = parent ? `${parent}.${i}` : `${i}`
+      const id = outlineId(parent, i)
       const hasChildren = node.items.length > 0
-      const expanded = hasChildren && isUnfolded(folds, id)
+      const expanded = hasChildren && unfolded.has(id)
       // A branch shut over the entry being read stands in for it
       const isCurrent = current === id || (!expanded && !!current?.startsWith(`${id}.`))
       return (
@@ -196,7 +182,7 @@ export default function Outline({
             {hasChildren ? (
               <button
                 className={`outline-chevron${expanded ? ' expanded' : ''}`}
-                onClick={() => setFolds((f) => foldByHand(f, id, !expanded))}
+                onClick={() => onUnfoldedChange(withFold(unfolded, id, !expanded))}
                 aria-label={expanded ? t('side.collapse') : t('side.expand')}
                 aria-expanded={expanded}
               >
@@ -220,18 +206,6 @@ export default function Outline({
     })
 
   return (
-    <div
-      ref={rootRef}
-      onPointerEnter={(e) => {
-        // A finger is gone the moment it lifts; nothing is held for it
-        pointerInRef.current = e.pointerType !== 'touch'
-      }}
-      onPointerLeave={() => {
-        pointerInRef.current = false
-        setFolds((f) => followReading(f, current, false))
-      }}
-    >
-      {level(nodes, '', 0)}
-    </div>
+    <div>{level(nodes, '', 0)}</div>
   )
 }

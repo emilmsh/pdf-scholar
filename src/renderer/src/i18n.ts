@@ -910,6 +910,8 @@ const nb = {
   'side.clearAllAction': 'Slett alle',
   'side.collapse': 'Lukk',
   'side.expand': 'Åpne',
+  'side.expandAll': 'Åpne alle',
+  'side.collapseAll': 'Lukk alle',
 
   // Every page at once (PageOverview.tsx)
   'overview.title': 'Sideoversikt',
@@ -2472,6 +2474,8 @@ const en: Dict = {
   'side.clearAllAction': 'Delete all',
   'side.collapse': 'Collapse',
   'side.expand': 'Expand',
+  'side.expandAll': 'Expand all',
+  'side.collapseAll': 'Collapse all',
 
   // Every page at once (PageOverview.tsx)
   'overview.title': 'Page overview',
