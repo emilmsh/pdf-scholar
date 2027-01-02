@@ -244,6 +244,38 @@ try {
   check('a CDP pen stroke draws (after hover), not pans', afterCdpPen.marks === 1 && afterCdpPen.scrollTop === layerBox.scrollTop,
     `${afterCdpPen.marks} mark(s), scrollTop ${Math.round(layerBox.scrollTop)} -> ${Math.round(afterCdpPen.scrollTop)}`)
 
+  // ---- 5b. a pen dragged over text with a markup tool armed marks it ----
+  // Left to the browser the same drag pans the pages (pen-select.ts)
+  {
+    const line = await evalIn(A, `
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle(300);
+      const tool = btn('Marker tekst') || btn('Mark up text');
+      if (!tool) throw new Error('no markup button');
+      if (!tool.classList.contains('is-active')) { click(tool); await settle(300); }
+      const span = [...document.querySelectorAll('.textLayer span')].find((s) => s.textContent.startsWith('Laget for'));
+      const r = span.getBoundingClientRect();
+      return { x: r.left + 3, y: r.top + r.height / 2, w: r.width * 0.6,
+        marks: document.querySelectorAll('.annot-highlights *').length, scrollTop: ui.pages().scrollTop };
+    `)
+    const pen = (type, dx, extra = {}) =>
+      A('Input.dispatchMouseEvent', {
+        type, x: line.x + dx, y: line.y,
+        button: 'left', buttons: 1, clickCount: 1, pointerType: 'pen', force: 0.6, ...extra
+      })
+    await pen('mouseMoved', 0, { button: 'none', buttons: 0, force: 0 })
+    await sleep(120)
+    await pen('mousePressed', 0)
+    for (let i = 1; i <= 12; i++) await pen('mouseMoved', (line.w * i) / 12)
+    await pen('mouseReleased', line.w, { buttons: 0, force: 0 })
+    await sleep(900)
+    const after = await evalIn(A, `
+      return { marks: document.querySelectorAll('.annot-highlights *').length, scrollTop: ui.pages().scrollTop };
+    `)
+    check('a pen dragged over text marks it, the page still',
+      after.marks > line.marks && after.scrollTop === line.scrollTop, JSON.stringify([line, after]))
+  }
+
   // ---- 6. «Tegner»: the toggle hands drawing back to the finger ----
   await A('Page.reload')
   await sleep(1500)

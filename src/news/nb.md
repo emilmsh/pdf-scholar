@@ -1,5 +1,13 @@
 # Nytt i PDF Scholar
 
+## 0.98.8 2027-01-02
+- Med {ui:tb.markup} valgt markerer pennen teksten du drar den over. Fingeren blar fortsatt.
+- På berøringsskjerm vises knappene for å endre, flytte og slette et bokmerke uten at du må holde en mus over raden.
+- To fingre blar og zoomer samtidig, også når et tegneverktøy er valgt.
+- Et sveip som begynner på håndskrift eller en form, blar siden. Trykk på merket først hvis du vil flytte det med fingeren.
+- Med {ui:tb.markup} valgt markeres også tekst du velger med fingeren.
+- Viskelærenden på pennen virker uten at du velger et verktøy først.
+
 ## 0.98.7 2027-01-02
 - Når et svar drøyer, sier assistenten om modellen arbeider eller om det ikke kommer livstegn fra leverandøren. {ui:ai.retry} sender spørsmålet på nytt.
 - Stopper du et svar, blir det som er skrevet, stående.

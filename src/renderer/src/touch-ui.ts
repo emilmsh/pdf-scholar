@@ -9,6 +9,7 @@
 // then every touch turns it on and every mouse or pen press turns it off.
 // Pen counts as fine — it hits 15 px targets better than a mouse does.
 
+import { watchFingers } from './pen-input'
 import { isMac } from './platform'
 
 export function initTouchUi(): void {
@@ -16,6 +17,7 @@ export function initTouchUi(): void {
   el.classList.toggle('touch-ui', window.matchMedia('(pointer: coarse)').matches)
   // Which scrollbars to draw (app.css, «Scrollbars»)
   el.classList.toggle('is-mac', isMac)
+  watchFingers()
   const follow = (e: PointerEvent): void => {
     el.classList.toggle('touch-ui', e.pointerType === 'touch')
   }

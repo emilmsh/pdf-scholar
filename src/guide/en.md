@@ -186,7 +186,7 @@ Choose {ui:mcp.menu} in the settings menu and turn on the tool you use. It can t
 ## Pen and touch {#touch}
 
 ### Write with a pen {#pen}
-Once you have used a pen, the pen draws and a finger scrolls. You can change that under {ui:tb.finger} in the pen's menu. The eraser end of the pen erases.
+Once you have used a pen, the pen draws and a finger scrolls. You can change that under {ui:tb.finger} in the pen's menu. The eraser end of the pen erases. With {ui:tb.markup} chosen, the pen marks the text you drag it over.
 
 ### Use it without a mouse {#touch-menu}
 Press and hold for the menus a right-click opens, and to preview a link.

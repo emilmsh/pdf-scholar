@@ -11,7 +11,7 @@ import { beginRender, chooseRenderDpr, endRender } from '../render-quality'
 import { PDFIUM_RENDER, renderPdfiumPage } from '../pdfium-renderer'
 import { prepareDarkText } from '../dark-text'
 import { t } from '../i18n'
-import { penNear } from '../pen-input'
+import { oneOfSeveral, penNear } from '../pen-input'
 import { cleanAttachmentName } from '../../../shared/attachments'
 import { selectFromLink } from '../link-drag-select'
 import { NOTE_ICON_BOX, NOTE_ICON_SVG } from '../../../shared/note-icon'
@@ -280,6 +280,10 @@ function PdfPage({
     /** The smoothing accumulator behind `pressures` */
     ema: number
   } | null>(null)
+
+  /** A finger down with the eraser or the text tool. A mouse acts on contact;
+   *  a finger may be the first of two, so it waits for a move or the lift. */
+  const tapRef = useRef<{ id: number; x: number; y: number; moved: boolean } | null>(null)
 
   /** Redraw the active stroke as a straight start→current line */
   const snapStrokeStraight = (stroke: NonNullable<typeof strokeRef.current>): void => {
@@ -984,6 +988,11 @@ function PdfPage({
     if (e.pointerType === 'touch' && (!fingerDraws || penNear())) return
     if (e.button !== 0) return
     e.preventDefault()
+    if (oneOfSeveral(e)) return
+    if (e.pointerType === 'touch' && (drawTool.type === 'eraser' || drawTool.type === 'text')) {
+      tapRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
+      return
+    }
     const [x, y] = pagePointOf(e.clientX, e.clientY, e.currentTarget)
     if (drawTool.type === 'eraser') {
       onErase(pageNumber, x, y)
@@ -1065,6 +1074,12 @@ function PdfPage({
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>): void => {
     if (!drawTool) return
+    if (oneOfSeveral(e)) {
+      onPointerCancelDiscard(e)
+      return
+    }
+    const tap = tapRef.current
+    if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap.moved = true
     // Dragging the pen's eraser end keeps erasing, whatever tool is armed
     if (e.pointerType === 'pen' && (e.buttons & 32) !== 0) {
       const [x, y] = pagePointOf(e.clientX, e.clientY, e.currentTarget)
@@ -1073,7 +1088,7 @@ function PdfPage({
     }
     if (drawTool.type === 'eraser') {
       if (e.buttons === 1) {
-        if (e.pointerType === 'touch' && (!fingerDraws || penNear())) return
+        if (e.pointerType === 'touch' && (!fingerDraws || penNear() || !tap?.moved)) return
         const [x, y] = pagePointOf(e.clientX, e.clientY, e.currentTarget)
         onErase(pageNumber, x, y)
       }
@@ -1143,6 +1158,18 @@ function PdfPage({
   }
 
   const onPointerEnd = (e: React.PointerEvent<HTMLDivElement>): void => {
+    if (oneOfSeveral(e)) {
+      onPointerCancelDiscard(e)
+      return
+    }
+    const tap = tapRef.current
+    tapRef.current = null
+    if (tap?.id === e.pointerId && !tap.moved) {
+      const [x, y] = pagePointOf(e.clientX, e.clientY, e.currentTarget)
+      if (drawTool?.type === 'eraser') onErase(pageNumber, x, y)
+      if (drawTool?.type === 'text') onPlaceText(pageNumber, x, y, e.clientX, e.clientY)
+      return
+    }
     const shape = shapeRef.current
     if (shape && shape.pointerId === e.pointerId) {
       shapeRef.current = null
@@ -1171,6 +1198,7 @@ function PdfPage({
    *  while a tool is armed). Committing the half-stroke would leave a stub
    *  annotation UNDER the scroll the user actually asked for — discard it. */
   const onPointerCancelDiscard = (e: React.PointerEvent<HTMLDivElement>): void => {
+    tapRef.current = null
     const shape = shapeRef.current
     if (shape && shape.pointerId === e.pointerId) {
       shapeRef.current = null

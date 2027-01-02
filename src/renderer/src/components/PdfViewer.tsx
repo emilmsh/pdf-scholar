@@ -88,7 +88,11 @@ import {
 } from '../tool-prefs'
 import type { DrawPrefKey, EraserScope, MarkupPref, TextPref, ToolPref } from '../tool-prefs'
 import type { PdfStandardFont } from '@embedpdf/models'
-import { notePenEvent, palmResting, PEN_NEAR_MS } from '../pen-input'
+import { notePenEvent, palmResting, PEN_NEAR_MS, penNear } from '../pen-input'
+import { installPenEraser } from '../pen-eraser'
+import { installPenSelect } from '../pen-select'
+import { installTouchSelect } from '../touch-select'
+import { createTwoFingers, scrollWith } from '../two-fingers'
 import type { BoxSize } from '../useResizable'
 import { makePaneHandle } from '../pane-handle'
 import type { PaneHandle } from '../pane-handle'
@@ -602,6 +606,8 @@ interface Gesture {
   originY: number
   fx: number
   fy: number
+  /** The column scrolls sideways, so the point zoomed around may too */
+  sideways?: boolean
   timer: number
 }
 
@@ -1793,6 +1799,8 @@ export default function PdfViewer({
     return why
   }, [])
   const menuOpen = menu !== null
+  const menuOpenRef = useRef(menuOpen)
+  menuOpenRef.current = menuOpen
   useEffect(() => {
     if (menuOpen) void checkSnipModel()
   }, [menuOpen, checkSnipModel])
@@ -3317,7 +3325,8 @@ export default function PdfViewer({
     window.clearTimeout(g.timer)
     const prev = scaleRef.current
     const raw = clamp(prev * g.factor, ZOOM_MIN, ZOOM_MAX)
-    const next = snap ? snapScale(raw) : raw
+    // Two fingers that only scrolled leave the zoom exactly where it was
+    const next = g.factor === 1 ? prev : snap ? snapScale(raw) : raw
     const anchor = makeAnchor(g.fx, g.fy)
     if (next === prev || !anchor) {
       const inner = innerRef.current
@@ -3528,13 +3537,11 @@ export default function PdfViewer({
     const el = containerRef.current
     if (!el || !active) return
     const EDGE = 24
-    const pinch = { active: false, startDist: 0 }
+    const pinch = { active: false }
+    const two = createTwoFingers()
     const swipe = { edge: null as 'left' | 'right' | 'top' | null, x: 0, y: 0, done: false }
 
-    const dist = (t: TouchList): number =>
-      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
-
-    const beginPinchSegment = (t: TouchList): void => {
+    const beginPinchSegment = (t: TouchList, zooming = false): void => {
       const inner = innerRef.current
       if (!inner || scaleRef.current <= 0) return
       const rect = el.getBoundingClientRect()
@@ -3548,37 +3555,47 @@ export default function PdfViewer({
         originY: el.scrollTop + midY,
         fx,
         fy: midY,
+        sideways: hasHScroll,
         timer: 0
       }
       inner.style.willChange = 'transform'
       inner.style.transformOrigin = `${gestureRef.current.originX}px ${gestureRef.current.originY}px`
       holdSnap(el)
-      pinch.startDist = dist(t)
+      two.start(t, zooming)
       pinch.active = true
       setMenu((m) => (m ? null : m))
     }
 
     const onTouchStart = (e: TouchEvent): void => {
-      if (drawToolRef.current) return // the draw layer owns single-touch; pinch-while-drawing is a follow-up
+      // An armed tool owns the single touch. Two fingers still move and zoom
+      // the page, unless a pen is writing (a palm is two touches)
+      if (drawToolRef.current && (e.touches.length < 2 || penNear())) return
       if (e.touches.length >= 2) {
         // Two fingers = pinch. preventDefault stops native panning/zooming so
         // we keep receiving moves; a stray swipe/drag in progress is dropped.
         e.preventDefault()
         swipe.edge = null
         annotDragRef.current = null
-        if (!pinch.active) beginPinchSegment(e.touches)
+        setDragGhost(null)
+        if (pinch.active) two.swap(e.touches)
+        else beginPinchSegment(e.touches)
         return
       }
       const t = e.touches[0]
       // Single finger on a movable annotation arms the same drag the mouse
       // path uses; preventDefault suppresses scrolling AND compat mouse events.
+      // A note is a small icon one aims at. Anything else must be SELECTED
+      // first (a tap): a page of handwriting is there to be scrolled, and a
+      // swipe that began on a word moved the word.
       if (!annotsHiddenRef.current) {
         const pageEl = (e.target as HTMLElement | null)?.closest?.('.pdf-page') as HTMLElement | null
         if (pageEl) {
           const pageNumber = Number(pageEl.dataset.page)
           const [hx, hy] = pagePointFromClientRef.current(t.clientX, t.clientY, pageEl)
           const hit = annotationHitTest(annotsRef.current.get(pageNumber) ?? [], hx, hy)
-          if (hit && isMovableAnnotation(hit) && hit.quads[0]) {
+          const sel = selectedRef.current
+          const aimedAt = hit?.type === 'note' || (sel?.pageNumber === pageNumber && sel.localId === hit?.id)
+          if (hit && aimedAt && isMovableAnnotation(hit) && hit.quads[0]) {
             e.preventDefault()
             annotDragRef.current = {
               pageNumber,
@@ -3622,18 +3639,20 @@ export default function PdfViewer({
         const g = gestureRef.current
         const inner = innerRef.current
         if (!g || !inner) return
+        const { factor, dx, dy } = two.move(e.touches)
         const target = clamp(
-          scaleRef.current * (dist(e.touches) / pinch.startDist),
+          scaleRef.current * factor,
           ZOOM_MIN,
           ZOOM_MAX
         )
         g.factor = target / scaleRef.current
         inner.style.transform = `scale(${g.factor})`
+        scrollWith(el, g, dx, dy)
         // Long pinches blur (CSS-scaled canvas) — commit mid-gesture and start
         // a fresh segment, exactly like the wheel path.
         if (g.factor > 1.3 || g.factor < 1 / 1.3) {
           commitGestureRef.current(false)
-          beginPinchSegment(e.touches)
+          beginPinchSegment(e.touches, true)
         }
         return
       }
@@ -3660,7 +3679,7 @@ export default function PdfViewer({
       if (pinch.active && e.touches.length < 2) {
         pinch.active = false
         commitGestureRef.current()
-      }
+      } else if (pinch.active) two.swap(e.touches)
       if (e.touches.length === 0) swipe.edge = null
     }
 
@@ -4669,10 +4688,9 @@ export default function PdfViewer({
   )
 
   const eraseAt = useCallback(
-    (pageNumber: number, x: number, y: number) => {
-      // The eraser works in the pane being drawn in — which may be the split
-      // column's other document
-      const doc = docOf(activePaneRef.current)
+    // The eraser works in the pane being drawn in — which may be the split
+    // column's other document
+    (pageNumber: number, x: number, y: number, doc: DocId = docOf(activePaneRef.current)) => {
       const list = docCtxFor(doc)?.annotsOf(pageNumber) ?? []
       // Ink strokes first (path-precise hit), then the wider bbox pass. Scope
       // decides what the second pass may touch: 'draw' keeps the eraser to
@@ -6150,6 +6168,14 @@ export default function PdfViewer({
       if (pageEl && xfaOf(paneOfEl(pageEl))) return
       e.preventDefault()
       if (drawToolRef.current) return
+      // A word held with a finger while a markup tool is armed: the tool marks
+      // it once the handles are let go (touch-select.ts), no menu in between
+      if (
+        markupToolRef.current &&
+        (e.nativeEvent as PointerEvent).pointerType === 'touch' &&
+        window.getSelection()?.isCollapsed === false
+      )
+        return
       openMenuAt(e.clientX, e.clientY, e.target)
     },
     [openMenuAt, xfaOf]
@@ -6218,6 +6244,58 @@ export default function PdfViewer({
     },
     [openMenuAt, pagePointFromClient, applyMarkup, annotAvoidRect, annotsFor, docOf, xfaOf]
   )
+
+  // A pen over text with a markup tool armed marks it (pen-select.ts). On the
+  // body, since the split's other column takes the armed tool too. The class
+  // holds off Chromium's pen pan while the pen hovers (app.css).
+  useEffect(() => {
+    if (!active || !markupTool) return
+    const root = document.documentElement
+    root.classList.add('markup-armed')
+    const off = installPenSelect(
+      document.body,
+      () => markupToolRef.current !== null && !drawToolRef.current,
+      () => {
+        const mt = markupToolRef.current
+        if (mt) applyMarkup(mt, prefsRef.current.markup[mt].color)
+      }
+    )
+    return () => {
+      root.classList.remove('markup-armed')
+      off()
+    }
+  }, [active, markupTool, applyMarkup])
+
+  // The same for a finger (touch-select.ts): an armed tool marks, otherwise the
+  // menu opens under the selection's last line — unless it is open already,
+  // since it acts on the selection as it stands.
+  useEffect(() => {
+    if (!active) return
+    return installTouchSelect(
+      () => markupToolRef.current !== null,
+      (end) => {
+        const node = window.getSelection()?.getRangeAt(0).endContainer
+        const el = node instanceof Element ? node : node?.parentElement
+        const pageEl = el?.closest<HTMLElement>('.pdf-page')
+        if (!pageEl || drawToolRef.current || penNear()) return
+        if (!allPageElsRef.current().includes(pageEl) || xfaOf(paneOfEl(pageEl))) return
+        const mt = markupToolRef.current
+        if (mt) applyMarkup(mt, prefsRef.current.markup[mt].color)
+        else if (settingsRef.current.selectionMenuTrigger !== 'contextMenu' && !menuOpenRef.current)
+          openMenuAt(end.right, end.bottom + 22, pageEl)
+      }
+    )
+  }, [active, applyMarkup, openMenuAt, xfaOf])
+
+  useEffect(() => {
+    if (!active) return
+    return installPenEraser(document.body, (pageEl, clientX, clientY) => {
+      const pane = paneOfEl(pageEl)
+      if (annotsHiddenRef.current || !allPageElsRef.current().includes(pageEl) || xfaOf(pane)) return
+      const [x, y] = pagePointFromClient(clientX, clientY, pageEl)
+      eraseAt(Number(pageEl.dataset.page), x, y, docOf(pane))
+    })
+  }, [active, eraseAt, pagePointFromClient, docOf, xfaOf])
 
   // Double-click a text box to re-open it in the editor (edit text + resize the
   // box after insertion). Ignored while a draw/markup tool is armed.
@@ -6290,6 +6368,10 @@ export default function PdfViewer({
     // stops there, but the compat mousedown still arrives here — without this the
     // same press would arm a MOVE as well, and the two would fight.
     if (annotResizeRef.current || markupEditRef.current) return
+    // A finger's tap sends these mouse events after the lift, with no pointerup
+    // to come: a drag armed here would hang on to the mark
+    const from = e.nativeEvent as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } | null }
+    if (from.sourceCapabilities?.firesTouchEvents) return
     const pageEl = (e.target as HTMLElement | null)?.closest?.('.pdf-page') as HTMLElement | null
     if (!pageEl) return
     const pageNumber = Number(pageEl.dataset.page)

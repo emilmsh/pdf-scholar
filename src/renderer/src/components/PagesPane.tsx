@@ -58,6 +58,8 @@ import type { PaneHandle } from '../pane-handle'
 import { clampZoom } from '../zoom'
 import { createPagedWheel, holdSnap, PageSlots, releaseSnap } from '../paged-view'
 import { isZoomWheel } from '../platform'
+import { penNear } from '../pen-input'
+import { createTwoFingers, scrollWith } from '../two-fingers'
 import PdfPage from './PdfPage'
 import { OverlayScrollbars } from './OverlayScrollbars'
 
@@ -253,6 +255,7 @@ export default function PagesPane({
     originY: number
     fx: number
     fy: number
+    sideways: boolean
     timer: number
   } | null>(null)
 
@@ -536,7 +539,7 @@ export default function PagesPane({
     gestureRef.current = null
     window.clearTimeout(g.timer)
     const prev = scaleRef.current
-    const next = clampZoom(prev * g.factor)
+    const next = g.factor === 1 ? prev : clampZoom(prev * g.factor)
     const anchor = makeAnchor(g.fx, g.fy)
     if (next === prev || !anchor) {
       const inner = innerRef.current
@@ -569,6 +572,7 @@ export default function PagesPane({
       originY: el.scrollTop + fy,
       fx,
       fy,
+      sideways: hasHScroll,
       timer: 0
     }
     inner.style.willChange = 'transform'
@@ -625,35 +629,42 @@ export default function PagesPane({
   useEffect(() => {
     const el = containerRef.current
     if (!el) return
-    const pinch = { active: false, startDist: 0 }
-    const dist = (t: TouchList): number =>
-      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+    const pinch = { active: false }
+    const two = createTwoFingers()
 
     const onStart = (e: TouchEvent): void => {
-      if (drawTool || e.touches.length < 2) return
+      if (e.touches.length < 2 || (drawTool && penNear())) return
       e.preventDefault()
-      if (pinch.active) return
+      if (pinch.active) {
+        two.swap(e.touches)
+        return
+      }
       const mid = {
         x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
         y: (e.touches[0].clientY + e.touches[1].clientY) / 2
       }
       if (!beginGesture(mid.x, mid.y)) return
-      pinch.startDist = dist(e.touches)
+      two.start(e.touches)
       pinch.active = true
     }
     const onMove = (e: TouchEvent): void => {
       const g = gestureRef.current
       const inner = innerRef.current
-      if (!pinch.active || !g || !inner || e.touches.length < 2 || pinch.startDist <= 0) return
+      if (!pinch.active || !g || !inner || e.touches.length < 2) return
       e.preventDefault()
-      const target = clampZoom(scaleRef.current * (dist(e.touches) / pinch.startDist))
+      const { factor, dx, dy } = two.move(e.touches)
+      const target = clampZoom(scaleRef.current * factor)
       g.factor = target / scaleRef.current
       inner.style.transform = `scale(${g.factor})`
+      scrollWith(el, g, dx, dy)
     }
     const onEnd = (e: TouchEvent): void => {
-      if (!pinch.active || e.touches.length >= 2) return
+      if (!pinch.active) return
+      if (e.touches.length >= 2) {
+        two.swap(e.touches)
+        return
+      }
       pinch.active = false
-      pinch.startDist = 0
       commitGestureRef.current()
     }
     el.addEventListener('touchstart', onStart, { passive: false })

@@ -1,5 +1,13 @@
 # What’s new in PDF Scholar
 
+## 0.98.8 2027-01-02
+- With {ui:tb.markup} chosen, a pen marks the text you drag it over. A finger still scrolls.
+- On a touch screen, the buttons to edit, move and delete a bookmark show without a mouse over the row.
+- Two fingers scroll and zoom in one movement, also with a drawing tool chosen.
+- A swipe that begins on handwriting or a shape scrolls the page. Tap the mark first to move it with a finger.
+- With {ui:tb.markup} chosen, text you select with a finger is marked too.
+- The eraser end of the pen works without choosing a tool first.
+
 ## 0.98.7 2027-01-02
 - When an answer is slow, the assistant says whether the model is working or there is no sign of life from the provider. {ui:ai.retry} sends the question again.
 - What has been written stays when you stop an answer.

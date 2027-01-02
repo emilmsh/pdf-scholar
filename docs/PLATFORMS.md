@@ -878,8 +878,20 @@ regressions are treated as bugs, not as acceptable platform lag.
     words and reasoning, so the extension may there report a silence that is
     not one; it offers Stop and Try again and cuts nothing itself.
 
+## iPad and Android
+
+No version of their own for now (Emil, 2027-01-02): touch and pen are made good
+on the desktop apps first, and that work is what a tablet version would start
+from. A trial ran in Safari on an iPad; what it took, and what still lacks for
+touch and pen on the desktop, is in `docs/agent-notes/nettbrett-og-penn.md`.
+
 ## Maintenance rules
 
+- **Everything is reachable by finger AND by mouse** (Emil, 2027-01-02):
+  nothing may be locked away or vanish because of the input device at hand. No
+  button that only hovering reveals, no gesture one of them lacks as the only
+  way to something. `test:input-parity` holds the rule in CI, and an exception
+  is listed there with its other way.
 - **CI is the parity backbone**: `.github/workflows/ci.yml` builds, typechecks,
   engine-tests and packages on windows/macos/ubuntu for every push. A red
   non-Windows job is release-blocking, same as Windows.
