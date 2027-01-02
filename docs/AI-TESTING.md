@@ -11,10 +11,10 @@ catch.
 
 | Layer | Command | Needs | Runs | Catches |
 |---|---|---|---|---|
-| 1. Unit / shaping | `npm run test:ai-chat` | nothing | CI, every push | What we SEND (params per provider, quote contract, images, tools), how we parse streams we imagined, the degrade-on-400 nets, and that every path matches its `PROVIDER_PROFILES` row |
+| 1. Unit / shaping | `npm run test:ai-chat` | nothing | CI, every push | What we SEND (params per provider, quote contract, images, tools), how we parse streams we imagined, the degrade-on-400 nets, that silence is judged by bytes (Stop answered at once, a silent hosted service named and given up on, a local one never), and that every path matches its `PROVIDER_PROFILES` row |
 | 2. Recorded streams | `npm run test:streams` | nothing | CI, every push | What providers ACTUALLY sent, replayed byte for byte with their own write boundaries |
 | 3. Live conformance | `npm run test:live` | API keys | by hand: release + monthly | Everything the other three cannot: that the models we offer today still answer, cite, see images, and do not trip the degrade net |
-| 4. Real UI | `npm run test:ai-settings`, `test:assistant`, `test:quick-ai`, `test:attach-desktop` | built app, desktop session | by hand before a release | That the answer reaches the USER — settings flow, model menu, streaming, citation chips, the detached window, the selection bubble, and what an attached earlier conversation actually sends |
+| 4. Real UI | `npm run test:ai-settings`, `test:assistant`, `test:quick-ai`, `test:ai-wait`, `test:attach-desktop` | built app, desktop session | by hand before a release | That the answer reaches the USER — settings flow, model menu, streaming, citation chips, the detached window, the selection bubble, what the reader sees and can do while an answer does not come, and what an attached earlier conversation actually sends |
 
 Layers 1 and 2 differ in a way worth stating plainly: **a mock is written from
 the same assumptions as the code it tests.** If we did not know a provider

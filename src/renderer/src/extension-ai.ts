@@ -415,40 +415,29 @@ export function createExtensionAi(): Pick<
     },
 
     aiChat: async (request: AiChatRequest): Promise<AiChatResult> => {
-      const [config, stored] = await Promise.all([loadConfig(), store.get<Keys>(K_AI_KEYS, {})])
-      // Dead-man switch, checked before any key is unsealed or provider named —
-      // same contract as the desktop's ai:chat handler.
-      if (config.access === 'off') return AI_ERRORS.disabled
-      if (config.provider === 'chatgpt') {
-        if (!(await mayStartHost())) return AI_ERRORS.chatgptHostDenied
-        const controller = new AbortController()
-        activeControllers.set(request.requestId, controller)
-        try {
-          return await chatThroughHost(
-            config,
-            request,
-            (text, kind, citation) => {
-              for (const cb of deltaListeners) cb(request.requestId, text, kind, citation)
-            },
-            controller.signal
-          )
-        } finally {
-          activeControllers.delete(request.requestId)
-        }
-      }
-      const usable = await usableKeys(stored)
-      const key = usable[config.provider]?.trim() ?? ''
-      if (PROVIDER_PROFILES[config.provider].keyRequired && !key) {
-        // A sealed value that will not open reads as no key at all, so say what
-        // to do about it rather than only that it is missing.
-        return stored[config.provider] ? AI_ERRORS.keyUndecryptable : AI_ERRORS.keyMissing
-      }
+      // Registered before anything is read, so a Stop pressed at once counts
       const controller = new AbortController()
       activeControllers.set(request.requestId, controller)
       const emit = (text: string, kind?: AiDeltaKind, citation?: AiCitation): void => {
         for (const cb of deltaListeners) cb(request.requestId, text, kind, citation)
       }
       try {
+        const [config, stored] = await Promise.all([loadConfig(), store.get<Keys>(K_AI_KEYS, {})])
+        // Dead-man switch, checked before any key is unsealed or provider named —
+        // same contract as the desktop's ai:chat handler.
+        if (config.access === 'off') return AI_ERRORS.disabled
+        if (config.provider === 'chatgpt') {
+          if (!(await mayStartHost())) return AI_ERRORS.chatgptHostDenied
+          if (controller.signal.aborted) return AI_ERRORS.aborted
+          return await chatThroughHost(config, request, emit, controller.signal)
+        }
+        const usable = await usableKeys(stored)
+        const key = usable[config.provider]?.trim() ?? ''
+        if (PROVIDER_PROFILES[config.provider].keyRequired && !key) {
+          // A sealed value that will not open reads as no key at all, so say what
+          // to do about it rather than only that it is missing.
+          return stored[config.provider] ? AI_ERRORS.keyUndecryptable : AI_ERRORS.keyMissing
+        }
         return await runProviderChat({
           provider: config.provider,
           key,

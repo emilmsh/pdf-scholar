@@ -35,7 +35,7 @@ async function until(read, good, what, ms = 20_000) {
 
 /** Runs in main: OpenAI and the reader's browser */
 const FAKE = `(() => {
-  const { shell } = process.mainModule.require('electron');
+  const { shell, net } = process.mainModule.require('electron');
   const crypto = process.mainModule.require('node:crypto');
   const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1' };
@@ -67,6 +67,8 @@ const FAKE = `(() => {
     }
     return json({}, 404);
   };
+  // The answers go through Chromium's fetch (src/main/net-fetch.ts)
+  net.fetch = globalThis.fetch;
   shell.openExternal = async (url) => {
     f.opened.push(url);
     const q = new URL(url).searchParams;

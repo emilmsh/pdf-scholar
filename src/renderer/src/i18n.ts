@@ -129,6 +129,8 @@ const nb = {
   'aierr.ai-stream-aborted': 'Strømmen ble avbrutt uten fullført svar.',
   'aierr.ai-provider-unknown': 'Ukjent feil fra leverandøren.',
   'aierr.ai-aborted': 'Avbrutt',
+  'aierr.ai-no-response':
+    'Leverandøren ga ikke livstegn på 10 minutter, så appen sluttet å vente. Prøv igjen, eller velg en annen modell.',
   'aierr.ai-disabled':
     'KI-funksjonene er slått av i KI-innstillingene, så ingen forespørsel ble sendt.',
   'aierr.ai-chatgpt-signed-out': 'Du er ikke logget inn med ChatGPT. Logg inn i KI-innstillingene.',
@@ -908,6 +910,8 @@ const nb = {
   'side.clearAllAction': 'Slett alle',
   'side.collapse': 'Lukk',
   'side.expand': 'Åpne',
+  'side.expandAll': 'Åpne alle',
+  'side.collapseAll': 'Lukk alle',
 
   // Every page at once (PageOverview.tsx)
   'overview.title': 'Sideoversikt',
@@ -1035,6 +1039,12 @@ const nb = {
   'ai.readingDoc': 'Leser dokumentet …',
   'ai.thinking': 'Tenker …',
   'ai.slowFirstWord': 'Noen modeller bruker et halvt minutt før det første ordet.',
+  'ai.aliveNote': 'Forbindelsen er i orden, modellen arbeider.',
+  'ai.silentHosted': 'Ingen livstegn fra {name} på {seconds} sekunder.',
+  'ai.silentOwn':
+    'Ingen livstegn fra serveren på {seconds} sekunder. Lokale modeller kan bruke flere minutter på et langt dokument.',
+  'ai.retry': 'Prøv igjen',
+  'ai.retryTip': 'Send det samme spørsmålet på nytt',
   'ai.composerPlaceholder': 'Spør om dokumentet …',
   'ai.sendTip': 'Send (Enter)',
   'ai.stopTip': 'Stopp',
@@ -1736,6 +1746,8 @@ const en: Dict = {
   'aierr.ai-stream-aborted': 'The stream ended without a complete answer.',
   'aierr.ai-provider-unknown': 'Unknown error from the provider.',
   'aierr.ai-aborted': 'Stopped',
+  'aierr.ai-no-response':
+    'The provider gave no sign of life for 10 minutes, so the app stopped waiting. Try again, or pick another model.',
   'aierr.ai-disabled': 'AI features are switched off in the AI settings, so no request was sent.',
   'aierr.ai-chatgpt-signed-out': 'You are not signed in with ChatGPT. Sign in from the AI settings.',
   'aierr.ai-chatgpt-desktop-signed-out':
@@ -2462,6 +2474,8 @@ const en: Dict = {
   'side.clearAllAction': 'Delete all',
   'side.collapse': 'Collapse',
   'side.expand': 'Expand',
+  'side.expandAll': 'Expand all',
+  'side.collapseAll': 'Collapse all',
 
   // Every page at once (PageOverview.tsx)
   'overview.title': 'Page overview',
@@ -2577,6 +2591,12 @@ const en: Dict = {
   'ai.readingDoc': 'Reading the document …',
   'ai.thinking': 'Thinking …',
   'ai.slowFirstWord': 'Some models take half a minute before the first word.',
+  'ai.aliveNote': 'The connection is fine, the model is working.',
+  'ai.silentHosted': 'No sign of life from {name} for {seconds} seconds.',
+  'ai.silentOwn':
+    'No sign of life from the server for {seconds} seconds. Local models can take several minutes on a long document.',
+  'ai.retry': 'Try again',
+  'ai.retryTip': 'Send the same question again',
   'ai.composerPlaceholder': 'Ask about the document …',
   'ai.sendTip': 'Send (Enter)',
   'ai.stopTip': 'Stop',

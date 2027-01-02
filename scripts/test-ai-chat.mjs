@@ -10,6 +10,8 @@
 //     named code;
 //   - the DEGRADE-ON-400 nets: a rejected parameter is stripped and retried
 //     once instead of surfacing a raw 400;
+//   - SIGNS OF LIFE: Stop is answered at once, a silent hosted service is named
+//     and given up on, a local one never is (src/shared/ai-liveness.ts);
 //   - PROFILE agreement: what each path actually sends matches its row in
 //     PROVIDER_PROFILES (src/shared/ai-provider-profile.ts) — the table the UI
 //     gates affordances on. A lying profile fails here, not in front of a user.
@@ -1716,6 +1718,106 @@ section('answer-language rule: last in the system prompt on every path')
   }
 }
 
+// ---------- signs of life ----------
+
+section('signs of life: silence is judged by bytes, never by text or total time')
+{
+  const PATHS = ['anthropic', 'openai', 'gemini', 'compat']
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+  const never = () => new Promise(() => {})
+  /** A body that sends `pieces`, one every `ms`, and then ends - or goes quiet */
+  const dripping = (pieces, ms, quiet = false) => {
+    let stop = false
+    return new Response(
+      new ReadableStream({
+        async start(c) {
+          for (const p of pieces) {
+            await wait(ms)
+            if (stop) return
+            c.enqueue(new TextEncoder().encode(p))
+          }
+          if (!quiet) c.close()
+        },
+        cancel() {
+          stop = true
+        }
+      }),
+      { status: 200, headers: { 'content-type': 'text/event-stream' } }
+    )
+  }
+  const timed = async (overrides) => {
+    const kinds = []
+    const t0 = Date.now()
+    const r = await run({ emit: (text, kind) => kinds.push(kind ?? text), ...overrides })
+    return { ...r, kinds, ms: Date.now() - t0 }
+  }
+
+  for (const provider of PATHS) {
+    // A transport that never settles and ignores its abort signal
+    responder = never
+    const stopped = new AbortController()
+    setTimeout(() => stopped.abort(), 40)
+    const a = await timed({ provider, signal: stopped.signal, silenceLimitMs: 5000 })
+    ok(a.result.code === 'ai-aborted' && a.ms < 1000, `${provider}: Stop is answered at once by a connection that never will (${a.ms} ms)`)
+
+    const gone = new AbortController()
+    gone.abort()
+    const b = await timed({ provider, signal: gone.signal })
+    ok(b.result.code === 'ai-aborted' && calls.length === 0, `${provider}: stopped before it began → nothing is sent`)
+  }
+
+  for (const provider of ['anthropic', 'openai', 'gemini']) {
+    responder = never
+    const c = await timed({ provider, silenceLimitMs: 120 })
+    ok(c.result.code === 'ai-no-response', `${provider}: hosted and silent → the silence is named (got ${c.result.code})`)
+    ok(calls.length === 1, `${provider}: and the question is not sent again by itself`)
+    responder = () => dripping([': hi\n\n'], 10, true)
+    const d = await timed({ provider, silenceLimitMs: 120 })
+    ok(d.result.code === 'ai-no-response', `${provider}: silent after the first bytes → the same name`)
+  }
+
+  // The reader's own address is waited for, however long it is quiet
+  responder = async () => {
+    await wait(300)
+    return dripping([await chatCompletionsSse({ deltas: ['Sent', ' svar'] }).text()], 200)
+  }
+  const own = await timed({ provider: 'compat', silenceLimitMs: 60 })
+  ok(own.result.parts?.[0]?.text === 'Sent svar', 'compat: quiet for several limits over, and still answered')
+
+  // Nothing but keep-alives for longer than the limit: not silence
+  const ping = 'event: ping\ndata: {"type":"ping"}\n\n'
+  const claude = await anthropicSse({ deltas: ['Ja.'] }).text()
+  responder = () => dripping([...Array(8).fill(ping), claude], 50)
+  const pings = await timed({ provider: 'anthropic', silenceLimitMs: 200 })
+  ok(pings.result.parts?.[0]?.text === 'Ja.', 'anthropic: pings alone keep the wait going')
+  ok(pings.kinds[0] === 'alive', 'and are told of before there is a word')
+  ok(pings.kinds.filter((k) => k === 'alive').length === 1, 'at most once a second')
+  const chat = await chatCompletionsSse({ deltas: ['Ja.'] }).text()
+  responder = () => dripping([...Array(8).fill(': OPENROUTER PROCESSING\n\n'), chat], 50)
+  const comments = await timed({ provider: 'openrouter', silenceLimitMs: 200 })
+  ok(comments.result.parts?.[0]?.text === 'Ja.' && comments.kinds.includes('alive'), 'openrouter: SSE comments likewise')
+
+  // A call given up on says nothing more
+  responder = () => dripping([...Array(20).fill(': x\n\n'), chat], 20)
+  const late = new AbortController()
+  setTimeout(() => late.abort(), 50)
+  const l = await timed({ provider: 'openrouter', signal: late.signal })
+  const said = l.kinds.length
+  await wait(500)
+  ok(l.result.code === 'ai-aborted' && l.kinds.length === said, 'after Stop no delta follows')
+
+  const parts = [{ text: 'a', citations: [] }]
+  ok(appendDelta(parts, '', 'alive') === parts, 'a sign of life changes nothing in the answer')
+
+  // The platform's own fetch is the one used, on every path
+  for (const provider of PATHS) {
+    let used = 0
+    responder = () => http400('x')
+    await run({ provider, fetch: (...a) => (used++, globalThis.fetch(...a)) })
+    ok(used > 0 && used === calls.length, `${provider}: every request goes through the fetch handed in`)
+  }
+}
+
 // ---------- profile conformance ----------
 
 section('profile ↔ path agreement (PROVIDER_PROFILES is a tested contract)')
@@ -1740,3 +1842,5 @@ if (failures > 0) {
   process.exit(1)
 }
 console.log('\ntest-ai-chat: all assertions passed')
+// The questions never answered above leave their timers behind
+process.exit(0)

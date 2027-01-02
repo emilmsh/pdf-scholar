@@ -867,6 +867,16 @@ regressions are treated as bugs, not as acceptable platform lag.
     column left it closes the tab. In the extension the browser keeps the key
     for its own tab and the page never gets to answer it: there `s` or the
     column's own button closes the split.
+42. **How long an answer is waited for is the same rule everywhere**
+    (`src/shared/ai-liveness.ts`): a hosted service that has sent no byte for
+    ten minutes is given up on, the reader's own address never. The desktop
+    asks through Chromium's fetch (`src/main/net-fetch.ts`), as the extension
+    does, since Node's gives up by itself after five silent minutes; with it
+    the desktop's AI requests follow the system's proxy settings. One seam:
+    the extension's ChatGPT plan learns of signs of life from the desktop app
+    that runs the request. A desktop app older than this rule sends only
+    words and reasoning, so the extension may there report a silence that is
+    not one; it offers Stop and Try again and cuts nothing itself.
 
 ## Maintenance rules
 

@@ -24,6 +24,7 @@ import type { AiChatResult, AiCitation, AiDeltaKind, FileError } from '../shared
 import { THINKING_LEVELS } from '../shared/types'
 import { chatgptTurnedAway, runProviderChat } from '../shared/ai-chat'
 import { AI_ERRORS } from '../shared/engine-errors'
+import { netFetch } from './net-fetch'
 import { DEFAULT_AI_MODELS } from '../shared/defaults'
 import {
   EXTENDED_EFFORT_PROTOCOL,
@@ -85,7 +86,8 @@ async function handle(msg: HostRequest, signal: AbortSignal): Promise<void> {
         thinking: msg.thinking,
         req: msg.request,
         emit,
-        signal
+        signal,
+        fetch: netFetch
       }),
     chatgptTurnedAway
   )

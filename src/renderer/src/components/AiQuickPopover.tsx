@@ -37,6 +37,7 @@ import { PROVIDER_PROFILES } from '../../../shared/ai-provider-profile'
 import type { ConversationOrigin, StoredConversation } from '../../../shared/chat-history'
 import { newConversationId } from '../chat-store'
 import { appendDelta } from '../../../shared/ai-stream'
+import { AI_ERRORS } from '../../../shared/engine-errors'
 import { answerCommentWithSources } from '../../../shared/answer-comment'
 import { bridge } from '../bridge'
 import { sendAiChat } from '../ai-under-the-hood'
@@ -44,6 +45,8 @@ import { isSharedWith, markSharedWith } from '../ai-sharing'
 import { prettyModelName, providerLabels } from './ai-models'
 import { FallbackChip } from './FallbackChip'
 import { UsageLimitAction } from './ChatgptUsage'
+import { AiWaitNote, RetryAction, errorClass, keepsPartial } from './AiWaitNote'
+import { useAiWait } from '../hooks/useAiWait'
 import {
   askSystem,
   askUserMessage,
@@ -179,8 +182,6 @@ export function AiQuickPopover({
   const pinnedRef = useRef(pinned)
   pinnedRef.current = pinned
   const [text, setText] = useState(restoredAsk?.text ?? '')
-  /** Seconds waited for the first word — see WAIT_HINT_S */
-  const [waited, setWaited] = useState(0)
   const [error, setError] = useState<FileError | null>(null)
   const [done, setDone] = useState(!!restored)
   const [meta, setMeta] = useState<string | null>(null)
@@ -250,29 +251,41 @@ export function AiQuickPopover({
   // while there is nothing else to show. `thinking` is deliberately not part of
   // the condition — a reasoning model that has streamed nothing readable yet is
   // still a blank bubble to the person looking at it.
-  useEffect(() => {
-    if (!active || text || error || parts) {
-      setWaited(0)
-      return
-    }
-    const started = Date.now()
-    const id = setInterval(() => setWaited(Math.floor((Date.now() - started) / 1000)), 1000)
-    return () => clearInterval(id)
-  }, [active, text, error, parts])
+  const wait = useAiWait(active && !done, text !== '')
+  const { waited, onAsked, onSent, onSign } = wait
+  /** Counts up to ask the same once more */
+  const [attempt, setAttempt] = useState(0)
+  const stopRef = useRef<() => void>(() => {})
+  const retry = (): void => {
+    setError(null)
+    setDone(false)
+    setText('')
+    setStreamParts([])
+    setAttempt((n) => n + 1)
+  }
 
   useEffect(() => {
     if (!active) return
     let stale = false
     const requestId = nextRequestId()
     requestIdRef.current = requestId
+    onAsked()
+    stopRef.current = () => {
+      if (stale) return
+      stale = true
+      bridge.aiAbort(requestId)
+      setError(AI_ERRORS.aborted)
+      setDone(true)
+    }
     const unsubscribe = bridge.onAiDelta((id, delta, kind, citation) => {
       if (id !== requestId || stale) return
+      onSign()
       // Reasoning is NOT answer: appending it here would print the model's
       // private thinking into the bubble as if it were the explanation the user
       // asked for. The bubble's placeholder already says «Tenker …», so there
       // is nothing for the signal itself to change here — dropping it is the
       // whole handling.
-      if (kind === 'thinking') return
+      if (kind === 'thinking' || kind === 'alive') return
       if (!kind) setText((s) => s + delta)
       setStreamParts((p) => appendDelta(p, delta, kind, citation))
     })
@@ -306,6 +319,7 @@ export function AiQuickPopover({
         contract: askedOf ? PROVIDER_PROFILES[askedOf.provider].citations === 'contract' : false,
         excerptDoc: prep?.excerpt ? prep.doc : null
       }
+      onSent()
       const result = await sendAiChat({
         requestId,
         system:
@@ -346,6 +360,10 @@ export function AiQuickPopover({
       if (askedOf) rememberRequestTokenLimit(askedOf.provider, askedOf.model, result.tokenLimit)
       setDone(true)
       if ('error' in result) {
+        if (!keepsPartial(result.code)) {
+          setText('')
+          setStreamParts([])
+        }
         setError(result)
       } else {
         // Char citations point into the excerpt this request attached —
@@ -400,7 +418,7 @@ export function AiQuickPopover({
       if (!finalRef.current && requestIdRef.current !== null) bridge.aiAbort(requestIdRef.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active])
+  }, [active, attempt])
 
   // Measured positioning: the popover grows while the answer streams (and
   // when the figure image decodes), so a fixed height guess drifts offscreen.
@@ -588,12 +606,7 @@ export function AiQuickPopover({
           <>
             {/* Opened from its mark, the head already names it */}
             {isAsk && !restored && <div className="ai-quick-question">{asked}</div>}
-            {error ? (
-              <div className="ai-error">
-                {errorText(error)}
-                <UsageLimitAction code={error.code} />
-              </div>
-            ) : usesDocument && (parts || text) ? (
+            {usesDocument && (parts || text) ? (
               // While it streams: the chips that have arrived; settled: the
               // answer's own parts, which are the same parts
               <AssistantBody
@@ -603,16 +616,28 @@ export function AiQuickPopover({
               />
             ) : text ? (
               renderMarkdown(text)
-            ) : (
+            ) : error ? null : (
               <>
                 <div className="ai-thinking">
                   {t('ai.thinking')}
                   {waited >= WAIT_HINT_S && ` · ${waited} s`}
                 </div>
-                {waited >= WAIT_HINT_S && (
-                  <div className="ai-wait-note">{t('ai.slowFirstWord')}</div>
-                )}
               </>
+            )}
+            {!done && (
+              <AiWaitNote
+                wait={wait}
+                provider={askedOfRef.current?.provider}
+                onStop={() => stopRef.current()}
+                onRetry={retry}
+              />
+            )}
+            {error && (
+              <div className={errorClass(error.code)}>
+                {errorText(error)}
+                <UsageLimitAction code={error.code} />
+                <RetryAction code={error.code} onRetry={retry} />
+              </div>
             )}
           </>
         )}

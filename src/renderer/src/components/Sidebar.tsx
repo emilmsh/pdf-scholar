@@ -24,7 +24,9 @@ import {
   IconDocument,
   IconExternal,
   IconFolderOpen,
+  IconFoldAll,
   IconGrid,
+  IconUnfoldAll,
   IconMarginNotes,
   IconNote,
   IconPaperclip,
@@ -36,6 +38,7 @@ import {
 } from './icons'
 import { useDismissable } from '../useDismissable'
 import { MarginCard } from './MarginNotes'
+import { anyUnfolded, toggleAll } from '../../../shared/outline-folds'
 import Outline from './Outline'
 import type { OutlineNode } from './Outline'
 import { Thumbnail, useVisibleThumbs } from './PageThumbs'
@@ -227,6 +230,9 @@ function Sidebar({
     setTab(next)
   }
   const [outline, setOutline] = useState<OutlineNode[] | null>(null)
+  /** Kept here, so the folds outlive a look at another tab. All folded at first */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set())
+  const someUnfolded = !!outline && anyUnfolded(outline, unfolded)
   const listRef = useRef<HTMLDivElement>(null)
   const outlineListRef = useRef<HTMLDivElement>(null)
   /** The attachments section's own collapse — open unless the reader shut it */
@@ -390,14 +396,27 @@ function Sidebar({
         </button>
       </div>
 
+      {/* Above the lists and not in them: both lists scroll to the page being
+          read, which would carry the buttons out of sight */}
+      {tab === 'thumbs' && pdf && sizes.length > 0 && (
+        <div className="sidebar-bar">
+          <button onClick={onOpenOverview} title={withShortcut(t('overview.tip'), 'view.pageOverview')}>
+            <IconGrid size={14} />
+            {t('overview.title')}
+          </button>
+        </div>
+      )}
+      {tab === 'outline' && outline?.some((n) => n.items.length > 0) && (
+        <div className="sidebar-bar">
+          <button onClick={() => setUnfolded(toggleAll(outline, unfolded))}>
+            {someUnfolded ? <IconFoldAll size={14} /> : <IconUnfoldAll size={14} />}
+            {someUnfolded ? t('side.collapseAll') : t('side.expandAll')}
+          </button>
+        </div>
+      )}
+
       {tab === 'thumbs' && (
         <div className="thumb-list" ref={listRef}>
-          {pdf && sizes.length > 0 && (
-            <button className="thumb-overview" onClick={onOpenOverview} title={withShortcut(t('overview.tip'), 'view.pageOverview')}>
-              <IconGrid size={14} />
-              {t('overview.title')}
-            </button>
-          )}
           {pdf &&
             sizes.map((size, i) => {
               const page = i + 1
@@ -447,6 +466,8 @@ function Sidebar({
           {outline && outline.length > 0 && (
             <Outline
               nodes={outline}
+              unfolded={unfolded}
+              onUnfoldedChange={setUnfolded}
               open={open}
               pdf={pdf}
               sizes={sizes}

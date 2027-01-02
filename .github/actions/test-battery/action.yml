@@ -94,7 +94,7 @@ runs:
       shell: bash
     # The table of contents following the reader: which entry a place belongs
     # to, branches opening and folding, folds made by hand
-    - run: npm run test:outline-follow
+    - run: npm run test:outline-folds
       shell: bash
     # BM25 excerpt fallback for documents beyond the model's context window:
     # budget bounds, real-page markers, char→quote citation conversion

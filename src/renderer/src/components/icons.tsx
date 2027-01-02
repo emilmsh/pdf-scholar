@@ -39,6 +39,19 @@ export const IconChevronDown = (p: IconProps): React.JSX.Element => (
   </Svg>
 )
 
+/** Two chevrons apart: open every branch. Towards each other: fold them */
+export const IconUnfoldAll = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <path d="M7 9l5-5 5 5M7 15l5 5 5-5" />
+  </Svg>
+)
+
+export const IconFoldAll = (p: IconProps): React.JSX.Element => (
+  <Svg {...p}>
+    <path d="M7 4l5 5 5-5M7 20l5-5 5 5" />
+  </Svg>
+)
+
 export const IconHeart = (p: IconProps): React.JSX.Element => (
   <Svg {...p}>
     <path d="M12 21C12 21 4 13.7 4 8.5 4 6 6 4 8.5 4 10.1 4 11.4 5 12 6.1 12.6 5 13.9 4 15.5 4 18 4 20 6 20 8.5 20 13.7 12 21 12 21Z" />
