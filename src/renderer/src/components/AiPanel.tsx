@@ -22,6 +22,7 @@ import type {
 } from '../../../shared/types'
 import { PROVIDER_PROFILES } from '../../../shared/ai-provider-profile'
 import { appendDelta } from '../../../shared/ai-stream'
+import { AI_ERRORS } from '../../../shared/engine-errors'
 import { bridge } from '../bridge'
 import { sendAiChat } from '../ai-under-the-hood'
 import { isSharedWith, markSharedWith } from '../ai-sharing'
@@ -78,6 +79,8 @@ import { conversationMarkdown } from '../chat-export'
 import { useResizable } from '../useResizable'
 import type { BoxSize } from '../useResizable'
 import { AssistantBody } from './ai-markdown'
+import { AiWaitNote, RetryAction, errorClass, keepsPartial } from './AiWaitNote'
+import { useAiWait } from '../hooks/useAiWait'
 import { modelSupportsImages, prettyModelName, providerLabels } from './ai-models'
 import { UsageLimitAction } from './ChatgptUsage'
 import { FallbackChip } from './FallbackChip'
@@ -331,10 +334,14 @@ export default function AiPanel({
   const streamCiteRef = useRef<StreamCiting>({ contract: false, excerptDoc: null })
   // The model is reasoning (thinking deltas seen, no answer text yet)
   const [thinking, setThinking] = useState(false)
-  /** Seconds spent waiting for the FIRST word of an answer. Only ticks while
-   *  there is nothing to show yet — once text streams, the text itself is the
-   *  proof that something is happening. */
-  const [waited, setWaited] = useState(0)
+  // A slow provider and a hung one look identical for the first few seconds —
+  // and the panel looked identical for the first few MINUTES: Gemini Flash-Lite
+  // took 37s to say anything at all under load (live run, 2026-08-18). After
+  // WAIT_HINT_S the wait becomes visible: a counter that ticks is the strongest
+  // evidence that the app is still alive, and the note underneath says what is
+  // known of the connection (useAiWait.ts, AiWaitNote.tsx).
+  const wait = useAiWait(busy, streamText)
+  const { waited, onAsked, onSent, onSign } = wait
   const [pinned, setPinned] = useState(true)
   // "Copied" flash on the header's copy-as-markdown button
   const [copied, setCopied] = useState(false)
@@ -343,6 +350,13 @@ export default function AiPanel({
   const [, setDocReady] = useState(false) // bump-only: re-renders chips once docRef resolves
   const docRef = useRef<EnsuredDocument | null>(null)
   const currentIdRef = useRef<number | null>(null)
+  /** Counts up when a question is sent and when one is stopped: a send whose
+   *  number has passed is over, wherever it was waiting, and touches nothing */
+  const sendRef = useRef(0)
+  const streamPartsRef = useRef(streamParts)
+  /** The last question sent and the pages it was asked about, for asking it
+   *  again. With its text, since another conversation may have been opened. */
+  const sentPagesRef = useRef<{ text: string; pages: number[] }>({ text: '', pages: [] })
   const messagesRef = useRef(messages)
   messagesRef.current = messages
   const busyRef = useRef(busy)
@@ -585,35 +599,39 @@ export default function AiPanel({
     }
   }, [open])
 
-  // A slow provider and a hung one look identical for the first few seconds —
-  // and the panel looked identical for the first few MINUTES: Gemini Flash-Lite
-  // took 37s to say anything at all under load (live run, 2026-08-18). After
-  // WAIT_HINT_S the wait becomes visible: a counter that ticks is the strongest
-  // evidence that the app is still alive, and the note underneath says the wait
-  // is a provider trait rather than a fault.
-  useEffect(() => {
-    if (!busy || streamText) {
-      setWaited(0)
-      return
-    }
-    const started = Date.now()
-    const id = setInterval(() => setWaited(Math.floor((Date.now() - started) / 1000)), 1000)
-    return () => clearInterval(id)
-  }, [busy, streamText])
-
   useEffect(
     () =>
       bridge.onAiDelta((id, text, kind, citation) => {
         if (id !== currentIdRef.current) return
+        onSign()
         // Reasoning deltas are liveness, not answer: a reasoning model (Kimi,
         // Claude with utvidet tenking) can spend minutes here before its first
         // content delta, and without this signal the panel sits on «Leser
         // dokumentet …» and reads as hung. The text itself is not rendered.
         if (kind === 'thinking') setThinking(true)
-        else setStreamParts((p) => appendDelta(p, text, kind, citation))
+        else if (kind !== 'alive') {
+          streamPartsRef.current = appendDelta(streamPartsRef.current, text, kind, citation)
+          setStreamParts(streamPartsRef.current)
+        }
       }),
-    []
+    [onSign]
   )
+
+  /** The question in flight is over: the composer is free again. Gives what
+   *  had been written of the answer, as it was shown. */
+  const settle = useCallback((): AiContentPart[] => {
+    sendRef.current++
+    currentIdRef.current = null
+    busyRef.current = false
+    const shown = streamPartsRef.current.some((p) => p.text.trim())
+      ? splitConversationTags(streamedAnswer(streamPartsRef.current, streamCiteRef.current), taggedRef.current)
+      : []
+    streamPartsRef.current = []
+    setStreamParts([])
+    setThinking(false)
+    setBusy(false)
+    return shown
+  }, [])
 
   // Find out whether the document has a text layer BEFORE the first question,
   // not on the way into it: a scanned PDF cannot be read by any model here, and
@@ -697,13 +715,18 @@ export default function AiPanel({
   // fluid. Explicit in-panel actions (new chat) still focus the composer.
 
   const send = useCallback(
-    async (question: string, display?: string, images?: AiImage[]) => {
+    async (question: string, display?: string, images?: AiImage[], pages = stagedPagesRef.current) => {
       const trimmed = question.trim()
-      if (!trimmed || busy) return
+      if (!trimmed || busyRef.current) return
+      busyRef.current = true
+      const sending = ++sendRef.current
+      onAsked()
+      sentPagesRef.current = { text: trimmed, pages }
       pinnedRef.current = true
       setPinned(true)
       setInput('')
       setBusy(true)
+      streamPartsRef.current = []
       setStreamParts([])
       setThinking(false)
       setMessages((m) => [...m, { role: 'user', text: trimmed, display, images }])
@@ -713,13 +736,21 @@ export default function AiPanel({
         ...messagesRef.current.map((m) =>
           m.role === 'user'
             ? { role: 'user' as const, text: m.text, images: m.images }
-            : { role: 'assistant' as const, text: m.parts.map((p) => p.text).join('') }
+            : {
+                // Never an empty turn: Anthropic refuses the whole request over
+                // one, so a question stopped before its answer would block the
+                // conversation
+                role: 'assistant' as const,
+                text: m.parts.some((p) => p.text.trim()) ? m.parts.map((p) => p.text).join('') : '[No answer was given.]'
+              }
         ),
         { role: 'user' as const, text: trimmed, images }
       ]
       const ensured = docRef.current ?? (await ensureDocument())
       docRef.current = ensured
       if (ensured) setDocReady(true)
+      // Stopped while the document was being read: nothing is sent
+      if (sendRef.current !== sending) return
       // The attached earlier conversations, read now (one file each) and built
       // into a block of their own for the system prompt — never the document,
       // never a user message, so taking a chip off really takes it out
@@ -734,6 +765,7 @@ export default function AiPanel({
             )
           )
         : null
+      if (sendRef.current !== sending) return
       taggedRef.current = block?.tagged ?? []
       // The attached files the same way: their own block, rebuilt from what
       // is attached now, and its size taken off the document's budget too
@@ -764,12 +796,13 @@ export default function AiPanel({
       // say so and leave the "document" out entirely — without a text layer it
       // would be page markers and nothing else, which is tokens spent on saying
       // nothing and an invitation to answer about pages nobody attached.
-      const shownPages = stagedPagesRef.current
+      const shownPages = pages
       const imagesOnly = shownPages.length > 0 && ensured?.hasText === false
       streamCiteRef.current = {
         contract: config ? PROVIDER_PROFILES[config.provider].citations === 'contract' : false,
         excerptDoc: prep?.excerpt ? prep.doc : null
       }
+      onSent()
       const result = await sendAiChat({
         requestId,
         system:
@@ -784,10 +817,9 @@ export default function AiPanel({
         languageRule: chatLanguageRule(),
         sessionId: sessionIdRef.current
       })
-      currentIdRef.current = null
-      setStreamParts([])
-      setThinking(false)
-      setBusy(false)
+      // Stopped, or asked again: that has already been shown
+      if (sendRef.current !== sending) return
+      const partial = settle()
       // What the provider published about the account's token ceiling for this
       // model, from the answer OR the rejection — the next request's excerpt
       // budget is cut to fit it (ai-token-limits.ts)
@@ -802,7 +834,7 @@ export default function AiPanel({
           ...m,
           {
             role: 'assistant',
-            parts: [],
+            parts: keepsPartial(result.code) ? partial : [],
             error: result.error,
             errorCode: result.code,
             tokenLimit: result.tokenLimit
@@ -829,12 +861,34 @@ export default function AiPanel({
         ])
       }
     },
-    [busy, config, docTitle, ensureDocument]
+    [config, docTitle, ensureDocument, onAsked, onSent, settle]
   )
 
+  // At once, whatever the question is waiting for: the document being read, a
+  // provider that has gone quiet, an answer half written (which stays)
   const stop = useCallback(() => {
+    if (!busyRef.current) return
     if (currentIdRef.current !== null) bridge.aiAbort(currentIdRef.current)
-  }, [])
+    const parts = settle()
+    setMessages((m) => [
+      ...m,
+      { role: 'assistant', parts, error: AI_ERRORS.aborted.error, errorCode: AI_ERRORS.aborted.code }
+    ])
+  }, [settle])
+
+  /** The last question once more, in place of the try that came to nothing */
+  const retry = useCallback(() => {
+    const list = messagesRef.current
+    const at = list.map((m) => m.role).lastIndexOf('user')
+    const asked = list[at]
+    if (asked?.role !== 'user') return
+    if (currentIdRef.current !== null) bridge.aiAbort(currentIdRef.current)
+    if (busyRef.current) settle()
+    messagesRef.current = list.slice(0, at)
+    setMessages(messagesRef.current)
+    const last = sentPagesRef.current
+    void send(asked.text, asked.display, asked.images, last.text === asked.text ? last.pages : [])
+  }, [send, settle])
 
   const sendAnnots = useCallback(async () => {
     const block = await getAnnotationsText()
@@ -1629,6 +1683,10 @@ export default function AiPanel({
   // The dead-man switch is on: the composer gives way to a notice with the way
   // back (the panel stays reachable on purpose — it is the door to settings)
   const aiOff = config?.access === 'off'
+  /** The last question can be asked again as it was: its images are still here
+   *  (a locked document's are not kept), and the assistant is on */
+  const canRetry =
+    !aiOff && !pendingSend && !messages.some((m, i) => m.role === 'user' && !!m.imagesWithheld && i === messages.length - 2)
   const offNotice = (
     <div className="ai-notice ai-off-notice">
       <p>{t('ai.offNotice')}</p>
@@ -2006,8 +2064,11 @@ export default function AiPanel({
                   </div>
                 ) : (
                   <div className="ai-msg ai-assistant" key={i}>
-                    {m.error ? (
-                      <div className="ai-error">
+                    {m.parts.length > 0 && (
+                      <AssistantBody parts={m.parts} doc={docRef.current?.doc ?? null} onCitation={handleCitation} />
+                    )}
+                    {m.error && (
+                      <div className={errorClass(m.errorCode)}>
                         {errorText({ error: m.error, code: m.errorCode })}
                         {/* The ceiling we now know, and what we do about it.
                             Only when the provider published a number — the
@@ -2027,9 +2088,12 @@ export default function AiPanel({
                           </div>
                         )}
                         <UsageLimitAction code={m.errorCode} />
+                        {/* Only the last one, and only while its images are
+                            here to go along (chat-history's withoutImages) */}
+                        {!busy && i === messages.length - 1 && canRetry && (
+                          <RetryAction code={m.errorCode} onRetry={() => stageOrRun(retry)} />
+                        )}
                       </div>
-                    ) : (
-                      <AssistantBody parts={m.parts} doc={docRef.current?.doc ?? null} onCitation={handleCitation} />
                     )}
                     {(m.excerpt || m.fallbackModel || (m.usage && m.model)) && (
                       <div className="ai-meta">
@@ -2070,11 +2134,10 @@ export default function AiPanel({
                         {t(thinking ? 'ai.thinking' : 'ai.readingDoc')}
                         {waited >= WAIT_HINT_S && ` · ${waited} s`}
                       </div>
-                      {waited >= WAIT_HINT_S && (
-                        <div className="ai-wait-note">{t('ai.slowFirstWord')}</div>
-                      )}
                     </>
                   )}
+                  {/* Also under an answer that has stopped in the middle */}
+                  <AiWaitNote wait={wait} provider={config?.provider} onStop={stop} onRetry={retry} />
                 </div>
               )}
             </div>

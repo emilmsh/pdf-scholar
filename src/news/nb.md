@@ -1,5 +1,10 @@
 # Nytt i PDF Scholar
 
+## 0.98.7 2027-01-02
+- Når et svar drøyer, sier assistenten om modellen arbeider eller om det ikke kommer livstegn fra leverandøren. {ui:ai.retry} sender spørsmålet på nytt.
+- Stopper du et svar, blir det som er skrevet, stående.
+- En lokal modell får den tiden den trenger på et langt dokument. {desktop}
+
 ## 0.98.6 2026-12-30
 - {ui:side.contents} følger deg når du leser: Kapittelet du er i, åpnes og markeres, og det du forlot, lukkes.
 - {ui:overview.title} viser alle sidene i hele vinduet, i den størrelsen du vil. Trykk {key:view.pageOverview}, eller åpne den fra {ui:side.pages}.

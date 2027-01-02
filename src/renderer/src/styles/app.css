@@ -7195,6 +7195,14 @@ html.is-mac {
   padding: 8px 11px;
 }
 
+/* Stopped by the reader: what they asked for, not a failure */
+.ai-error.ai-stopped {
+  color: var(--text-secondary);
+  background: none;
+  border-color: transparent;
+  padding: 0;
+}
+
 /* What we now know and will do about it — advice, so it keeps the bubble's
    voice, only set apart by a rule above it. */
 .ai-error-note {
@@ -7236,6 +7244,31 @@ html.is-mac {
   color: var(--text-secondary);
   font-size: calc(11.5px * var(--ai-scale, 1));
   opacity: 0.85;
+}
+
+/* Nothing has come for a minute: said at full strength, with what to do */
+.ai-wait-silent {
+  opacity: 1;
+}
+
+.ai-wait-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+/* A small step beside small text, not a dialog's answer */
+.ai-wait-actions .btn-secondary,
+.ai-error-action.ai-retry {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: calc(11.5px * var(--ai-scale, 1));
+}
+
+/* A reason under what had been written of an answer */
+.ai-msg > * + .ai-error,
+.ai-quick-body > * + .ai-error {
+  margin-top: 8px;
 }
 
 @keyframes ai-pulse {

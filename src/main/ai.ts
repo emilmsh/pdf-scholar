@@ -37,6 +37,7 @@ import {
 } from './chatgpt-renew'
 import { chatgptIo, chatgptLockPath, dropOldChatgptSignIn, loadChatgpt } from './chatgpt-store'
 import { CATALOG_PROVIDERS, catalogStale, refreshCatalog } from '../shared/ai-model-catalog'
+import { netFetch } from './net-fetch'
 import { getState, mergeAiConfig, saveState } from './storage'
 
 const PROVIDERS: AiProviderId[] = [
@@ -410,7 +411,8 @@ export function registerAiIpc(): void {
           catalog: getState().modelCatalog,
           req,
           emit,
-          signal: controller.signal
+          signal: controller.signal,
+          fetch: netFetch
         })
       let result: AiChatResult
       if (ai.provider === 'chatgpt') {

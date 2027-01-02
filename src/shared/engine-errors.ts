@@ -301,7 +301,9 @@ export const AI_ERRORS = {
   },
   streamAborted: { code: 'ai-stream-aborted', error: 'Strømmen ble avbrutt uten fullført svar.' },
   providerUnknown: { code: 'ai-provider-unknown', error: 'Ukjent feil fra leverandøren.' },
-  aborted: { code: 'ai-aborted', error: 'Avbrutt' }
+  aborted: { code: 'ai-aborted', error: 'Avbrutt' },
+  /** A hosted service that sent nothing at all for SILENCE_LIMIT_MS */
+  noResponse: { code: 'ai-no-response', error: 'Leverandøren ga ikke livstegn på 10 minutter.' }
 } as const satisfies Record<string, FileError | ((...a: never[]) => FileError)>
 
 /** The ChatGPT-plan sign-in (src/main/chatgpt-oauth.ts). Each one has its own

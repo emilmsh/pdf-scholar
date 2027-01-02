@@ -44,6 +44,7 @@ import { libraryJson, libraryMarkdown } from '../chat-export'
 import { bridge } from '../bridge'
 import { errorText, locale, t } from '../i18n'
 import { AssistantBody } from './ai-markdown'
+import { errorClass } from './AiWaitNote'
 import { IconArrowLeft, IconChevronDown, IconDocument, IconExternal } from './icons'
 
 interface Props {
@@ -378,13 +379,12 @@ export default function ConversationsLibrary({
               </div>
             ) : (
               <div className="ai-msg ai-assistant" key={i}>
-                {m.error ? (
-                  <p className="ai-error">{errorText({ error: m.error, code: m.errorCode })}</p>
-                ) : (
+                {(!m.error || m.parts.length > 0) && (
                   // A citation chip opens the document on this conversation;
                   // the passage itself is found there (this view has no pages)
                   <AssistantBody parts={m.parts} doc={null} onCitation={(cite) => void openInDocument(reading.docPath, c.id, cite)} />
                 )}
+                {m.error && <p className={errorClass(m.errorCode)}>{errorText({ error: m.error, code: m.errorCode })}</p>}
               </div>
             )
           )}

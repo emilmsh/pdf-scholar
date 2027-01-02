@@ -114,6 +114,7 @@
     "test:pen": "node scripts/test-pen.mjs",
     "test:ai-settings": "node scripts/test-ai-settings.mjs",
     "test:quick-ai": "node scripts/test-quick-ai.mjs",
+    "test:ai-wait": "node scripts/test-ai-wait.mjs",
     "test:windows": "node scripts/test-multiwindow.mjs",
     "test:split-docs": "node scripts/test-split-docs.mjs",
     "test:scroll-lock": "node scripts/test-scroll-lock-desktop.mjs",

@@ -120,8 +120,10 @@ export function messagesMarkdown(
       lines.push((m.display ?? m.text).trim())
       out.push(lines.join('\n\n'))
     } else {
-      const body = m.error ? `*${labels.failed(m)}*` : assistantMarkdown(m.parts, marker)
-      const passages = m.error ? '' : passagesMarkdown(m.parts, labels, marker)
+      // What had been written when an answer ended early comes before the reason
+      const written = m.parts.length > 0 || !m.error ? assistantMarkdown(m.parts, marker) : ''
+      const body = [written, m.error ? `*${labels.failed(m)}*` : ''].filter(Boolean).join('\n\n')
+      const passages = passagesMarkdown(m.parts, labels, marker)
       out.push(`**${labels.assistant}:**\n\n${body}${passages ? `\n\n${passages}` : ''}`)
     }
   }
