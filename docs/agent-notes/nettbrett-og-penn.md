@@ -58,22 +58,26 @@ Linux først, og det er det en nettbrettversjon senere bygger på.
   fjorten dager.
 - Safari kan slette det en nettside har lagret etter sju dager uten besøk.
 
-## Gjenstår for berøring og penn på PC
+## Berøring og penn på PC
 
-Prøvd 2027-01-02 i den ekte appen på Linux med emulert penn og finger, unntatt
-punkt 3, som er lest ut av koden.
+Reglene siden 2027-01-02, prøvd av `test:touch` og `test:pen`:
 
-1. **Finger tegner** (standard til en penn er sett): med et tegneverktøy valgt
-   lager to fingre streker. De verken blar eller zoomer.
-2. Et fingersveip som begynner på håndskrift, en form eller en signatur, flytter
-   merket i stedet for å bla.
-3. Med «Marker tekst» valgt markerer ikke fingeren: langt trykk velger et ord,
-   men ingenting skjer når håndtakene er dratt.
-4. To fingre zoomer, men siden følger ikke med når de flyttes.
-5. Viskelærenden på pennen virker bare når et tegneverktøy er valgt.
-6. Roterte sider kan ikke tegnes på, uansett pekeverktøy.
-7. Holdes pennen i ro over 0,7 sekunder, kan håndflaten bla siden. Windows kan
+- To fingre blar og zoomer uansett verktøy, og det første fingeren begynte på,
+  kastes. Viskelær og tekst venter derfor på at fingeren flyttes eller løftes.
+- En finger flytter et merke først når det er valgt. Notater kan dras med en gang.
+- Et valgt tekstverktøy markerer det fingeren har valgt når markeringen har
+  ligget i ro i 1,1 sekund, så man rekker å dra i håndtakene.
+- Viskelærenden visker uten at et verktøy er valgt.
+
+Ikke prøvd med ekte finger eller penn på Windows: det lange trykket som velger
+et ord, og om siden står i ro under viskelærenden.
+
+Gjenstår:
+
+1. Roterte sider kan ikke tegnes på, uansett pekeverktøy.
+2. Holdes pennen i ro over 0,7 sekunder, kan håndflaten bla siden. Windows kan
    stoppe håndflaten selv.
+3. I den andre kolonnen i delt visning kan et merke ikke flyttes med fingeren.
 
 **Mac med berøring**: Chromium har den bak flagget `mac-direct-touch-events`
 (flettet 2026-12-18), og langt trykk mangler. Electron får den først senere.

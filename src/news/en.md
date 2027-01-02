@@ -3,7 +3,10 @@
 ## 0.98.8 2027-01-02
 - With {ui:tb.markup} chosen, a pen marks the text you drag it over. A finger still scrolls.
 - On a touch screen, the buttons to edit, move and delete a bookmark show without a mouse over the row.
-- With a drawing tool chosen, two fingers zoom when the pen is what draws.
+- Two fingers scroll and zoom in one movement, also with a drawing tool chosen.
+- A swipe that begins on handwriting or a shape scrolls the page. Tap the mark first to move it with a finger.
+- With {ui:tb.markup} chosen, text you select with a finger is marked too.
+- The eraser end of the pen works without choosing a tool first.
 
 ## 0.98.6 2026-12-30
 - {ui:side.contents} follows you as you read: the chapter you are in opens and is marked, and the one you left closes.

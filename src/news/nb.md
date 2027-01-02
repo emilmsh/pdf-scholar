@@ -3,7 +3,10 @@
 ## 0.98.8 2027-01-02
 - Med {ui:tb.markup} valgt markerer pennen teksten du drar den over. Fingeren blar fortsatt.
 - På berøringsskjerm vises knappene for å endre, flytte og slette et bokmerke uten at du må holde en mus over raden.
-- Med et tegneverktøy valgt zoomer du med to fingre når pennen er den som tegner.
+- To fingre blar og zoomer samtidig, også når et tegneverktøy er valgt.
+- Et sveip som begynner på håndskrift eller en form, blar siden. Trykk på merket først hvis du vil flytte det med fingeren.
+- Med {ui:tb.markup} valgt markeres også tekst du velger med fingeren.
+- Viskelærenden på pennen virker uten at du velger et verktøy først.
 
 ## 0.98.6 2026-12-30
 - {ui:side.contents} følger deg når du leser: Kapittelet du er i, åpnes og markeres, og det du forlot, lukkes.

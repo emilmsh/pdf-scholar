@@ -39,3 +39,31 @@ export function penNear(): boolean {
 export function palmResting(e: { pointerType: string }): boolean {
   return e.pointerType === 'touch' && penNear()
 }
+
+// Fingers on the glass, app-wide. Two of them are never drawing: the page is
+// being moved or zoomed, and what the first one began is thrown away. Stays
+// true until all are lifted, so the last finger left does not draw either.
+const fingers = new Set<number>()
+let several = false
+
+export function watchFingers(): void {
+  const down = (e: PointerEvent): void => {
+    if (e.pointerType !== 'touch') return
+    if (fingers.size === 0) several = false
+    fingers.add(e.pointerId)
+    if (fingers.size > 1) several = true
+  }
+  const gone = (e: PointerEvent): void => void fingers.delete(e.pointerId)
+  const none = (e: TouchEvent): void => {
+    if (e.touches.length === 0) fingers.clear()
+  }
+  window.addEventListener('pointerdown', down, { capture: true, passive: true })
+  window.addEventListener('pointerup', gone, { capture: true, passive: true })
+  window.addEventListener('pointercancel', gone, { capture: true, passive: true })
+  window.addEventListener('touchend', none, { capture: true, passive: true })
+}
+
+/** One of several fingers, or the last one left of them */
+export function oneOfSeveral(e: { pointerType: string }): boolean {
+  return e.pointerType === 'touch' && several
+}
