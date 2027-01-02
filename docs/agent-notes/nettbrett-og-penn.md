@@ -69,8 +69,17 @@ Reglene siden 2027-01-02, prøvd av `test:touch` og `test:pen`:
   ligget i ro i 1,1 sekund, så man rekker å dra i håndtakene.
 - Viskelærenden visker uten at et verktøy er valgt.
 
-Ikke prøvd med ekte finger eller penn på Windows: det lange trykket som velger
-et ord, og om siden står i ro under viskelærenden.
+Alt over er prøvd med etterlignet finger og penn på Linux. Dette må prøves på
+ekte utstyr (berøringsskjerm, penn eller tegnebrett på Windows):
+
+- Et langt trykk velger et ord, og et valgt tekstverktøy markerer det. Det
+  samme når håndtakene dras: markeringen skal ikke lande før man er ferdig.
+- To fingre blar og zoomer jevnt, også med tegneverktøyet valgt, uten strek.
+- Et sveip over håndskrift blar; et trykk velger merket, og så kan det flyttes.
+- Pennen markerer tekst, og siden står i ro imens.
+- Viskelærenden visker uten valgt verktøy, og siden står i ro imens.
+- Håndflaten lager verken strek eller rulling mens pennen skriver.
+- En iPad som tegneskjerm: kommer pennen fram som penn med trykk, eller som mus?
 
 Gjenstår:
 
