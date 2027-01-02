@@ -884,8 +884,12 @@ No release carries it and no listing mentions it.
   hearing the pen before it lands. Only newer iPads report that, so on the rest
   the touch itself is cancelled when WebKit says it is a stylus. What a pen does
   once it is down is the same code as on the desktop.
+- **Long press** (`touch-context-menu.ts`): Safari on an iPad sends no
+  `contextmenu` for a finger, so the app sends it itself; Android does as
+  Windows does.
+- **One window**: new window, show in folder and copy path are not offered.
 - **Toolbar**: the pen's tools fold last, and the zoom buttons are left out
-  since two fingers zoom. The layout goes by the system, not by touch, so a
+  since two fingers zoom; they come back when a mouse is used. The layout goes by the system, not by touch, so a
   Surface keeps the desktop's.
 - **Browsers**: Safari on iPadOS 18 and later. The build takes pdf.js's legacy
   files and Tesseract without relaxed SIMD for its sake.
@@ -895,6 +899,11 @@ No release carries it and no listing mentions it.
 
 ## Maintenance rules
 
+- **Everything is reachable by finger AND by mouse** (Emil, 2027-01-02):
+  nothing may be locked away or vanish because of the input device at hand. No
+  button that only hovering reveals, no gesture one of them lacks as the only
+  way to something. `test:input-parity` holds the rule in CI, and an exception
+  is listed there with its other way.
 - **CI is the parity backbone**: `.github/workflows/ci.yml` builds, typechecks,
   engine-tests and packages on windows/macos/ubuntu for every push. A red
   non-Windows job is release-blocking, same as Windows.

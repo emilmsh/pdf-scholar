@@ -12,15 +12,24 @@
 // jump with the toolbar's height at each.
 
 import { isMac, isTablet } from './platform'
+import { installTouchContextMenu } from './touch-context-menu'
 
 export function initTouchUi(): void {
   const el = document.documentElement
   el.classList.toggle('touch-ui', window.matchMedia('(pointer: coarse)').matches)
   // Which scrollbars to draw (app.css, «Scrollbars»)
   el.classList.toggle('is-mac', isMac)
+  el.classList.toggle('is-tablet', isTablet)
+  installTouchContextMenu()
   const follow = (e: PointerEvent): void => {
     if (isTablet && e.pointerType === 'pen') return
     el.classList.toggle('touch-ui', e.pointerType === 'touch')
   }
   window.addEventListener('pointerdown', follow, { capture: true, passive: true })
+  // A mouse or trackpad on a tablet: its buttons are there before the click
+  if (isTablet)
+    window.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && follow(e), {
+      capture: true,
+      passive: true
+    })
 }

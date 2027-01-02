@@ -2,6 +2,7 @@
 
 ## 0.98.7 2027-01-01
 - With {ui:tb.markup} chosen, a pen marks the text you drag it over. A finger still scrolls.
+- On a touch screen, the buttons to edit, move and delete a bookmark show without a mouse over the row.
 
 ## 0.98.6 2026-12-30
 - {ui:side.contents} follows you as you read: the chapter you are in opens and is marked, and the one you left closes.

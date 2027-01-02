@@ -2,6 +2,7 @@
 
 ## 0.98.7 2027-01-01
 - Med {ui:tb.markup} valgt markerer pennen teksten du drar den over. Fingeren blar fortsatt.
+- På berøringsskjerm vises knappene for å endre, flytte og slette et bokmerke uten at du må holde en mus over raden.
 
 ## 0.98.6 2026-12-30
 - {ui:side.contents} følger deg når du leser: Kapittelet du er i, åpnes og markeres, og det du forlot, lukkes.

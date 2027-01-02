@@ -28,7 +28,7 @@ import {
   visibleTabs
 } from '../../shared/tab-groups'
 import { BREW_UPGRADE_COMMAND, RELEASES_PAGE_URL } from '../../shared/update-channel'
-import { bridge, isElectron, keepDropped } from './bridge'
+import { bridge, isElectron, isTabletBuild, keepDropped } from './bridge'
 import { answerToolRequest, pathKey, registerToolShell } from './tool-bridge'
 import { movedFromLabel, positionFor, reportIdentity } from './doc-identity'
 import { errorText, setLanguage, t, useLang } from './i18n'
@@ -1493,6 +1493,7 @@ export default function App(): React.JSX.Element {
           switch (id) {
             case 'file.open':
             case 'window.new':
+              return !isTabletBuild
             case 'tab.reopen':
             case 'view.cycleTheme':
               return true

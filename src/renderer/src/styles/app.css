@@ -11456,8 +11456,26 @@ html.touch-ui .panel-resizer::before {
 html.touch-ui .tab-close,
 html.touch-ui .annot-delete,
 html.touch-ui .ai-history-delete,
-html.touch-ui .tab-all-pin {
+html.touch-ui .tab-all-pin,
+html.touch-ui .margin-note-delete,
+html.touch-ui .bookmark-edit,
+html.touch-ui .bookmark-nest:not(:disabled),
+html.touch-ui .bookmark-delete {
   opacity: 0.6;
+  pointer-events: auto;
+}
+
+html.touch-ui .bookmark-edit,
+html.touch-ui .bookmark-nest,
+html.touch-ui .bookmark-delete {
+  width: 30px;
+  height: 30px;
+}
+
+/* Two fingers zoom on a tablet, and its toolbar is short of room; a mouse or
+   a trackpad turns touch-ui off and has the buttons */
+html.is-tablet.touch-ui .tb-zoom-step {
+  display: none;
 }
 
 /* The library's pin and remove: always there, finger-sized, and in the list

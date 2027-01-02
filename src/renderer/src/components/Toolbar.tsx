@@ -1267,17 +1267,14 @@ export default function Toolbar({
 
         <div className="toolbar-sep" />
 
-        {/* Two fingers zoom on a tablet, and its toolbar is short of room */}
-        {!isTablet && (
-          <button
-            data-place="zoom.out"
-            className="tb-btn"
-            onClick={() => (isB ? onPaneZoomOut() : onZoomOut())}
-            title={withShortcut(t('tb.zoomOutTip'), 'zoom.out')}
-          >
-            <IconMinus />
-          </button>
-        )}
+        <button
+          data-place="zoom.out"
+          className="tb-btn tb-zoom-step"
+          onClick={() => (isB ? onPaneZoomOut() : onZoomOut())}
+          title={withShortcut(t('tb.zoomOutTip'), 'zoom.out')}
+        >
+          <IconMinus />
+        </button>
         {zoomEditing === pane ? (
           <input
             className="zoom-input"
@@ -1311,16 +1308,14 @@ export default function Toolbar({
             {percent}%
           </button>
         )}
-        {!isTablet && (
-          <button
-            data-place="zoom.in"
-            className="tb-btn"
-            onClick={() => (isB ? onPaneZoomIn() : onZoomIn())}
-            title={withShortcut(t('tb.zoomInTip'), 'zoom.in')}
-          >
-            <IconPlus />
-          </button>
-        )}
+        <button
+          data-place="zoom.in"
+          className="tb-btn tb-zoom-step"
+          onClick={() => (isB ? onPaneZoomIn() : onZoomIn())}
+          title={withShortcut(t('tb.zoomInTip'), 'zoom.in')}
+        >
+          <IconPlus />
+        </button>
         {inline('fit') && (
           <>
             <div className="toolbar-sep" />

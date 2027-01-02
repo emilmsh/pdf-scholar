@@ -316,3 +316,7 @@ runs:
     # rules that keep the document the only cited source
     - run: npm run test:file-context
       shell: bash
+    # Everything reachable by finger AND by mouse: nothing revealed by hover
+    # alone, no gesture one of them lacks as the only way to something
+    - run: npm run test:input-parity
+      shell: bash

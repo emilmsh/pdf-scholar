@@ -9,7 +9,7 @@ import {
 } from '../../../shared/tab-groups'
 import type { TabGroup, TabGroupColor } from '../../../shared/types'
 import { zoteroKeyFromPath } from '../../../shared/zotero'
-import { bridge, isElectron } from '../bridge'
+import { bridge, isElectron, isTabletBuild } from '../bridge'
 import { TAB_DRAG_MIME, TAB_GROUP_DRAG_MIME } from '../drag-types'
 import { t, useLang } from '../i18n'
 import { isMac } from '../platform'
@@ -564,9 +564,11 @@ export default function TabBar({
       <button className="tab-new" data-place="file.open" onClick={onNewTab} title={withShortcut(t('tabs.new'), 'file.open')}>
         +
       </button>
-      <button className="tab-new-window" data-place="window.new" onClick={onNewWindow} title={withShortcut(t('tabs.newWindow'), 'window.new')}>
-        ⧉
-      </button>
+      {!isTabletBuild && (
+        <button className="tab-new-window" data-place="window.new" onClick={onNewWindow} title={withShortcut(t('tabs.newWindow'), 'window.new')}>
+          ⧉
+        </button>
+      )}
       {/* Every open tab as a list. The strip compresses titles as it fills up,
           and past a handful they stop being readable — this is the browsers'
           answer to the same problem, in the same place. Only offered once the
@@ -748,24 +750,29 @@ export default function TabBar({
           >
             {t('tabs.duplicate')}
           </button>
-          <button
-            className="menu-item"
-            onClick={() => {
-              onMoveToNewWindow(menu.tab.id, menu.tab.path)
-              setMenu(null)
-            }}
-          >
-            {t('tabs.moveToNewWindow')}
-          </button>
-          <button
-            className="menu-item"
-            onClick={() => {
-              onOpenInNewWindow(menu.tab.path)
-              setMenu(null)
-            }}
-          >
-            {t('tabs.openInNewWindow')}
-          </button>
+          {/* The tablet page is one window, and its files have no folder */}
+          {!isTabletBuild && (
+            <>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  onMoveToNewWindow(menu.tab.id, menu.tab.path)
+                  setMenu(null)
+                }}
+              >
+                {t('tabs.moveToNewWindow')}
+              </button>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  onOpenInNewWindow(menu.tab.path)
+                  setMenu(null)
+                }}
+              >
+                {t('tabs.openInNewWindow')}
+              </button>
+            </>
+          )}
           {/* Two-document split: this file beside the ACTIVE tab's document.
               On the active tab itself — or a duplicate of it, which shares
               its path: the document in both columns, the same-file split's
@@ -781,28 +788,32 @@ export default function TabBar({
               {t('tabs.openInSplit')}
             </button>
           )}
-          <button
-            className="menu-item"
-            onClick={() => {
-              onShowInFolder(menu.tab.path)
-              setMenu(null)
-            }}
-          >
-            {t('tabs.showInFolder')}
-          </button>
-          {/* «Kopier sti» beside «Vis i Filutforsker» (Emil, 2026-10-28): the
-              tab's path as it is on disk, for pasting into a chat, a mail or
-              a reference manager. The same string the browser build's
-              document button uses; the menu closes, so no «Kopiert» flash. */}
-          <button
-            className="menu-item"
-            onClick={() => {
-              void navigator.clipboard?.writeText(menu.tab.path).catch(() => {})
-              setMenu(null)
-            }}
-          >
-            {t('doc.copyPath')}
-          </button>
+          {!isTabletBuild && (
+            <>
+              <button
+                className="menu-item"
+                onClick={() => {
+                  onShowInFolder(menu.tab.path)
+                  setMenu(null)
+                }}
+              >
+                {t('tabs.showInFolder')}
+              </button>
+              {/* «Kopier sti» beside «Vis i Filutforsker» (Emil, 2026-10-28): the
+                  tab's path as it is on disk, for pasting into a chat, a mail or
+                  a reference manager. The same string the browser build's
+                  document button uses; the menu closes, so no «Kopiert» flash. */}
+              <button
+                className="menu-item"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(menu.tab.path).catch(() => {})
+                  setMenu(null)
+                }}
+              >
+                {t('doc.copyPath')}
+              </button>
+            </>
+          )}
           {menuZotero && (
             <button
               className="menu-item"
